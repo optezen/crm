@@ -18,7 +18,7 @@ export default async function PipelineStudioPage() {
   const c: Record<string, number> = Object.fromEntries((counts.data ?? []).map(r => [r.stage as string, r.n as number]));
   return <div className="stack">
     <StudioNav current="pipeline" />
-    <div className="top"><div><span className="eyebrow">Optizen Builder Studio</span><h1>Pipeline</h1><p className="muted">The stages every lead moves through. See it as a board in <Link href="/work/leads/board">Work Mode</Link>.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Builder Studio</span><h1>Pipeline</h1><p className="muted">The stages every lead moves through. See it as a board in <Link href="/work/leads/board">Work Mode</Link>.</p></div></div>
     <PipelineStudio key={`${meta.value.token}:${meta.value.published}`} published={published} draft={draftCfg} token={meta.value.token} publishedRev={meta.value.published} counts={c} />
   </div>;
 }

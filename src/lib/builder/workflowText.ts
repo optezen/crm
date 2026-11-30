@@ -49,7 +49,7 @@ export function summarize(g: Graph, who: Who, label: Label): { text: string; ste
   const steps = chain.filter((n): n is Extract<GraphNode, { kind: 'action' | 'delay' }> => n.kind === 'action' || n.kind === 'delay').map(n => actionSentence(n.action, who, label));
   const head = `When ${when}${t.object ? ` in “${t.object}”` : ''}${cond && cond.conditions.length ? `, and only if ${cond.conditions.map(c => conditionText(c, label)).join(cond.op === 'or' ? ' or ' : ' and ')}` : ''}`;
   const body = steps.length ? steps.map((x, i) => (i === 0 ? x : x.startsWith('wait') ? `then ${x}` : `then ${x}`)).join(', ') : '';
-  return { text: steps.length ? `${head}, Optizen will ${body}.` : `${head}, nothing is set to happen yet. Add an action.`, steps };
+  return { text: steps.length ? `${head}, Optezen will ${body}.` : `${head}, nothing is set to happen yet. Add an action.`, steps };
 }
 
 export type Problem = Issue & { fix?: string };

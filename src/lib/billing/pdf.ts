@@ -26,7 +26,7 @@ const clip = (s: string, n: number) => { const a = Array.from(s); return a.lengt
 export async function invoicePdf(s: Snapshot): Promise<Buffer> {
   const W = 595.28, H = 841.89, M = 48;
   const issue = new Date(`${String(s.issue_date).slice(0, 10)}T00:00:00Z`);
-  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, font: undefined as never, compress: true, info: { Title: `Invoice ${s.number}`, Producer: 'Optizen', Creator: 'Optizen', CreationDate: issue, ModDate: issue } });
+  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, font: undefined as never, compress: true, info: { Title: `Invoice ${s.number}`, Producer: 'Optezen', Creator: 'Optezen', CreationDate: issue, ModDate: issue } });
   const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((res, rej) => { doc.on('end', () => res(Buffer.concat(chunks))); doc.on('error', rej); });
   // register every subset (regular + bold); remember which characters each can draw

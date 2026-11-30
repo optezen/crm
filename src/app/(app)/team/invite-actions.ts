@@ -10,7 +10,7 @@ export type InviteState = { error?: string; ok?: string; link?: string } | null;
 async function ctx() { const s = await getWorkspaceState(); if (s.status !== 'ready') return { error: 'Your session has ended. Please sign in again.' } as const; if (!canBuild(s.role)) return { error: 'Only owners and admins can manage the team.' } as const; return { org: s.organizationId, db: await supabaseServer() } as const; }
 const map = (e: { code?: string; message: string }) => (['22023', '42501', 'P0002', '23505'].includes(e.code ?? '') ? e.message : 'Something went wrong. Please try again.');
 
-/** Creates an invitation and returns the LINK once. Optizen does not send email: the inviter shares the link, and it only works for the invited email address. */
+/** Creates an invitation and returns the LINK once. Optezen does not send email: the inviter shares the link, and it only works for the invited email address. */
 export async function inviteAction(_: InviteState, f: FormData): Promise<InviteState> {
   const c = await ctx(); if ('error' in c) return { error: c.error };
   const role = String(f.get('role') ?? 'employee'); const roleKey = role.startsWith('custom:') ? null : role; const custom = role.startsWith('custom:') ? role.slice(7) : null;

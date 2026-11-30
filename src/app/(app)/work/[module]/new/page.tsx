@@ -12,7 +12,7 @@ export default async function NewRecord({ params }: { params: Promise<{ module: 
   const m = findModule(s.config, module); if (!m) notFound();
   const fields = activeFields(m.object);
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>Add to {m.module.label}</h1></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Add to {m.module.label}</h1></div></div>
     <Card title="Details">
       {fields.length === 0 ? <p className="muted">No fields are defined for this module yet. An owner or admin can add them in Builder.</p>
         : <ActionForm action={createRecordAction} submit="Save record"><input type="hidden" name="module" value={module} />

@@ -15,7 +15,7 @@ import { supabaseServer } from '../../lib/supabase/server';
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const s = await getWorkspaceState();
-  if (s.status === 'unconfigured') return <main className="center"><h1>Optizen</h1><SetupNotice /><p className="muted" style={{ marginTop: 24 }}>You can still <a href="/onboarding">preview onboarding</a>.</p></main>;
+  if (s.status === 'unconfigured') return <main className="center"><h1>Optezen</h1><SetupNotice /><p className="muted" style={{ marginTop: 24 }}>You can still <a href="/onboarding">preview onboarding</a>.</p></main>;
   if (s.status === 'unauthenticated') redirect('/login');
   if (s.status === 'no-organization') redirect('/onboarding');
   if (s.status === 'error') return <main className="center"><Notice title="Workspace could not be loaded">{s.message}</Notice></main>;

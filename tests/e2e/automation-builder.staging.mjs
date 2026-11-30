@@ -40,7 +40,7 @@ test('[staging] the owner gets a roomy canvas at a readable zoom on first load (
   const c = await box(p.locator('.wf-canvas')); assert.ok(c.width >= DESKTOP.width * 0.7 && c.height >= DESKTOP.height * 0.5, `canvas ${Math.round(c.width)}x${Math.round(c.height)} on ${DESKTOP.width}x${DESKTOP.height}`);
   const z = await zoom(p); assert.ok(z >= 85 && z <= 110, `zoom ${z}%`); assert.equal(await p.locator('.wf-node').count(), 3);
   for (let i = 0; i < 3; i++) { const n = await box(p.locator('.wf-node').nth(i)); assert.ok(n.y >= c.y && n.y + n.height <= c.y + c.height + 1 && n.x >= c.x && n.x + n.width <= c.x + c.width, `step ${i + 1} fully visible`); }
-  assert.match(await p.locator('.wfs-summary').innerText(), /When a lead is created, Optizen will assign the lead/); await shot(p, 'new-desktop'); await ctx.close();
+  assert.match(await p.locator('.wfs-summary').innerText(), /When a lead is created, Optezen will assign the lead/); await shot(p, 'new-desktop'); await ctx.close();
 });
 
 test('[staging] build, validate, save a draft: a blank condition value is explained and blocks saving; the saved draft is exactly the engine grammar', opt, async () => {
@@ -107,8 +107,8 @@ test('[staging] publish lifecycle through the new dialog: publish keeps it disab
 
 test('[staging] another workspace cannot open this automation; the AI panel is honest about whether it is configured', opt, async () => {
   const out = await page('outsider'); await out.p.goto(`${APP_URL}/automations/${wfId}`); await out.p.waitForTimeout(800); assert.equal(await out.p.locator('.wf-node').count(), 0); assert.equal(await out.p.getByText('E2E website leads').count(), 0, 'no name, no canvas'); await out.ctx.close();
-  const { ctx, p } = await page('owner'); await p.goto(`${APP_URL}/automations/new`); await p.locator('.wf-node').first().waitFor(); await p.getByRole('button', { name: 'Ask Optizen AI' }).click(); const panel = p.locator('#wfs-right');
-  const notSet = await panel.getByText('Optizen AI is not set up on this deployment.').isVisible().catch(() => false); const form = await panel.getByLabel('What should this automation do?').isVisible().catch(() => false);
+  const { ctx, p } = await page('owner'); await p.goto(`${APP_URL}/automations/new`); await p.locator('.wf-node').first().waitFor(); await p.getByRole('button', { name: 'Ask Optezen AI' }).click(); const panel = p.locator('#wfs-right');
+  const notSet = await panel.getByText('Optezen AI is not set up on this deployment.').isVisible().catch(() => false); const form = await panel.getByLabel('What should this automation do?').isVisible().catch(() => false);
   assert.ok(notSet !== form, 'exactly one state is shown: not configured, or the drafting form'); console.log(`  AI on this deployment: ${form ? 'configured (not called by this test)' : 'not configured'}`); await shot(p, 'ai-panel'); await ctx.close();
 });
 

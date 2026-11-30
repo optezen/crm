@@ -18,7 +18,7 @@ const errorFor = (e: unknown): TurnError => {
   if (e instanceof AiProviderError) {
     if (e.kind === 'auth') return { code: 'provider_auth', message: 'The AI assistant is not configured correctly (its API key was rejected). Ask an administrator.' };
     if (e.kind === 'rate_limit') return { code: 'busy', message: 'The AI service is busy right now. Please try again in a minute.' };
-    if (e.kind === 'invalid_output' || e.kind === 'parse') return { code: 'invalid_output', message: 'The AI returned a response Optizen could not use. Please try again or rephrase.' };
+    if (e.kind === 'invalid_output' || e.kind === 'parse') return { code: 'invalid_output', message: 'The AI returned a response Optezen could not use. Please try again or rephrase.' };
     if (e.kind === 'cancelled') return { code: 'cancelled', message: 'Cancelled.' };
     if (e.kind === 'timeout') return { code: 'timeout', message: 'The AI took too long to answer. Please try again.' };
     return { code: 'unavailable', message: 'The AI service is unavailable right now. Your records are unaffected. Please try again later.' };

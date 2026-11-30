@@ -70,14 +70,14 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const examples = admin ? ['Which leads are unassigned?', 'What tasks are overdue?', 'Create a Vehicles module with Registration Number and Status', 'When a website lead arrives, assign it round-robin and create a call task for tomorrow'] : ['Which leads are assigned to me?', 'What are my pending tasks?', 'List my team'];
 
   return <>
-    <button type="button" className="btn ai-launch" onClick={() => setOpen(true)} aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}>Ask Optizen <kbd className="muted">⌘/</kbd></button>
-    {open && <aside className="ai-panel" role="dialog" aria-label="Optizen AI assistant">
-      <header className="ai-head"><div><strong>Optizen AI</strong><span className="muted" style={{ display: 'block', fontSize: 12 }}>Answers come from your workspace data. Changes need your approval.</span></div>
+    <button type="button" className="btn ai-launch" onClick={() => setOpen(true)} aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}>Ask Optezen <kbd className="muted">⌘/</kbd></button>
+    {open && <aside className="ai-panel" role="dialog" aria-label="Optezen AI assistant">
+      <header className="ai-head"><div><strong>Optezen AI</strong><span className="muted" style={{ display: 'block', fontSize: 12 }}>Answers come from your workspace data. Changes need your approval.</span></div>
         <div className="row"><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>
           {convId && <button type="button" className="btn" aria-label="Delete this conversation" onClick={async () => { if (confirm('Delete this conversation?')) { await deleteConversationAction(convId); newChat(); setHistory(await listConversationsAction()); } }}>Delete</button>}
           <button type="button" className="btn" aria-label="Close assistant" onClick={() => setOpen(false)}>✕</button></div></header>
       <div className="ai-body" aria-live="polite">
-        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY), so the assistant is switched off. The rest of Optizen works normally.</div>}
+        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY), so the assistant is switched off. The rest of Optezen works normally.</div>}
         {available && msgs.length === 0 && !busy && <div className="stack"><p className="muted">Ask about your leads, tasks, team, modules, records, connections and automations. Try:</p>
           {examples.map(x => <button key={x} type="button" className="btn ai-example" onClick={() => send(x)}>{x}</button>)}
           <p className="muted" style={{ fontSize: 12 }}>I only see what your role allows, and I never publish anything without your explicit approval.</p></div>}
@@ -98,7 +98,7 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
         <div className="row" style={{ gap: 8 }}>
           {canVoice && <button type="button" className="btn" aria-label="Speak your request" disabled={!available || busy || mic.state !== 'idle'} onClick={mic.start}>🎤 Speak</button>}
           {busy ? <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>Cancel</button> : <button className="btn primary" disabled={!available || !text.trim() || mic.state !== 'idle'}>Send</button>}</div>
-        {canVoice && <p className="muted" style={{ fontSize: 11, margin: 0 }}>Voice: your recording is sent to the transcription provider and is not saved by Optizen. You can edit the text before sending.</p>}
+        {canVoice && <p className="muted" style={{ fontSize: 11, margin: 0 }}>Voice: your recording is sent to the transcription provider and is not saved by Optezen. You can edit the text before sending.</p>}
       </form>
     </aside>}
   </>;

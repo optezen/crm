@@ -14,7 +14,7 @@ export default async function Operations() {
   const data = await loadOperations(await supabaseServer(), s.organizationId);
   return <div className="stack">
     <StudioNav current="operations" />
-    <div className="top"><div><span className="eyebrow">Optizen Builder</span><h1>Operations</h1><p className="muted">Is background processing running, is anything stuck, and what needs a person. Everything here comes from live heartbeats and queues; nothing is estimated.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Builder</span><h1>Operations</h1><p className="muted">Is background processing running, is anything stuck, and what needs a person. Everything here comes from live heartbeats and queues; nothing is estimated.</p></div></div>
     {!data.ok ? <Notice title="Operations could not be loaded">{data.error}</Notice> : <OperationsView data={data.value} actions={{ message: requeueMessageAction, lead: retryLeadEventAction, run: retryRunAction, payment: retryPaymentAction }} />}
   </div>;
 }

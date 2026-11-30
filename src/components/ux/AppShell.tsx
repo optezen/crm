@@ -10,7 +10,7 @@ export function AppShell({ businessName, groups, planned, unread, items, signOut
     {planned.length > 0 && <div className="navgroup"><span className="eyebrow">Coming later</span>{planned.map(m => <span key={m} className="planned">{m}<span className="tag">Planned</span></span>)}</div>}</nav>;
   return <div className="shell zcrm">
     <a className="skip" href="#main">Skip to content</a>
-    <aside className="side"><div className="brandrow"><div className="brand">{businessName}<small>Optizen</small></div><SideToggle /></div>{nav('nav-side', 'Workspace')}<form action={signOut} style={{ marginTop: 'auto' }}><button className="btn" style={{ width: '100%' }}>Sign out</button></form></aside>
+    <aside className="side"><div className="brandrow"><div className="brand">{businessName}<small>Optezen</small></div><SideToggle /></div>{nav('nav-side', 'Workspace')}<form action={signOut} style={{ marginTop: 'auto' }}><button className="btn" style={{ width: '100%' }}>Sign out</button></form></aside>
     <header className="mbar"><span className="brand">{businessName}</span>
       <details className="mmenu"><summary aria-label="Open menu">Menu</summary><div className="mmenu-body">{nav('nav-mobile', 'Workspace menu')}<form action={signOut}><button className="btn" style={{ width: '100%' }}>Sign out</button></form></div></details></header>
     <main className="main" id="main" tabIndex={-1}>

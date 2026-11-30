@@ -22,7 +22,7 @@ const START: AutomationDefinition = { trigger: { event: 'lead.created' }, action
 const HELP: Record<string, string> = {
   condition: 'Only continue if something about the event is true. If not, nothing else happens.', delay: 'Pause for a while, then carry on with the next step.',
   assign_round_robin: 'Give the lead to the next person in turn, so work is shared fairly.', assign_lead: 'Always give the lead to one chosen person.', create_task: 'Add a to-do for someone, with a due date.',
-  update_task_status: 'Mark the task done or reopen it.', update_record: 'Change a field on the record that started this.', notify: 'Send a message inside Optizen to a team member.', request_integration: 'Ask for a WhatsApp, SMS, email or webhook message (recorded only until a provider is connected).',
+  update_task_status: 'Mark the task done or reopen it.', update_record: 'Change a field on the record that started this.', notify: 'Send a message inside Optezen to a team member.', request_integration: 'Ask for a WhatsApp, SMS, email or webhook message (recorded only until a provider is connected).',
 };
 
 export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, draft, published, initial, layout, token: initToken, modules, members, proposalId, banner, aiAvailable = false, wip = null }: {
@@ -138,13 +138,13 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
       <div className="wfs-name"><label htmlFor="wf-name" className="sr-only">Automation name</label><input id="wf-name" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} aria-label="Automation name" /></div>
       <span className={`save-state ${dirty ? 'dirty' : 'clean'}`} role="status">{status}</span>
       <div className="wfs-group wfs-end">
-        <button type="button" className="btn ph-hide" aria-pressed={panel === 'ai'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optizen AI</button>
+        <button type="button" className="btn ph-hide" aria-pressed={panel === 'ai'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optezen AI</button>
         <button type="button" className="btn ph-hide" aria-pressed={panel === 'preview'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'preview' ? null : 'preview'))}>Preview</button>
         <button type="button" className="btn primary" disabled={pending || !canSave || !dirty} onClick={save}>Save draft</button>
         <button type="button" className="btn ph-hide" onClick={() => setPublishOpen(true)} disabled={!wfId && !hasDraft && !publishedVersion}>Publish</button>
         <details className="wfs-more"><summary className="btn" aria-label="More actions">More</summary><div className="wfs-menu">
           <button type="button" className="btn ph-only" aria-pressed={panel === 'preview'} onClick={() => setPanel(p => (p === 'preview' ? null : 'preview'))}>Preview</button>
-          <button type="button" className="btn ph-only" aria-pressed={panel === 'ai'} onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optizen AI</button>
+          <button type="button" className="btn ph-only" aria-pressed={panel === 'ai'} onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optezen AI</button>
           <button type="button" className="btn ph-only" onClick={() => setPublishOpen(true)} disabled={!wfId && !hasDraft && !publishedVersion}>Publish</button>
           <button type="button" className="btn ph-only" disabled={!h.past.length} onClick={undoRedo.undo}>Undo</button>
           <button type="button" className="btn ph-only" disabled={!h.future.length} onClick={undoRedo.redo}>Redo</button>
@@ -184,7 +184,7 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
         {msg && <p role={msg.ok ? 'status' : 'alert'} className={`wfs-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text} {msg.conflict && <button type="button" className="btn" onClick={() => location.reload()}>Reload latest</button>} <button type="button" className="btn" aria-label="Dismiss message" onClick={() => setMsg(undefined)}>×</button></p>}
       </section>
 
-      <aside id="wfs-right" className="wfs-panel wfs-right" aria-label={panel === 'preview' ? 'Preview' : panel === 'ai' ? 'Optizen AI' : 'Step details'} hidden={!panel}>
+      <aside id="wfs-right" className="wfs-panel wfs-right" aria-label={panel === 'preview' ? 'Preview' : panel === 'ai' ? 'Optezen AI' : 'Step details'} hidden={!panel}>
         {panel === 'preview' && <PreviewPanel def={compiled.ok ? compiled.definition : null} fields={fieldOptions} who={who} label={label} onClose={() => setPanel(null)} />}
         {panel === 'ai' && <AiDraftPanel available={aiAvailable} dirty={dirty} onClose={() => setPanel(null)} />}
         {panel === 'props' && <>

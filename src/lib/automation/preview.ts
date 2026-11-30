@@ -74,7 +74,7 @@ function describeAction(a: Action, _i: number, s: Sample, o: { today: string; wh
     case 'create_task': return step('Create a follow-up task', `“${renderTemplate(a.title, s)}” would be created, due ${addDays(o.today, a.due_in_days)} (${a.due_in_days === 0 ? 'today' : `in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}`}), for ${a.owner === 'lead_assignee' ? 'the lead’s assignee' : o.who(a.owner)}.`);
     case 'update_task_status': return step('Update the task', a.status === 'done' ? `The task would be marked done with the outcome “${renderTemplate(a.outcome ?? '', s)}”.` : 'The task would be reopened.');
     case 'update_record': return step('Update the record', `${a.field || '(no field chosen)'} would be set to “${renderTemplate(String(a.value), s)}”.`);
-    case 'notify': return step('Notify a team member in Optizen', `${a.recipient.length === 36 ? o.who(a.recipient) : a.recipient.replace('_', ' ')} would see: “${renderTemplate(a.title, s)}”.`);
+    case 'notify': return step('Notify a team member in Optezen', `${a.recipient.length === 36 ? o.who(a.recipient) : a.recipient.replace('_', ' ')} would see: “${renderTemplate(a.title, s)}”.`);
     case 'wait': return step('Wait', a.minutes ? `The automation would pause for ${a.minutes} minute${a.minutes === 1 ? '' : 's'}, then continue with the next step. Preview does not wait.` : `The automation would pause until ${a.until_field}, then continue.`, 'waits', 'wait');
     case 'request_integration': return step('Request an external message', `A ${a.channel} message request “${renderTemplate(a.message, s)}” would be recorded. Nothing is sent until a ${a.channel} provider is connected, and never from a preview.`);
   }

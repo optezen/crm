@@ -35,7 +35,7 @@ export default async function BuilderHome() {
       {tile('Dashboards and reports', <span className="badge">{dash.count ?? 0} dashboard{dash.count === 1 ? '' : 's'}</span>, 'Built only from real data in your workspace.', '/dashboards', 'Open dashboards')}
       {tile('Team and roles', <><span className="badge">{pending} invitation{pending === 1 ? '' : 's'} waiting</span></>, 'Invite employees, choose roles and branches, and limit what each role can see.', '/team', 'Manage the team')}
       {tile('Connections', <span className="badge done">Optional</span>, 'WhatsApp, Meta ads and other connections. Nothing is sent until a connection is set up.', '/builder/connections', 'Open connections')}
-      {s.role === 'owner' && tile('Optizen AI', <span className="badge done">Owner only</span>, 'Provider status, usage and limits. You can also ask the assistant to set things up; it only prepares drafts for your approval.', '/settings/ai', 'AI settings')}
+      {s.role === 'owner' && tile('Optezen AI', <span className="badge done">Owner only</span>, 'Provider status, usage and limits. You can also ask the assistant to set things up; it only prepares drafts for your approval.', '/settings/ai', 'AI settings')}
     </div>
   </div>;
 }

@@ -46,7 +46,7 @@ export function Wizard({ blocked, aiAvailable }: { blocked?: string; aiAvailable
   const radio = (value: string, title: string, sub: string) => <label className="choice" key={value}><input type="radio" name="start" value={value} checked={pick === value} onChange={() => setPick(value)} /><strong>{title}</strong><span>{sub}</span></label>;
 
   return <div className="stack">
-    <div><h1>Set up your Optizen workspace</h1><p className="muted">Four short steps. Everything is editable later in Builder; no choice here limits what you can build.</p></div>
+    <div><h1>Set up your Optezen workspace</h1><p className="muted">Four short steps. Everything is editable later in Builder; no choice here limits what you can build.</p></div>
     <ol className="steps" aria-label="Progress" style={{ listStyle: 'none', padding: 0, margin: 0 }}>{STEPS.map((t, i) => <li key={t} aria-current={i === step ? 'step' : undefined}>{i + 1}. {t}</li>)}</ol>
 
     {step === 0 && <Field id="name" label="Business name" value={name} onChange={e => setName(e.target.value)} autoFocus autoComplete="organization" error={step === 0 ? error : undefined} />}
@@ -65,9 +65,9 @@ export function Wizard({ blocked, aiAvailable }: { blocked?: string; aiAvailable
       {others.length > 0 && <details><summary>Other starting points</summary>
         <fieldset className="choices"><legend className="sr-only">Other starting points</legend>{others.map(p => radio(`preset:${p.key}`, p.name, p.summary))}</fieldset></details>}
       {aiAvailable && <section className="card" aria-label="Set up by conversation" style={{ padding: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Or tell Optizen AI about your business</h3>
-        <p className="muted" style={{ marginTop: 0 }}>Optional. It may ask a few short questions, then proposes modules, fields, a pipeline, starter workflows and dashboards from what Optizen supports. Nothing is created until you approve on the next step.</p>
-        <div className="stack" style={{ gap: 8 }} aria-live="polite">{chat.map((m, i) => <p key={i} style={{ margin: 0, fontWeight: m.role === 'user' ? 600 : 400 }}>{m.role === 'user' ? 'You: ' : 'Optizen: '}{m.text}</p>)}
+        <h3 style={{ marginTop: 0 }}>Or tell Optezen AI about your business</h3>
+        <p className="muted" style={{ marginTop: 0 }}>Optional. It may ask a few short questions, then proposes modules, fields, a pipeline, starter workflows and dashboards from what Optezen supports. Nothing is created until you approve on the next step.</p>
+        <div className="stack" style={{ gap: 8 }} aria-live="polite">{chat.map((m, i) => <p key={i} style={{ margin: 0, fontWeight: m.role === 'user' ? 600 : 400 }}>{m.role === 'user' ? 'You: ' : 'Optezen: '}{m.text}</p>)}
           {proposal && <p className="ok" role="status">A proposal is ready. Continue to review it, or keep talking to change it.</p>}</div>
         <div className="row" style={{ marginTop: 8 }}><label className="sr-only" htmlFor="conv">Your message</label><textarea id="conv" className="input" rows={2} value={chatText} maxLength={1500} placeholder="e.g. We sell used cars, take enquiries by phone and WhatsApp, and book test drives." onChange={e => setChatText(e.target.value)} />
           <button type="button" className="btn" onClick={say} disabled={pending || !chatText.trim() || !name.trim()}>{pending ? 'Thinking…' : 'Send'}</button></div></section>}

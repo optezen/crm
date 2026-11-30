@@ -24,14 +24,14 @@ export default async function AiSettings() {
   const bar = (used: number, limit: number | null, label: string) => { const p = pct(used, limit); return <div><div className="row" style={{ justifyContent: 'space-between' }}><span>{label}</span><span className="muted">{used.toLocaleString()} {limit ? `of ${limit.toLocaleString()}` : '(no limit)'}</span></div>{p !== null && <div role="progressbar" aria-valuenow={p} aria-valuemin={0} aria-valuemax={100} aria-label={label} style={{ height: 8, background: '#e7e5e4', borderRadius: 99 }}><div style={{ width: `${p}%`, height: 8, borderRadius: 99, background: p >= 90 ? '#b42318' : 'var(--accent)' }} /></div>}</div>; };
   return <div className="stack">
     <StudioNav current="ai" />
-    <div className="top"><div><span className="eyebrow">Optizen AI</span><h1>AI settings and usage</h1><p className="muted">Only the owner sees this page. Usage is counted before each request runs, so limits hold even when many people ask at once.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen AI</span><h1>AI settings and usage</h1><p className="muted">Only the owner sees this page. Usage is counted before each request runs, so limits hold even when many people ask at once.</p></div></div>
     <Card title="Providers" description="Configuration status only. Keys are read from the server environment and are never shown.">
       <dl className="kv">
         <dt>Assistant model</dt><dd>{chat ? <>Configured: <strong>{chat.id}</strong> · {chat.model}</> : <span className="err">Not configured (set ANTHROPIC_API_KEY). The assistant is switched off.</span>}</dd>
         <dt>Voice input</dt><dd>{speech ? <>Configured: <strong>{speech.id}</strong> · {speech.model}</> : <span className="muted">Not configured (set OPENAI_API_KEY or OPTIZEN_SPEECH_API_KEY). Typing still works.</span>}</dd>
         <dt>Default model</dt><dd>{DEFAULT_MODEL}</dd>
       </dl>
-      <p className="muted" style={{ marginBottom: 0 }}>“Configured” means a key is set; Optizen does not call the provider from this page, so availability is confirmed only when someone uses the assistant.</p>
+      <p className="muted" style={{ marginBottom: 0 }}>“Configured” means a key is set; Optezen does not call the provider from this page, so availability is confirmed only when someone uses the assistant.</p>
     </Card>
     <Card title="Today and this month">
       <div className="stack" style={{ gap: 12 }}>{bar(b.tokens_today, b.daily_limit, 'Organization tokens today')}{bar(b.tokens_month, b.monthly_limit, 'Organization tokens this month')}{bar(b.your_tokens_today, b.per_user_daily_limit, 'Your tokens today')}

@@ -40,8 +40,8 @@ export default async function AutomationPage({ params, searchParams }: { params:
       const obj = v.ok ? v.value.trigger.object : undefined;
       if (!v.ok) { proposalId = null; banner = 'The AI proposal is no longer valid, so it was not loaded.'; }
       else if (obj && !s.config.objects.some(o => o.key === obj)) { initial = v.value; banner = `Stale proposal: it refers to the module “${obj}”, which is not in the live workspace. You can edit it, but it cannot be published until the module exists.`; }
-      else { initial = v.value; banner = 'Proposed by Optizen AI. Nothing is saved yet: edit it on the canvas, then save the draft. Publishing is a separate step that needs your confirmation.'; }
-    } else banner = 'This draft came from an Optizen AI proposal. Your edits here replace what the AI proposed; publishing is still your explicit action.';
+      else { initial = v.value; banner = 'Proposed by Optezen AI. Nothing is saved yet: edit it on the canvas, then save the draft. Publishing is a separate step that needs your confirmation.'; }
+    } else banner = 'This draft came from an Optezen AI proposal. Your edits here replace what the AI proposed; publishing is still your explicit action.';
   }
   // an unfinished canvas this user saved earlier (private to them; RLS). Its shape is re-checked here; it is only ever loaded into the editor, never run.
   let wip: { id: string; name: string; graph: { nodes: never[]; edges: never[] }; pos: Record<string, { x: number; y: number }> } | null = null;
@@ -56,14 +56,14 @@ export default async function AutomationPage({ params, searchParams }: { params:
   const status = w?.enabled ? 'Enabled' : w?.publishedVersion ? 'Published but disabled' : 'Not live yet';
   if (sp.view === 'list') return <div className="stack">
     <StudioNav current="workflows" />
-    <div className="top"><div><span className="eyebrow">Optizen Automations</span><h1>{w ? w.name : 'New automation'}</h1>
+    <div className="top"><div><span className="eyebrow">Optezen Automations</span><h1>{w ? w.name : 'New automation'}</h1>
       <p className="muted">{status}. <a href="/automations">All automations</a> · <Link href={`/automations/${id}`}>Visual canvas</Link></p></div></div>
     <AutomationEditor key={hash(JSON.stringify([w, members.length]))} id={w?.id ?? null} name={w?.name ?? ''} enabled={w?.enabled ?? false} publishedVersion={w?.publishedVersion ?? null} draft={w?.draft ?? null} published={w?.published ?? null} modules={modules} members={members} />
     {runs && <Card title="Execution history" description="Every run, with each step’s result. Failed runs can be retried.">{runs.ok ? <RunLog runs={runs.value} /> : <p className="err">{runs.error}</p>}</Card>}
   </div>;
   // Canvas view: the canvas is the page. Chrome is one slim line; the workspace takes the rest of the screen (see .wfs-root).
   return <div className="stack" style={{ gap: 16 }}>
-    <nav className="wfs-crumb" aria-label="Automation navigation"><Link href="/automations">← All automations</Link><span className="muted">Optizen Automations · {status}</span>{w && <Link href={`/automations/${id}?view=list`}>List view</Link>}</nav>
+    <nav className="wfs-crumb" aria-label="Automation navigation"><Link href="/automations">← All automations</Link><span className="muted">Optezen Automations · {status}</span>{w && <Link href={`/automations/${id}?view=list`}>List view</Link>}</nav>
     {meta && !meta.ok ? <Notice title="Automation could not be loaded">{meta.error}</Notice>
       : <WorkflowStudio id={w?.id ?? null} name={w?.name ?? proposedName} enabled={w?.enabled ?? false} publishedVersion={w?.publishedVersion ?? null} draft={w?.draft ?? null} published={w?.published ?? null} initial={initial}
           layout={meta && meta.ok ? meta.value.layout : null} token={w ? (meta && meta.ok ? meta.value.token : null) : null} modules={modules} members={members} proposalId={proposalId} aiAvailable={aiAvailable()} banner={wip ? 'Unfinished work you saved earlier. It cannot run or be published until it is complete and saved as a draft.' : banner} wip={wip as never} />}

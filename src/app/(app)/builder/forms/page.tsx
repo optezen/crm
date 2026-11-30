@@ -16,7 +16,7 @@ export default async function FormsStudio() {
   const published = ensureCore(s.config), draftCfg = draft.ok && draft.value ? ensureCore(draft.value) : null;
   return <div className="stack">
     <StudioNav current="forms" />
-    <div className="top"><div><span className="eyebrow">Optizen Builder Studio</span><h1>Forms</h1><p className="muted">Design the form people fill in for each module. Changes are a draft until you publish; existing records are never changed.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Builder Studio</span><h1>Forms</h1><p className="muted">Design the form people fill in for each module. Changes are a draft until you publish; existing records are never changed.</p></div></div>
     <FormStudio key={`${meta.value.token}:${meta.value.published}`} published={published} draft={draftCfg} token={meta.value.token} publishedRev={meta.value.published}
       proposalNote={draftCfg ? 'A saved draft exists (for example one the AI prepared). You are editing that same draft.' : null} />
   </div>;

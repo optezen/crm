@@ -39,7 +39,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
         {d.appointments.length === 0 ? <p className="muted">No appointments today.</p> : <ul className="plain stack" style={{ gap: 8 }}>{d.appointments.map(a => <li key={a.id} className="row" style={{ justifyContent: 'space-between' }}><Link href={`/work/appointments/${a.id}`}><strong>{fmtTime(a.starts_at, tz)}</strong> {a.type}{a.contact ? ` · ${a.contact}` : ''}</Link><span className="badge done">{a.status}</span></li>)}</ul>}
         <p style={{ marginBottom: 0 }}><Link href="/work/appointments">Open calendar</Link></p>
       </Card>}
-      <Card title={`Notifications${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app only. Optizen does not send email, push or WhatsApp notifications for these.">
+      <Card title={`Notifications${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app only. Optezen does not send email, push or WhatsApp notifications for these.">
         {d.notifications.length === 0 ? <p className="muted">Nothing new.</p> : <ul className="plain stack" style={{ gap: 8 }}>{d.notifications.map(n => <li key={n.id}>{n.link ? <Link href={n.link}><strong>{n.title}</strong></Link> : <strong>{n.title}</strong>}{n.body && <span className="muted"> · {n.body}</span>} <span className="muted" style={{ fontSize: 12 }}><LocalTime iso={n.created_at} /></span></li>)}</ul>}
         <p style={{ marginBottom: 0 }}><Link href="/notifications">Open notification center</Link></p>
       </Card>

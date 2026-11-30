@@ -22,7 +22,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
       if (pr.error || !p || p.kind !== 'dashboard') banner = 'The AI proposal was not found, so this is a blank dashboard.';
       else if (p.status !== 'pending') banner = 'That AI proposal was already handled. Find the dashboard in your list.';
       else { proposalId = sp.proposal; initial = { name: String(p.payload.name ?? p.title), description: p.payload.description ?? '', visibility: p.payload.visibility === 'organization' && canShare ? 'organization' : 'personal', version: null, widgets: Array.isArray(p.payload.widgets) ? p.payload.widgets : [] };
-        banner = 'Proposed by Optizen AI. Nothing is saved yet: rearrange, resize and edit the widgets, then save. Each widget is checked against the data you are allowed to see when you save.'; }
+        banner = 'Proposed by Optezen AI. Nothing is saved yet: rearrange, resize and edit the widgets, then save. Each widget is checked against the data you are allowed to see when you save.'; }
     }
     let planRef: { plan: string; step: string } | null = null;
     if (sp.plan && sp.step && /^[0-9a-f-]{36}$/i.test(sp.plan) && /^[a-z][a-z0-9_]{0,29}$/.test(sp.step)) {
@@ -33,7 +33,7 @@ export default async function DashboardPage({ params, searchParams }: { params: 
       else { planRef = { plan: sp.plan, step: sp.step }; initial = { name: String(st.args.name ?? ''), description: st.args.description ?? '', visibility: st.args.visibility === 'organization' && canShare ? 'organization' : 'personal', version: null, widgets: Array.isArray(st.args.widgets) ? st.args.widgets : [] };
         banner = 'From a multi-step plan. Its modules must be published first (the widgets read them). Edit freely, then save: the plan will treat this step as done.'; }
     }
-    return <div className="stack"><StudioNav current="dashboards" /><div className="top"><div><span className="eyebrow">Optizen Dashboards</span><h1>New dashboard</h1></div></div><DashboardEditor id={null} initial={initial} catalog={catalog} canShare={canShare} proposalId={proposalId} banner={banner} stages={s.config.pipeline.stages} planRef={planRef} /></div>;
+    return <div className="stack"><StudioNav current="dashboards" /><div className="top"><div><span className="eyebrow">Optezen Dashboards</span><h1>New dashboard</h1></div></div><DashboardEditor id={null} initial={initial} catalog={catalog} canShare={canShare} proposalId={proposalId} banner={banner} stages={s.config.pipeline.stages} planRef={planRef} /></div>;
   }
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const d = await loadDashboard(db, s.organizationId, id); if (!d) notFound();

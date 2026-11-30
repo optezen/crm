@@ -15,7 +15,7 @@ export default async function Roles() {
   const customModules = s.config.modules.filter(m => m.status === 'active' && !['overview', 'leads'].includes(m.key) && s.config.objects.some(o => o.key === m.key)).map(m => ({ key: m.key, label: m.label }));
   return <div className="stack">
     <StudioNav current="team" />
-    <div className="top"><div><span className="eyebrow">Optizen Builder</span><h1>Roles and permissions</h1><p className="muted">Decide who can see, create, edit, export, assign and approve in each module, and which records they see. Every rule is enforced by the database, so it also applies to reports, exports, automations and the AI assistant.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Builder</span><h1>Roles and permissions</h1><p className="muted">Decide who can see, create, edit, export, assign and approve in each module, and which records they see. Every rule is enforced by the database, so it also applies to reports, exports, automations and the AI assistant.</p></div></div>
     <RolesManager roles={(roles.data ?? []) as RoleRow[]} directory={((dir.data as DirRow[] | null) ?? [])} branches={br.data ?? []} locations={loc.data ?? []} customModules={customModules} isOwner={s.role === 'owner'} selfId={s.userId} />
   </div>;
 }

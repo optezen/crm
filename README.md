@@ -1,6 +1,6 @@
-# Optizen — Foundation Starter
+# Optezen — Foundation Starter
 
-A Next.js foundation for **Optizen**, one customizable, AI-assisted business operating system for any kind of business. Every workspace uses the same data and configuration architecture; there is no industry selection.
+A Next.js foundation for **Optezen**, one customizable, AI-assisted business operating system for any kind of business. Every workspace uses the same data and configuration architecture; there is no industry selection.
 
 ## Start
 
@@ -50,7 +50,7 @@ Owners/admins connect services at `/builder/connections`: Website Forms (complet
 
 ## AI assistant
 
-"Ask Optizen" answers questions from your real workspace data and prepares module and automation drafts that you approve before anything changes. See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md).
+"Ask Optezen" answers questions from your real workspace data and prepares module and automation drafts that you approve before anything changes. See [docs/AI_ASSISTANT.md](docs/AI_ASSISTANT.md).
 
 ## Business operations
 

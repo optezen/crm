@@ -1,5 +1,5 @@
 'use client';
-// Microphone input for the assistant. Audio lives only in memory: it is uploaded once for transcription and discarded, never stored, played back or logged by Optizen.
+// Microphone input for the assistant. Audio lives only in memory: it is uploaded once for transcription and discarded, never stored, played back or logged by Optezen.
 // The transcript is handed to the caller to REVIEW AND EDIT; nothing is sent to the assistant automatically. Typing always remains available.
 import { useCallback, useEffect, useRef, useState } from 'react';
 

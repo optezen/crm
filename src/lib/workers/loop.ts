@@ -1,4 +1,4 @@
-// The loop every Optizen worker runs. Pure and dependency-injected so restarts, failures and shutdown can be tested offline.
+// The loop every Optezen worker runs. Pure and dependency-injected so restarts, failures and shutdown can be tested offline.
 // A worker holds NO state that matters: queues, leases, retries and delays all live in Postgres. This loop only (1) calls one tick, (2) backs off after failures,
 // (3) reports a heartbeat that contains counters and an error CLASS (never data), and (4) stops cleanly between ticks.
 export type TickResult = { busy: boolean; stats?: Record<string, number> };

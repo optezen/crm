@@ -26,7 +26,7 @@ export default async function Team() {
   const open = (invites.ok ? invites.value : []).filter(i => i.status === 'pending' && new Date(i.expires_at) > new Date()); const past = (invites.ok ? invites.value : []).filter(i => !open.includes(i)).slice(0, 8);
   return <div className="stack">
     <StudioNav current="team" />
-    <div className="top"><div><span className="eyebrow">Optizen Builder</span><h1>Team</h1><p className="muted">Invite people, set what each person can do, and choose which branches they work in. Employees see their own work; they never see configuration.</p></div><a className="btn" href="/team/roles">Roles, permissions and branches</a></div>
+    <div className="top"><div><span className="eyebrow">Optezen Builder</span><h1>Team</h1><p className="muted">Invite people, set what each person can do, and choose which branches they work in. Employees see their own work; they never see configuration.</p></div><a className="btn" href="/team/roles">Roles, permissions and branches</a></div>
     <Card title="Invite someone" description="You get a link to share. It works only for the email address you enter, expires, and can be revoked.">
       <InviteForm roles={roles} branches={branches} /></Card>
     {open.length > 0 && <Card title={`Waiting to join (${open.length})`}><div className="stack" style={{ gap: 0 }}>{open.map(i => <div className="task" key={i.id}><div className="row"><strong>{i.email}</strong><span className="badge">{i.role}</span><span className="muted">expires <LocalTime iso={i.expires_at} /></span><RevokeButton id={i.id} /></div></div>)}</div></Card>}

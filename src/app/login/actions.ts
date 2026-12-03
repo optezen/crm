@@ -26,7 +26,15 @@ export async function signInWithPassword(_: unknown, form: FormData): Promise<{ 
   const next = safeNext(form.get('next')) || '/work';
 
   if (mode === 'signup') {
-    const { data, error } = await sb.auth.signUp({ email, password });
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || (await headers()).get('origin');
+    if (!origin) return { ok: false, message: 'Site URL is unknown. Set NEXT_PUBLIC_SITE_URL.' };
+    const callbackUrl = new URL('/auth/callback', origin);
+    callbackUrl.searchParams.set('next', next);
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: callbackUrl.toString() },
+    });
     if (error) return { ok: false, message: error.message };
     if (data.session) redirect(next);
     return { ok: true, message: 'Account created. Check your email to confirm, or sign in if confirmation is off.' };

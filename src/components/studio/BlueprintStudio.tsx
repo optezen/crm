@@ -1,12 +1,25 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { BlueprintDefinition, BlueprintRole, BlueprintTransition } from '../../lib/blueprints/types';
 import { simulateTransition, summarizeBlueprint, validateBlueprint } from '../../lib/blueprints/validate';
 import { publishBlueprintAction, saveBlueprintAction, toggleBlueprintAction } from '../../app/(app)/builder/blueprints/actions';
 
 const ALL_ROLES: BlueprintRole[] = ['owner', 'admin', 'manager', 'employee'];
+const NODE_W = 220;
+const NODE_H = 84;
+
+function autoLayout(states: string[]): Record<string, { x: number; y: number }> {
+  const pos: Record<string, { x: number; y: number }> = {};
+  const cols = 3;
+  states.forEach((s, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    pos[s] = { x: 48 + col * 290, y: 48 + row * 170 };
+  });
+  return pos;
+}
 
 export function BlueprintStudio({
   initialId,
@@ -30,15 +43,21 @@ export function BlueprintStudio({
   const router = useRouter();
   const [bpId, setBpId] = useState<string | null>(initialId);
   const [name, setName] = useState(initialName);
-  const [moduleKey, setModuleKey] = useState(initialModuleKey);
-  const [stageField, setStageField] = useState(initialStageField);
+  const [moduleKey] = useState(initialModuleKey);
+  const [stageField] = useState(initialStageField);
   const [enabled, setEnabled] = useState(initialEnabled);
   const [def, setDef] = useState<BlueprintDefinition>(initialDefinition);
+  const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(() => autoLayout(initialDefinition.states));
+  const [zoom, setZoom] = useState(1);
   const [selectedTransitionId, setSelectedTransitionId] = useState<string | null>(initialDefinition.transitions[0]?.id ?? null);
   const [inspectorTab, setInspectorTab] = useState<'before' | 'during' | 'after' | 'simulate' | 'ai'>('before');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Dragging state nodes & drag-to-connect
+  const dragRef = useRef<{ state: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
+  const [connectFrom, setConnectFrom] = useState<string | null>(null);
 
   // Simulator state
   const [simState, setSimState] = useState(initialDefinition.states[0] ?? 'New');
@@ -55,6 +74,32 @@ export function BlueprintStudio({
   const validation = validateBlueprint(def);
   const selectedTr = def.transitions.find((t) => t.id === selectedTransitionId) ?? null;
 
+  function getPos(st: string, idx: number) {
+    return positions[st] ?? { x: 48 + (idx % 3) * 290, y: 48 + Math.floor(idx / 3) * 170 };
+  }
+
+  function onNodePointerDown(e: React.PointerEvent, st: string, idx: number) {
+    if ((e.target as HTMLElement).closest('button')) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = getPos(st, idx);
+    dragRef.current = { state: st, startX: e.clientX, startY: e.clientY, origX: p.x, origY: p.y };
+  }
+
+  function onNodePointerMove(e: React.PointerEvent) {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = (e.clientX - d.startX) / zoom;
+    const dy = (e.clientY - d.startY) / zoom;
+    setPositions((prev) => ({
+      ...prev,
+      [d.state]: { x: Math.max(12, Math.round(d.origX + dx)), y: Math.max(12, Math.round(d.origY + dy)) },
+    }));
+  }
+
+  function onNodePointerUp() {
+    dragRef.current = null;
+  }
+
   function updateTransition(id: string, patch: Partial<BlueprintTransition>) {
     setDef((prev) => ({
       ...prev,
@@ -67,15 +112,21 @@ export function BlueprintStudio({
     if (!label?.trim()) return;
     const trimmed = label.trim();
     if (def.states.includes(trimmed)) return;
-    setDef((prev) => ({ ...prev, states: [...prev.states, trimmed] }));
+    const nextStates = [...def.states, trimmed];
+    setDef((prev) => ({ ...prev, states: nextStates }));
+    setPositions((prev) => ({
+      ...prev,
+      [trimmed]: { x: 48 + ((nextStates.length - 1) % 3) * 290, y: 48 + Math.floor((nextStates.length - 1) / 3) * 170 },
+    }));
   }
 
-  function addTransition(fromState?: string) {
-    const toState = def.states.find((s) => s !== fromState) ?? def.states[0];
+  function addTransition(fromState?: string, toStateOverride?: string) {
+    const toState = toStateOverride ?? def.states.find((s) => s !== fromState) ?? def.states[0];
+    if (fromState && fromState === toState) return;
     const id = `tr_${Date.now().toString(36)}`;
     const next: BlueprintTransition = {
       id,
-      name: fromState ? `Move to ${toState}` : `Jump to ${toState}`,
+      name: fromState ? `Move to ${toState}` : `Mark ${toState}`,
       from: fromState,
       to: toState,
       common: !fromState,
@@ -149,9 +200,10 @@ export function BlueprintStudio({
         setErrorMsg(json.error || 'Could not generate blueprint.');
       } else {
         setDef(json.definition);
+        setPositions(autoLayout(json.definition.states));
         if (json.name) setName(json.name);
         setSelectedTransitionId(json.definition.transitions?.[0]?.id ?? null);
-        setStatusMsg('AI draft loaded onto canvas. Review and click Publish when ready.');
+        setStatusMsg('AI draft loaded onto canvas. Drag states freely, tweak transitions, and click Publish when ready.');
       }
     } catch {
       setErrorMsg('Failed to reach AI Blueprint generator.');
@@ -172,21 +224,22 @@ export function BlueprintStudio({
       })
     : null;
 
+  // Compute canvas dimensions
+  const allCoords = def.states.map((s, i) => getPos(s, i));
+  const canvasW = Math.max(920, ...allCoords.map((p) => p.x + NODE_W + 120));
+  const canvasH = Math.max(480, ...allCoords.map((p) => p.y + NODE_H + 140));
+  const directedTransitions = def.transitions.filter((t) => !t.common && t.from);
+
   return (
     <div className="stack">
-      {/* Toolbar */}
+      {/* Top Toolbar */}
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
         <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Blueprint name"
-            style={{ fontWeight: 600, fontSize: 16, minWidth: 220 }}
-          />
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Blueprint name" style={{ fontWeight: 600, fontSize: 16, minWidth: 220 }} />
           <span className="badge">{moduleKey} · {stageField}</span>
           {publishedVersion && <span className={`badge ${enabled ? 'done' : ''}`}>{enabled ? `Live v${publishedVersion}` : `Paused v${publishedVersion}`}</span>}
         </div>
-        <div className="row" style={{ gap: 8 }}>
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className="btn" onClick={() => setInspectorTab('ai')}>✨ AI Draft</button>
           <button type="button" className="btn" onClick={() => setInspectorTab('simulate')}>▶ Simulate</button>
           <button type="button" className="btn" disabled={isPending || !validation.ok} onClick={handleSave}>Save draft</button>
@@ -199,80 +252,213 @@ export function BlueprintStudio({
         </div>
       </div>
 
-      {/* Plain-English summary & alerts */}
+      {/* Plain-English Summary & Status */}
       <div className="muted" style={{ fontSize: 14 }}>{summarizeBlueprint(def)}</div>
       {errorMsg && <div className="notice" role="alert"><strong>Error:</strong> {errorMsg}</div>}
       {statusMsg && <div className="notice" role="status">{statusMsg}</div>}
-      {!validation.ok && (
-        <div className="notice" role="alert">
-          <strong>Fix before saving:</strong> {validation.errors.join(' · ')}
-        </div>
-      )}
+      {!validation.ok && <div className="notice" role="alert"><strong>Fix before saving:</strong> {validation.errors.join(' · ')}</div>}
 
-      {/* Main 2-column Studio: State Machine Canvas + Inspector */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.35fr) minmax(320px, 1fr)', gap: 16, alignItems: 'start' }}>
-        {/* Left: Visual State-Machine Canvas */}
-        <div className="card stack">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ margin: 0, fontSize: 16 }}>State Machine</h2>
+      {/* Main Studio: Canva-Style Canvas + Right Inspector */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(320px, 1fr)', gap: 16, alignItems: 'start' }}>
+        {/* Left: Interactive Drag-and-Drop Canvas */}
+        <div className="card stack" style={{ padding: 0, overflow: 'hidden' }}>
+          {/* Canvas Controls Bar */}
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--border, #d8dee6)', flexWrap: 'wrap', gap: 8 }}>
             <div className="row" style={{ gap: 8 }}>
               <button type="button" className="btn" onClick={addState}>+ Add State</button>
               <button type="button" className="btn" onClick={() => addTransition(undefined)}>+ Common Transition</button>
+              <button type="button" className="btn" onClick={() => setPositions(autoLayout(def.states))}>Auto-arrange</button>
+            </div>
+            <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+              {connectFrom && (
+                <span className="badge" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
+                  Click target state to connect from “{connectFrom}”
+                  <button type="button" style={{ marginLeft: 6, border: 'none', background: 'none', cursor: 'pointer' }} onClick={() => setConnectFrom(null)}>✕</button>
+                </span>
+              )}
+              <button type="button" className="btn" style={{ padding: '4px 8px' }} onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}>−</button>
+              <span className="muted" style={{ fontSize: 12, minWidth: 38, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
+              <button type="button" className="btn" style={{ padding: '4px 8px' }} onClick={() => setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)))}>+</button>
+              <button type="button" className="btn" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => setZoom(1)}>Fit</button>
             </div>
           </div>
 
-          <div className="stack" style={{ gap: 12 }}>
-            {def.states.map((st) => {
-              const outgoing = def.transitions.filter((t) => !t.common && t.from === st);
-              const sla = def.slas?.find((s) => s.state === st);
-              return (
-                <div key={st} style={{ border: '1px solid var(--border, #d8dee6)', borderRadius: 10, padding: 12, background: 'var(--surface, #fff)' }}>
-                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                      <strong>{st}</strong>
-                      {sla && <span className="badge">⏱ SLA {sla.hours}h → {sla.escalate_role ?? 'manager'}</span>}
-                    </div>
-                    <button type="button" className="btn" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => addTransition(st)}>
-                      + Transition
+          {/* Dotted Canva-Style Infinite Grid */}
+          <div
+            style={{
+              position: 'relative',
+              height: 520,
+              overflow: 'auto',
+              backgroundColor: '#f8fafc',
+              backgroundImage: 'radial-gradient(#cbd5e1 1.2px, transparent 1.2px)',
+              backgroundSize: '20px 20px',
+            }}
+          >
+            <div style={{ position: 'relative', width: canvasW * zoom, height: canvasH * zoom, transformOrigin: '0 0' }}>
+              <div style={{ position: 'absolute', inset: 0, width: canvasW, height: canvasH, transform: `scale(${zoom})`, transformOrigin: '0 0' }}>
+                {/* Curved SVG Arrows */}
+                <svg width={canvasW} height={canvasH} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+                  <defs>
+                    <marker id="bp-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+                      <path d="M0,0 L10,4 L0,8 Z" fill="#64748b" />
+                    </marker>
+                    <marker id="bp-arrow-active" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+                      <path d="M0,0 L10,4 L0,8 Z" fill="#2563eb" />
+                    </marker>
+                  </defs>
+                  {directedTransitions.map((tr) => {
+                    const fi = def.states.indexOf(tr.from!);
+                    const ti = def.states.indexOf(tr.to);
+                    if (fi === -1 || ti === -1) return null;
+                    const p1 = getPos(tr.from!, fi);
+                    const p2 = getPos(tr.to, ti);
+                    const x1 = p1.x + NODE_W;
+                    const y1 = p1.y + NODE_H / 2;
+                    const x2 = p2.x;
+                    const y2 = p2.y + NODE_H / 2;
+                    const dx = Math.max(60, Math.abs(x2 - x1) * 0.45);
+                    const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+                    const active = selectedTransitionId === tr.id;
+                    return (
+                      <path
+                        key={tr.id}
+                        d={d}
+                        fill="none"
+                        stroke={active ? '#2563eb' : '#94a3b8'}
+                        strokeWidth={active ? 2.5 : 1.8}
+                        markerEnd={active ? 'url(#bp-arrow-active)' : 'url(#bp-arrow)'}
+                      />
+                    );
+                  })}
+                </svg>
+
+                {/* Clickable Transition Pills at Curve Midpoints */}
+                {directedTransitions.map((tr) => {
+                  const fi = def.states.indexOf(tr.from!);
+                  const ti = def.states.indexOf(tr.to);
+                  if (fi === -1 || ti === -1) return null;
+                  const p1 = getPos(tr.from!, fi);
+                  const p2 = getPos(tr.to, ti);
+                  const mx = (p1.x + NODE_W + p2.x) / 2;
+                  const my = (p1.y + p2.y) / 2 + NODE_H / 2;
+                  const active = selectedTransitionId === tr.id;
+                  return (
+                    <button
+                      key={`pill-${tr.id}`}
+                      type="button"
+                      onClick={() => setSelectedTransitionId(tr.id)}
+                      style={{
+                        position: 'absolute',
+                        left: mx,
+                        top: my,
+                        transform: 'translate(-50%, -50%)',
+                        padding: '4px 10px',
+                        borderRadius: 999,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: active ? '2px solid #2563eb' : '1px solid #cbd5e1',
+                        background: active ? '#2563eb' : '#ffffff',
+                        color: active ? '#ffffff' : '#1e293b',
+                        boxShadow: '0 2px 6px rgba(15,23,42,0.08)',
+                        whiteSpace: 'nowrap',
+                        zIndex: active ? 20 : 10,
+                      }}
+                    >
+                      {tr.name}
                     </button>
-                  </div>
-                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                    {outgoing.length === 0 ? (
-                      <span className="muted" style={{ fontSize: 12 }}>Terminal state (no outgoing transitions)</span>
-                    ) : (
-                      outgoing.map((tr) => (
+                  );
+                })}
+
+                {/* Draggable State Cards */}
+                {def.states.map((st, idx) => {
+                  const pos = getPos(st, idx);
+                  const sla = def.slas?.find((s) => s.state === st);
+                  const isConnectTarget = connectFrom && connectFrom !== st;
+                  return (
+                    <div
+                      key={st}
+                      onPointerDown={(e) => onNodePointerDown(e, st, idx)}
+                      onPointerMove={onNodePointerMove}
+                      onPointerUp={onNodePointerUp}
+                      onClick={() => {
+                        if (isConnectTarget) {
+                          addTransition(connectFrom, st);
+                          setConnectFrom(null);
+                        }
+                      }}
+                      style={{
+                        position: 'absolute',
+                        left: pos.x,
+                        top: pos.y,
+                        width: NODE_W,
+                        minHeight: NODE_H,
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: '#ffffff',
+                        border: isConnectTarget ? '2px dashed #2563eb' : '1.5px solid #cbd5e1',
+                        boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
+                        cursor: isConnectTarget ? 'pointer' : 'grab',
+                        userSelect: 'none',
+                        zIndex: 5,
+                      }}
+                    >
+                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                        STAGE {idx + 1}
+                      </div>
+                      <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>{st}</div>
+                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+                        {sla ? (
+                          <span className="badge" style={{ fontSize: 11 }}>⏱ {sla.hours}h SLA</span>
+                        ) : (
+                          <span className="muted" style={{ fontSize: 11 }}>Drag to move</span>
+                        )}
                         <button
-                          key={tr.id}
                           type="button"
-                          className={`btn ${selectedTransitionId === tr.id ? 'primary' : ''}`}
-                          style={{ fontSize: 13 }}
-                          onClick={() => setSelectedTransitionId(tr.id)}
+                          title="Connect to another state"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setConnectFrom(connectFrom === st ? null : st);
+                          }}
+                          style={{
+                            borderRadius: 999,
+                            border: '1px solid #cbd5e1',
+                            background: connectFrom === st ? '#2563eb' : '#f1f5f9',
+                            color: connectFrom === st ? '#fff' : '#334155',
+                            fontSize: 11,
+                            padding: '2px 8px',
+                            cursor: 'pointer',
+                          }}
                         >
-                          {tr.name} → {tr.to}
+                          + Connect
                         </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Common Transitions Tray */}
-          <div style={{ borderTop: '1px solid var(--border, #d8dee6)', paddingTop: 12 }}>
-            <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>COMMON TRANSITIONS (available from any state)</div>
+          <div style={{ padding: '10px 14px', borderTop: '1px solid var(--border, #d8dee6)', background: '#fff' }}>
+            <div className="muted" style={{ fontSize: 11, fontWeight: 600, marginBottom: 6 }}>COMMON TRANSITIONS (available from any stage)</div>
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-              {def.transitions.filter((t) => t.common).map((tr) => (
-                <button
-                  key={tr.id}
-                  type="button"
-                  className={`btn ${selectedTransitionId === tr.id ? 'primary' : ''}`}
-                  style={{ fontSize: 13 }}
-                  onClick={() => setSelectedTransitionId(tr.id)}
-                >
-                  ★ {tr.name} → {tr.to}
-                </button>
-              ))}
+              {def.transitions.filter((t) => t.common).length === 0 ? (
+                <span className="muted" style={{ fontSize: 12 }}>None yet — click “+ Common Transition” to add one (e.g. Mark Lost).</span>
+              ) : (
+                def.transitions.filter((t) => t.common).map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    className={`btn ${selectedTransitionId === tr.id ? 'primary' : ''}`}
+                    style={{ fontSize: 12 }}
+                    onClick={() => setSelectedTransitionId(tr.id)}
+                  >
+                    ★ {tr.name} → {tr.to}
+                  </button>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -300,7 +486,7 @@ export function BlueprintStudio({
               </p>
               <textarea
                 rows={4}
-                placeholder="e.g. B2B sales process: New → Qualified → Demo → Proposal → Won/Lost. Require summary and budget checklist before Demo. Manager must approve Won. Escalate New leads after 24h."
+                placeholder="e.g. New -> Qualified -> Demo -> Proposal -> Won -> Lost. Require summary and budget checklist before Qualified. Manager must approve Won. Escalate New leads after 24 hours."
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
               />
@@ -363,7 +549,7 @@ export function BlueprintStudio({
           )}
 
           {inspectorTab !== 'ai' && inspectorTab !== 'simulate' && !selectedTr && (
-            <p className="muted">Select a transition on the left to configure its Before, During, and After rules.</p>
+            <p className="muted">Click any transition pill on the canvas to configure its Before, During, and After rules.</p>
           )}
 
           {selectedTr && inspectorTab === 'before' && (

@@ -4,7 +4,7 @@ import type { BlueprintDefinition, BlueprintTransition } from '../../../../lib/b
 import { validateBlueprint } from '../../../../lib/blueprints/validate';
 
 function fallbackDraftFromPrompt(prompt: string, existingStates: string[]): { name: string; definition: BlueprintDefinition } {
-  const arrowMatch = prompt.match(/([A-Za-z][A-Za-z0-9 /&-]+(?:\s*(?:->|→)\s*[A-Za-z][A-Za-z0-9 /&-]+)+)/);
+  const arrowMatch = prompt.match(/([A-Za-z][A-Za-z0-9 /&]+(?:\s*(?:->|→)\s*[A-Za-z][A-Za-z0-9 /&]+)+)/);
   const states = arrowMatch
     ? arrowMatch[1].split(/\s*(?:->|→)\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 12)
     : existingStates.length >= 2

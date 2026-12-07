@@ -314,7 +314,8 @@ export function BlueprintStudio({
             }}
             style={{
               position: 'relative',
-              height: 520,
+              height: 'calc(100vh - 230px)',
+              minHeight: 620,
               overflow: 'auto',
               backgroundColor: '#f8fafc',
               backgroundImage: 'radial-gradient(#cbd5e1 1.2px, transparent 1.2px)',

@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { getBlueprint } from '../../../../../lib/blueprints/service';
 import { DEFAULT_LEAD_BLUEPRINT } from '../../../../../lib/blueprints/types';
-import { StudioNav } from '../../../../../components/studio/StudioNav';
 import { BlueprintStudio } from '../../../../../components/studio/BlueprintStudio';
 
 export default async function BlueprintDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,8 +35,7 @@ export default async function BlueprintDetailPage({ params }: { params: Promise<
   ];
 
   return (
-    <div className="stack">
-      <StudioNav current="blueprints" />
+    <div className="stack" style={{ gap: 10 }}>
       <nav className="wfs-crumb" aria-label="Blueprint navigation">
         <Link href="/builder/blueprints">← All blueprints</Link>
         <span className="muted">Optezen Blueprint Studio</span>

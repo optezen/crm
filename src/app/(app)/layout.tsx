@@ -27,7 +27,23 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const groups: { title: string; links: { label: string; href: string }[] }[] = [
     { title: 'Work', links: [{ label: 'Home', href: '/work' }, ...modules, { label: 'Follow-ups', href: '/tasks' }, ...ops] },
     { title: 'Insights', links: [{ label: 'Dashboards', href: '/dashboards' }, { label: 'Reports', href: '/reports' }] },
-    ...(builder ? [{ title: 'Customize', links: [{ label: 'Customize workspace', href: '/builder/home' }, { label: 'Automations', href: '/automations' }, { label: 'Team', href: '/team' }] }] : []),
+    ...(builder ? [{
+      title: 'Customize workspace',
+      links: [
+        { label: 'Overview', href: '/builder/home' },
+        { label: 'Modules', href: '/builder' },
+        { label: 'Forms', href: '/builder/forms' },
+        { label: 'Pipeline', href: '/builder/pipeline' },
+        { label: 'Blueprints', href: '/builder/blueprints' },
+        { label: 'Automations', href: '/automations' },
+        { label: 'Schedules', href: '/builder/schedules' },
+        { label: 'Cadences', href: '/builder/cadences' },
+        { label: 'Connections', href: '/builder/connections' },
+        { label: 'Operations', href: '/builder/operations' },
+        { label: 'Team & roles', href: '/team' },
+        ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : []),
+      ],
+    }] : []),
     { title: 'You', links: [{ label: `Notifications${unread > 0 ? ` (${unread})` : ''}`, href: '/notifications' }, { label: 'Account', href: '/account' }] },
   ];
   const items = [...groups.flatMap(g => g.links.map(l => ({ label: l.label.replace(/ \(\d+\)$/, ''), href: l.href }))), { label: 'Search everything', href: '/search' }, ...(builder ? [{ label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }, { label: 'Connections', href: '/builder/connections' }] : [])];

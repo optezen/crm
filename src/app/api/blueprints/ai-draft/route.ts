@@ -205,22 +205,42 @@ export async function POST(req: Request) {
           }),
         },
       );
-      if (resp.ok) {
-        const data = await resp.json();
-        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-        const cleaned = raw.replace(/^```json\s*|\s*```$/g, '').trim();
-        const parsed = JSON.parse(cleaned);
-        if (parsed?.definition && validateBlueprint(parsed.definition).ok) {
+      if (!resp.ok) {
+        const errBody = await resp.text().catch(() => '');
+        return NextResponse.json({ error: `Gemini API error (${resp.status}): ${errBody.slice(0, 200)}` }, { status: 502 });
+      }
+      const data = await resp.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+      const cleaned = raw.replace(/^```json\s*|\s*```$/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+      if (parsed?.definition) {
+        // Normalize transition IDs so Gemini's camelCase/spaces always pass validation
+        const seen = new Set<string>();
+        const normDef: BlueprintDefinition = {
+          states: Array.isArray(parsed.definition.states) ? parsed.definition.states.map((x: unknown) => String(x).trim()).filter(Boolean) : [],
+          transitions: Array.isArray(parsed.definition.transitions)
+            ? parsed.definition.transitions.map((t: Record<string, unknown>, idx: number) => {
+                let id = String(t.id || t.name || `tr_${idx + 1}`).toLowerCase().replace(/[^a-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || `tr_${idx + 1}`;
+                while (seen.has(id)) id = `${id}_${idx + 1}`.slice(0, 40);
+                seen.add(id);
+                return { ...t, id } as BlueprintTransition;
+              })
+            : [],
+          slas: Array.isArray(parsed.definition.slas) ? parsed.definition.slas : [],
+        };
+        const v = validateBlueprint(normDef);
+        if (v.ok) {
           return NextResponse.json({
             name: parsed.name,
             reply: parsed.reply || 'Updated Blueprint with Gemini AI.',
-            definition: parsed.definition,
+            definition: normDef,
             source: 'gemini',
           });
         }
+        return NextResponse.json({ error: `Gemini draft invalid: ${v.errors[0]}` }, { status: 422 });
       }
-    } catch {
-      // fall through
+    } catch (err) {
+      return NextResponse.json({ error: `Gemini parse error: ${err instanceof Error ? err.message : 'unknown'}` }, { status: 502 });
     }
   }
 

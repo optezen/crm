@@ -6,7 +6,9 @@ import { CommandSearch, type CommandItem } from '../ui/CommandSearch';
 export type NavGroup = { title: string; links: { label: string; href: string }[] };
 /** The page frame: skip link, sidebar (desktop), menu bar + bottom tabs (phones), search and slots. Presentational only, so the real layout and the browser-test fixtures render the same markup. */
 export function AppShell({ businessName, groups, planned, unread, items, signOut, ai, children }: { businessName: string; groups: NavGroup[]; planned: string[]; unread: number; items: CommandItem[]; signOut: () => Promise<void>; ai: ReactNode; children: ReactNode }) {
-  const nav = (id: string, label: string) => <nav className="nav" aria-label={label} id={id}>{groups.map(g => <div key={g.title} className="navgroup"><span className="eyebrow">{g.title}</span>{g.links.map(l => <NavLink key={l.href} href={l.href}>{l.label}</NavLink>)}</div>)}
+  const nav = (id: string, label: string) => <nav className="nav" aria-label={label} id={id}>{groups.map(g => g.title === 'Customize workspace'
+    ? <details key={g.title} className="navgroup" style={{ marginTop: 4 }}><summary className="eyebrow" style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{g.title}</span><span>▾</span></summary><div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 4 }}>{g.links.map(l => <NavLink key={l.href} href={l.href}>{l.label}</NavLink>)}</div></details>
+    : <div key={g.title} className="navgroup"><span className="eyebrow">{g.title}</span>{g.links.map(l => <NavLink key={l.href} href={l.href}>{l.label}</NavLink>)}</div>)}
     {planned.length > 0 && <div className="navgroup"><span className="eyebrow">Coming later</span>{planned.map(m => <span key={m} className="planned">{m}<span className="tag">Planned</span></span>)}</div>}</nav>;
   return <div className="shell zcrm">
     <a className="skip" href="#main">Skip to content</a>

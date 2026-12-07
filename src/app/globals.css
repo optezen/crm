@@ -6,7 +6,7 @@ a{color:inherit}button,input,select,textarea{font:inherit;color:inherit}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .muted{color:var(--muted)}.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .shell{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
-.side{background:var(--surface);border-right:1px solid var(--line);padding:28px 16px;display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh}
+.side{background:var(--surface);border-right:1px solid var(--line);padding:28px 16px;display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh;overflow-y:auto}
 .brand{font-weight:650;font-size:17px;padding:0 12px}.brand small{display:block;font-weight:400;font-size:13px;color:var(--muted)}
 .nav{display:flex;flex-direction:column;gap:2px}.nav .eyebrow{padding:12px 12px 6px}
 .nav a,.nav .planned{display:flex;justify-content:space-between;gap:8px;padding:9px 12px;border-radius:8px;text-decoration:none;font-size:14px}

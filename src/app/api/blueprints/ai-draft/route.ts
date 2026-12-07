@@ -182,6 +182,49 @@ export async function POST(req: Request) {
   const currentDefinition: BlueprintDefinition | null = body?.currentDefinition ?? null;
   if (!prompt || prompt.length > 2000) return NextResponse.json({ error: 'Describe your process (1–2000 characters).' }, { status: 400 });
 
+  const systemPrompt =
+    'You are Optezen CRM Blueprint AI. Return ONLY valid JSON (no markdown fences) with shape {"name": string, "reply": string, "definition": {"states": string[], "transitions": [{"id": string, "name": string, "from"?: string, "to": string, "common"?: boolean, "before"?: {"roles"?: ("owner"|"admin"|"manager"|"employee")[], "only_owner"?: boolean}, "during"?: {"mandatory_fields"?: string[], "require_note"?: boolean, "checklist"?: string[], "message"?: string}, "after"?: {"create_task"?: {"title": string, "due_in_days": number}, "notify"?: {"title": string, "body"?: string}}}], "slas"?: [{"state": string, "hours": number, "escalate_role"?: "owner"|"admin"|"manager", "message"?: string}]}}. Every transition id must match ^[a-z0-9_-]{1,40}$. Every transition from/to must be in states (except common transitions omit from). If currentDefinition is provided, modify it according to the user request while keeping existing stages/transitions unless asked to remove them.';
+  const userMessage = currentDefinition
+    ? `Current Blueprint: ${JSON.stringify(currentDefinition)}\n\nUser request: ${prompt}`
+    : `Create an Optezen Process Blueprint for: ${prompt}`;
+
+  // 1. Gemini API (free tier supported via GEMINI_API_KEY)
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (geminiKey) {
+    try {
+      const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const resp = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userMessage }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          }),
+        },
+      );
+      if (resp.ok) {
+        const data = await resp.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
+        const cleaned = raw.replace(/^```json\s*|\s*```$/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+        if (parsed?.definition && validateBlueprint(parsed.definition).ok) {
+          return NextResponse.json({
+            name: parsed.name,
+            reply: parsed.reply || 'Updated Blueprint with Gemini AI.',
+            definition: parsed.definition,
+            source: 'gemini',
+          });
+        }
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  // 2. Anthropic API (ANTHROPIC_API_KEY)
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (apiKey) {
     try {
@@ -196,8 +239,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model,
           max_tokens: 2048,
-          system: 'Return ONLY valid JSON with shape {"name": string, "reply": string, "definition": {"states": string[], "transitions": [{"id": string, "name": string, "from"?: string, "to": string, "common"?: boolean, "before"?: {"roles"?: ("owner"|"admin"|"manager"|"employee")[], "only_owner"?: boolean}, "during"?: {"mandatory_fields"?: string[], "require_note"?: boolean, "checklist"?: string[], "message"?: string}, "after"?: {"create_task"?: {"title": string, "due_in_days": number}, "notify"?: {"title": string, "body"?: string}}}], "slas"?: [{"state": string, "hours": number, "escalate_role"?: "owner"|"admin"|"manager", "message"?: string}]}}. If currentDefinition is provided, modify it according to the user request instead of discarding it. No markdown fences.',
-          messages: [{ role: 'user', content: currentDefinition ? `Current Blueprint: ${JSON.stringify(currentDefinition)}\n\nUser request: ${prompt}` : `Create an Optezen Process Blueprint for: ${prompt}` }],
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userMessage }],
         }),
       });
       if (resp.ok) {

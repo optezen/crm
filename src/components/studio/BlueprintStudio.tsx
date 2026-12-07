@@ -200,23 +200,26 @@ export function BlueprintStudio({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ prompt: text, moduleKey, states: def.states, fields: availableFields, currentDefinition: def }),
       });
-      const json = await res.json();
+      const rawText = await res.text();
+      let json: { definition?: BlueprintDefinition; name?: string; reply?: string; error?: string } = {};
+      try { json = JSON.parse(rawText); } catch { json = { error: `Server returned HTTP ${res.status}` }; }
       if (!res.ok || !json.definition) {
         const err = json.error || 'Could not update blueprint.';
         setErrorMsg(err);
         setAiHistory((h) => [...h, { role: 'ai', text: `Error: ${err}` }]);
       } else {
-        setDef(json.definition);
+        const nextDef = json.definition;
+        setDef(nextDef);
         setPositions((prev) => {
           const next = { ...prev };
-          const layout = autoLayout(json.definition.states);
-          for (const st of json.definition.states) {
+          const layout = autoLayout(nextDef.states);
+          for (const st of nextDef.states) {
             if (!next[st]) next[st] = layout[st];
           }
           return next;
         });
         if (json.name && !bpId) setName(json.name);
-        setSelectedTransitionId(json.definition.transitions?.[json.definition.transitions.length - 1]?.id ?? null);
+        setSelectedTransitionId(nextDef.transitions?.[nextDef.transitions.length - 1]?.id ?? null);
         const reply = json.reply || 'Updated Blueprint on canvas.';
         setAiHistory((h) => [...h, { role: 'ai', text: reply }]);
         setStatusMsg(reply);

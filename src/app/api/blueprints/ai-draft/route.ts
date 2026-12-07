@@ -3,6 +3,8 @@ import { getWorkspaceState } from '../../../../lib/workspace/service';
 import type { BlueprintDefinition, BlueprintTransition } from '../../../../lib/blueprints/types';
 import { validateBlueprint } from '../../../../lib/blueprints/validate';
 
+export const maxDuration = 30;
+
 function applyIncrementalEdit(prompt: string, current: BlueprintDefinition): { definition: BlueprintDefinition; reply: string } | null {
   const def: BlueprintDefinition = {
     states: [...current.states],

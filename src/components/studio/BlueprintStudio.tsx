@@ -55,9 +55,10 @@ export function BlueprintStudio({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  // Dragging state nodes & drag-to-connect
+  // Dragging state nodes & drag-to-connect from port
   const dragRef = useRef<{ state: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
-  const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  const [connectDrag, setConnectDrag] = useState<{ from: string; x: number; y: number } | null>(null);
+  const canvasInnerRef = useRef<HTMLDivElement | null>(null);
 
   // Simulator state
   const [simState, setSimState] = useState(initialDefinition.states[0] ?? 'New');
@@ -67,9 +68,10 @@ export function BlueprintStudio({
   const [simFields, setSimFields] = useState<Record<string, string>>({});
   const [simChecks, setSimChecks] = useState<string[]>([]);
 
-  // AI prompt state
+  // Conversational AI state
   const [aiPrompt, setAiPrompt] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [aiHistory, setAiHistory] = useState<{ role: 'user' | 'ai'; text: string }[]>([]);
 
   const validation = validateBlueprint(def);
   const selectedTr = def.transitions.find((t) => t.id === selectedTransitionId) ?? null;
@@ -185,25 +187,39 @@ export function BlueprintStudio({
   }
 
   async function handleAiDraft() {
-    if (!aiPrompt.trim()) return;
+    const text = aiPrompt.trim();
+    if (!text) return;
     setAiLoading(true);
     setErrorMsg(null);
     setStatusMsg(null);
+    setAiHistory((h) => [...h, { role: 'user', text }]);
+    setAiPrompt('');
     try {
       const res = await fetch('/api/blueprints/ai-draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: aiPrompt, moduleKey, states: def.states, fields: availableFields }),
+        body: JSON.stringify({ prompt: text, moduleKey, states: def.states, fields: availableFields, currentDefinition: def }),
       });
       const json = await res.json();
       if (!res.ok || !json.definition) {
-        setErrorMsg(json.error || 'Could not generate blueprint.');
+        const err = json.error || 'Could not update blueprint.';
+        setErrorMsg(err);
+        setAiHistory((h) => [...h, { role: 'ai', text: `Error: ${err}` }]);
       } else {
         setDef(json.definition);
-        setPositions(autoLayout(json.definition.states));
-        if (json.name) setName(json.name);
-        setSelectedTransitionId(json.definition.transitions?.[0]?.id ?? null);
-        setStatusMsg('AI draft loaded onto canvas. Drag states freely, tweak transitions, and click Publish when ready.');
+        setPositions((prev) => {
+          const next = { ...prev };
+          const layout = autoLayout(json.definition.states);
+          for (const st of json.definition.states) {
+            if (!next[st]) next[st] = layout[st];
+          }
+          return next;
+        });
+        if (json.name && !bpId) setName(json.name);
+        setSelectedTransitionId(json.definition.transitions?.[json.definition.transitions.length - 1]?.id ?? null);
+        const reply = json.reply || 'Updated Blueprint on canvas.';
+        setAiHistory((h) => [...h, { role: 'ai', text: reply }]);
+        setStatusMsg(reply);
       }
     } catch {
       setErrorMsg('Failed to reach AI Blueprint generator.');
@@ -270,12 +286,7 @@ export function BlueprintStudio({
               <button type="button" className="btn" onClick={() => setPositions(autoLayout(def.states))}>Auto-arrange</button>
             </div>
             <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-              {connectFrom && (
-                <span className="badge" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
-                  Click target state to connect from “{connectFrom}”
-                  <button type="button" style={{ marginLeft: 6, border: 'none', background: 'none', cursor: 'pointer' }} onClick={() => setConnectFrom(null)}>✕</button>
-                </span>
-              )}
+              <span className="muted" style={{ fontSize: 12 }}>Drag cards to move · Drag ● to connect</span>
               <button type="button" className="btn" style={{ padding: '4px 8px' }} onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}>−</button>
               <span className="muted" style={{ fontSize: 12, minWidth: 38, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
               <button type="button" className="btn" style={{ padding: '4px 8px' }} onClick={() => setZoom((z) => Math.min(1.4, +(z + 0.1).toFixed(2)))}>+</button>
@@ -285,6 +296,22 @@ export function BlueprintStudio({
 
           {/* Dotted Canva-Style Infinite Grid */}
           <div
+            onPointerMove={(e) => {
+              if (!connectDrag || !canvasInnerRef.current) return;
+              const rect = canvasInnerRef.current.getBoundingClientRect();
+              setConnectDrag((c) => (c ? { ...c, x: (e.clientX - rect.left) / zoom, y: (e.clientY - rect.top) / zoom } : null));
+            }}
+            onPointerUp={() => {
+              if (!connectDrag) return;
+              // Check if dropped inside any target state card
+              const target = def.states.find((st, i) => {
+                if (st === connectDrag.from) return false;
+                const p = getPos(st, i);
+                return connectDrag.x >= p.x && connectDrag.x <= p.x + NODE_W && connectDrag.y >= p.y && connectDrag.y <= p.y + NODE_H;
+              });
+              if (target) addTransition(connectDrag.from, target);
+              setConnectDrag(null);
+            }}
             style={{
               position: 'relative',
               height: 520,
@@ -295,7 +322,7 @@ export function BlueprintStudio({
             }}
           >
             <div style={{ position: 'relative', width: canvasW * zoom, height: canvasH * zoom, transformOrigin: '0 0' }}>
-              <div style={{ position: 'absolute', inset: 0, width: canvasW, height: canvasH, transform: `scale(${zoom})`, transformOrigin: '0 0' }}>
+              <div ref={canvasInnerRef} style={{ position: 'absolute', inset: 0, width: canvasW, height: canvasH, transform: `scale(${zoom})`, transformOrigin: '0 0' }}>
                 {/* Curved SVG Arrows */}
                 <svg width={canvasW} height={canvasH} style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
                   <defs>
@@ -330,6 +357,25 @@ export function BlueprintStudio({
                       />
                     );
                   })}
+                  {connectDrag && (() => {
+                    const fi = def.states.indexOf(connectDrag.from);
+                    if (fi === -1) return null;
+                    const p1 = getPos(connectDrag.from, fi);
+                    const x1 = p1.x + NODE_W;
+                    const y1 = p1.y + NODE_H / 2;
+                    return (
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={connectDrag.x}
+                        y2={connectDrag.y}
+                        stroke="#2563eb"
+                        strokeWidth={2.2}
+                        strokeDasharray="6 4"
+                        markerEnd="url(#bp-arrow-active)"
+                      />
+                    );
+                  })()}
                 </svg>
 
                 {/* Clickable Transition Pills at Curve Midpoints */}
@@ -374,19 +420,13 @@ export function BlueprintStudio({
                 {def.states.map((st, idx) => {
                   const pos = getPos(st, idx);
                   const sla = def.slas?.find((s) => s.state === st);
-                  const isConnectTarget = connectFrom && connectFrom !== st;
+                  const isDropTarget = Boolean(connectDrag && connectDrag.from !== st);
                   return (
                     <div
                       key={st}
                       onPointerDown={(e) => onNodePointerDown(e, st, idx)}
                       onPointerMove={onNodePointerMove}
                       onPointerUp={onNodePointerUp}
-                      onClick={() => {
-                        if (isConnectTarget) {
-                          addTransition(connectFrom, st);
-                          setConnectFrom(null);
-                        }
-                      }}
                       style={{
                         position: 'absolute',
                         left: pos.x,
@@ -396,9 +436,9 @@ export function BlueprintStudio({
                         padding: '12px 14px',
                         borderRadius: 12,
                         background: '#ffffff',
-                        border: isConnectTarget ? '2px dashed #2563eb' : '1.5px solid #cbd5e1',
+                        border: isDropTarget ? '2px dashed #2563eb' : '1.5px solid #cbd5e1',
                         boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
-                        cursor: isConnectTarget ? 'pointer' : 'grab',
+                        cursor: 'grab',
                         userSelect: 'none',
                         zIndex: 5,
                       }}
@@ -411,28 +451,32 @@ export function BlueprintStudio({
                         {sla ? (
                           <span className="badge" style={{ fontSize: 11 }}>⏱ {sla.hours}h SLA</span>
                         ) : (
-                          <span className="muted" style={{ fontSize: 11 }}>Drag to move</span>
+                          <span className="muted" style={{ fontSize: 11 }}>Drag card to move</span>
                         )}
-                        <button
-                          type="button"
-                          title="Connect to another state"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setConnectFrom(connectFrom === st ? null : st);
-                          }}
-                          style={{
-                            borderRadius: 999,
-                            border: '1px solid #cbd5e1',
-                            background: connectFrom === st ? '#2563eb' : '#f1f5f9',
-                            color: connectFrom === st ? '#fff' : '#334155',
-                            fontSize: 11,
-                            padding: '2px 8px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          + Connect
-                        </button>
                       </div>
+                      {/* Right-edge Blue Connection Port — drag to any other stage to connect */}
+                      <button
+                        type="button"
+                        title="Drag to another stage to connect"
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          setConnectDrag({ from: st, x: pos.x + NODE_W, y: pos.y + NODE_H / 2 });
+                        }}
+                        style={{
+                          position: 'absolute',
+                          right: -9,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          width: 18,
+                          height: 18,
+                          borderRadius: '50%',
+                          border: '2px solid #ffffff',
+                          background: '#2563eb',
+                          boxShadow: '0 1px 4px rgba(37,99,235,0.45)',
+                          cursor: 'crosshair',
+                          padding: 0,
+                        }}
+                      />
                     </div>
                   );
                 })}
@@ -482,16 +526,26 @@ export function BlueprintStudio({
           {inspectorTab === 'ai' && (
             <div className="stack">
               <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-                Describe your process in plain English. Optezen AI will draft states, Before/During/After rules, checklists, and SLAs onto the canvas.
+                Talk to Optezen AI to build or edit your Blueprint live — add stages, connect them, remove stages, or set approvals and SLAs.
               </p>
+              {aiHistory.length > 0 && (
+                <div className="stack" style={{ gap: 6, maxHeight: 180, overflowY: 'auto', padding: 8, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+                  {aiHistory.map((m, i) => (
+                    <div key={i} style={{ fontSize: 12, color: m.role === 'user' ? '#1e293b' : '#2563eb', fontWeight: m.role === 'user' ? 600 : 400 }}>
+                      {m.role === 'user' ? `You: ${m.text}` : `✨ AI: ${m.text}`}
+                    </div>
+                  ))}
+                </div>
+              )}
               <textarea
-                rows={4}
-                placeholder="e.g. New -> Qualified -> Demo -> Proposal -> Won -> Lost. Require summary and budget checklist before Qualified. Manager must approve Won. Escalate New leads after 24 hours."
+                rows={3}
+                placeholder={'Try:\n• "Add stage Paid after Won"\n• "Connect Proposal to Not Paid"\n• "Manager approve Won"\n• "Escalate Proposal after 12 hours"'}
                 value={aiPrompt}
                 onChange={(e) => setAiPrompt(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleAiDraft(); }}
               />
               <button type="button" className="btn primary" disabled={aiLoading || !aiPrompt.trim()} onClick={handleAiDraft}>
-                {aiLoading ? 'Drafting Blueprint…' : '✨ Generate Blueprint Draft'}
+                {aiLoading ? 'Updating Blueprint…' : '✨ Send to AI'}
               </button>
             </div>
           )}

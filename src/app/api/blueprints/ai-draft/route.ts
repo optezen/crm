@@ -3,7 +3,112 @@ import { getWorkspaceState } from '../../../../lib/workspace/service';
 import type { BlueprintDefinition, BlueprintTransition } from '../../../../lib/blueprints/types';
 import { validateBlueprint } from '../../../../lib/blueprints/validate';
 
-function fallbackDraftFromPrompt(prompt: string, existingStates: string[]): { name: string; definition: BlueprintDefinition } {
+function applyIncrementalEdit(prompt: string, current: BlueprintDefinition): { definition: BlueprintDefinition; reply: string } | null {
+  const def: BlueprintDefinition = {
+    states: [...current.states],
+    transitions: current.transitions.map((t) => ({ ...t })),
+    slas: [...(current.slas ?? [])],
+  };
+  const lower = prompt.toLowerCase().trim();
+  const findState = (raw: string) => {
+    const clean = raw.trim().replace(/^["']|["']$/g, '');
+    return def.states.find((s) => s.toLowerCase() === clean.toLowerCase()) ?? clean;
+  };
+
+  // 1. "add stage X after Y" or "add stage X"
+  const addStage = prompt.match(/add\s+(?:a\s+)?(?:stage|state)\s+(?:called\s+)?["']?([A-Za-z0-9 /&]+?)["']?(?:\s+after\s+["']?([A-Za-z0-9 /&]+?)["']?)?[.!]?$/i);
+  if (addStage) {
+    const newState = addStage[1].trim();
+    const afterState = addStage[2] ? findState(addStage[2]) : null;
+    if (!def.states.some((s) => s.toLowerCase() === newState.toLowerCase())) {
+      if (afterState && def.states.includes(afterState)) {
+        const idx = def.states.indexOf(afterState);
+        def.states.splice(idx + 1, 0, newState);
+      } else {
+        def.states.push(newState);
+      }
+    }
+    if (afterState && def.states.includes(afterState) && afterState !== newState) {
+      def.transitions.push({
+        id: `tr_${Date.now().toString(36)}`,
+        name: `Move to ${newState}`,
+        from: afterState,
+        to: newState,
+        before: { roles: ['owner', 'admin', 'manager', 'employee'] },
+        during: {},
+        after: {},
+      });
+      return { definition: def, reply: `Added stage "${newState}" and connected ${afterState} → ${newState}.` };
+    }
+    return { definition: def, reply: `Added stage "${newState}".` };
+  }
+
+  // 2. "connect A to B"
+  const conn = prompt.match(/connect\s+["']?([A-Za-z0-9 /&]+?)["']?\s+(?:to|->|→)\s+["']?([A-Za-z0-9 /&]+?)["']?[.!]?$/i);
+  if (conn) {
+    const from = findState(conn[1]);
+    const to = findState(conn[2]);
+    if (!def.states.includes(from)) def.states.push(from);
+    if (!def.states.includes(to)) def.states.push(to);
+    if (from !== to) {
+      def.transitions.push({
+        id: `tr_${Date.now().toString(36)}`,
+        name: `Move to ${to}`,
+        from,
+        to,
+        before: { roles: ['owner', 'admin', 'manager', 'employee'] },
+        during: {},
+        after: {},
+      });
+      return { definition: def, reply: `Connected ${from} → ${to}.` };
+    }
+  }
+
+  // 3. "remove stage X" / "delete stage X"
+  const rem = prompt.match(/(?:remove|delete)\s+(?:stage|state)\s+["']?([A-Za-z0-9 /&]+?)["']?[.!]?$/i);
+  if (rem) {
+    const target = findState(rem[1]);
+    if (def.states.includes(target) && def.states.length > 2) {
+      def.states = def.states.filter((s) => s !== target);
+      def.transitions = def.transitions.filter((t) => t.from !== target && t.to !== target);
+      def.slas = (def.slas ?? []).filter((s) => s.state !== target);
+      return { definition: def, reply: `Removed stage "${target}" and its transitions.` };
+    }
+  }
+
+  // 4. "add Xh SLA on Y" / "escalate Y after X hours"
+  const slaM = prompt.match(/(?:escalate|sla)\s+["']?([A-Za-z0-9 /&]+?)["']?\s+(?:after|in|for)?\s*(\d+)\s*(?:h|hr|hrs|hour|hours)/i);
+  if (slaM) {
+    const st = findState(slaM[1]);
+    const hours = Math.max(1, Math.min(720, Number(slaM[2])));
+    if (def.states.includes(st)) {
+      def.slas = [...(def.slas ?? []).filter((s) => s.state !== st), { state: st, hours, escalate_role: 'manager', message: `Stayed in ${st} past ${hours}h.` }];
+      return { definition: def, reply: `Set a ${hours}h SLA escalation on "${st}".` };
+    }
+  }
+
+  // 5. "require note before X" / "manager approve X"
+  if (lower.includes('require note') || lower.includes('manager')) {
+    const matchedState = def.states.find((s) => lower.includes(s.toLowerCase()));
+    if (matchedState) {
+      let touched = 0;
+      def.transitions = def.transitions.map((t) => {
+        if (t.to !== matchedState) return t;
+        touched++;
+        return {
+          ...t,
+          before: lower.includes('manager') ? { ...t.before, roles: ['owner', 'admin', 'manager'] } : t.before,
+          during: lower.includes('note') ? { ...t.during, require_note: true } : t.during,
+        };
+      });
+      if (touched > 0) return { definition: def, reply: `Updated transition rule(s) entering "${matchedState}".` };
+    }
+  }
+
+  return null;
+}
+
+function fallbackDraftFromPrompt(prompt: string, existingStates: string[]): { name: string; definition: BlueprintDefinition; reply: string } {
   const arrowMatch = prompt.match(/([A-Za-z][A-Za-z0-9 /&]+(?:\s*(?:->|→)\s*[A-Za-z][A-Za-z0-9 /&]+)+)/);
   const states = arrowMatch
     ? arrowMatch[1].split(/\s*(?:->|→)\s*/).map((s) => s.trim()).filter(Boolean).slice(0, 12)
@@ -62,6 +167,7 @@ function fallbackDraftFromPrompt(prompt: string, existingStates: string[]): { na
   return {
     name: 'AI Drafted Blueprint',
     definition: { states, transitions, slas },
+    reply: `Drafted ${states.length} stages (${states.join(' → ')}) and ${transitions.length} transitions.`,
   };
 }
 
@@ -73,6 +179,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
   const states: string[] = Array.isArray(body?.states) ? body.states : [];
+  const currentDefinition: BlueprintDefinition | null = body?.currentDefinition ?? null;
   if (!prompt || prompt.length > 2000) return NextResponse.json({ error: 'Describe your process (1–2000 characters).' }, { status: 400 });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -89,8 +196,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model,
           max_tokens: 2048,
-          system: 'Return ONLY valid JSON with shape {"name": string, "definition": {"states": string[], "transitions": [{"id": string, "name": string, "from"?: string, "to": string, "common"?: boolean, "before"?: {"roles"?: ("owner"|"admin"|"manager"|"employee")[], "only_owner"?: boolean}, "during"?: {"mandatory_fields"?: string[], "require_note"?: boolean, "checklist"?: string[], "message"?: string}, "after"?: {"create_task"?: {"title": string, "due_in_days": number}, "notify"?: {"title": string, "body"?: string}}}], "slas"?: [{"state": string, "hours": number, "escalate_role"?: "owner"|"admin"|"manager", "message"?: string}]}}. No markdown fences.',
-          messages: [{ role: 'user', content: `Create an Optezen Process Blueprint for: ${prompt}` }],
+          system: 'Return ONLY valid JSON with shape {"name": string, "reply": string, "definition": {"states": string[], "transitions": [{"id": string, "name": string, "from"?: string, "to": string, "common"?: boolean, "before"?: {"roles"?: ("owner"|"admin"|"manager"|"employee")[], "only_owner"?: boolean}, "during"?: {"mandatory_fields"?: string[], "require_note"?: boolean, "checklist"?: string[], "message"?: string}, "after"?: {"create_task"?: {"title": string, "due_in_days": number}, "notify"?: {"title": string, "body"?: string}}}], "slas"?: [{"state": string, "hours": number, "escalate_role"?: "owner"|"admin"|"manager", "message"?: string}]}}. If currentDefinition is provided, modify it according to the user request instead of discarding it. No markdown fences.',
+          messages: [{ role: 'user', content: currentDefinition ? `Current Blueprint: ${JSON.stringify(currentDefinition)}\n\nUser request: ${prompt}` : `Create an Optezen Process Blueprint for: ${prompt}` }],
         }),
       });
       if (resp.ok) {
@@ -98,11 +205,19 @@ export async function POST(req: Request) {
         const text = data?.content?.[0]?.text ?? '';
         const parsed = JSON.parse(text);
         if (parsed?.definition && validateBlueprint(parsed.definition).ok) {
-          return NextResponse.json({ name: parsed.name || 'AI Drafted Blueprint', definition: parsed.definition, source: 'anthropic' });
+          return NextResponse.json({ name: parsed.name, reply: parsed.reply || 'Updated Blueprint.', definition: parsed.definition, source: 'anthropic' });
         }
       }
     } catch {
-      // fall through to deterministic parser
+      // fall through
+    }
+  }
+
+  // Try incremental conversational edit first if we have a current Blueprint
+  if (currentDefinition) {
+    const edited = applyIncrementalEdit(prompt, currentDefinition);
+    if (edited && validateBlueprint(edited.definition).ok) {
+      return NextResponse.json({ definition: edited.definition, reply: edited.reply, source: 'incremental' });
     }
   }
 

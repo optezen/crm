@@ -23,8 +23,11 @@ const iconFor = (h: string) => h === '/work' ? 'home' : h.startsWith('/work/lead
   : h.startsWith('/builder') ? 'tune' : h.startsWith('/automations') ? 'bolt' : h.startsWith('/team') ? 'team' : h.startsWith('/notifications') ? 'bell' : h.startsWith('/account') ? 'user'
   : h.startsWith('/work/appointments') ? 'calendar' : h.startsWith('/work/inventory') ? 'box' : h.startsWith('/work/billing') ? 'receipt' : 'grid';
 
+// Parent routes whose children have their own sidebar entries: match exactly so only one item lights up.
+const EXACT = new Set(['/work', '/builder']);
+
 export function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const path = usePathname();
-  const current = href === '/work' ? path === href : path === href || path.startsWith(href + '/');
+  const current = EXACT.has(href) ? path === href : path === href || path.startsWith(href + '/');
   return <Link href={href} aria-current={current ? 'page' : undefined}><svg className="ni" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={I[iconFor(href)]} /></svg><span className="nl">{children}</span></Link>;
 }

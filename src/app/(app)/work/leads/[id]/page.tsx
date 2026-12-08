@@ -10,6 +10,7 @@ import { Field } from '../../../../../components/ui/Field';
 import { StageStepper } from '../../../../../components/crm/StageStepper';
 import { BlueprintTransitionBar } from '../../../../../components/crm/BlueprintTransitionBar';
 import { LeadMacrosBar } from '../../../../../components/crm/LeadMacrosBar';
+import { ConvertLeadButton } from '../../../../../components/crm/ConvertLeadButton';
 import { getActiveBlueprintForModule } from '../../../../../lib/blueprints/service';
 import type { BlueprintRole } from '../../../../../lib/blueprints/types';
 import { LeadFields } from '../LeadFields';
@@ -65,6 +66,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}
     <LeadMacrosBar leadId={lead.id} />
+    <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />
 
     <div className="ld">
       <div className="stack">

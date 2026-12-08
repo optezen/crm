@@ -17,7 +17,19 @@ export function AppShell({ businessName, groups, planned, unread, items, signOut
       <details className="mmenu"><summary aria-label="Open menu">Menu</summary><div className="mmenu-body">{nav('nav-mobile', 'Workspace menu')}<form action={signOut}><button className="btn" style={{ width: '100%' }}>Sign out</button></form></div></details></header>
     <main className="main" id="main" tabIndex={-1}>
       <div className="topbar"><form action="/search" method="get" role="search" className="searchbox"><label className="sr-only" htmlFor="gs">Search</label><input id="gs" name="q" type="search" className="input" placeholder="Search leads, tasks, invoices…" minLength={2} maxLength={80} /></form>
-        <div className="row" style={{ gap: 8 }}>{ai}<CommandSearch items={items} /></div></div>
+        <div className="row" style={{ gap: 8 }}>
+          <details style={{ position: 'relative' }}>
+            <summary className="btn primary" style={{ listStyle: 'none', cursor: 'pointer' }}>+ Quick Create</summary>
+            <div className="card stack" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', minWidth: 190, zIndex: 50, padding: 8, gap: 4 }}>
+              <a className="btn" style={{ textAlign: 'left' }} href="/work/leads/new">+ New Lead</a>
+              <a className="btn" style={{ textAlign: 'left' }} href="/work/deals">+ New Deal</a>
+              <a className="btn" style={{ textAlign: 'left' }} href="/work/accounts">+ New Account</a>
+              <a className="btn" style={{ textAlign: 'left' }} href="/builder/blueprints/new">+ New Blueprint</a>
+              <a className="btn" style={{ textAlign: 'left' }} href="/builder/schedules/new">+ New Schedule</a>
+            </div>
+          </details>
+          {ai}<CommandSearch items={items} />
+        </div></div>
       {children}</main>
     <nav className="tabbar" aria-label="Quick navigation"><a href="/work">Home</a><a href="/tasks">Follow-ups</a><a href="/search">Search</a><a href="/notifications">Alerts{unread > 0 ? ` (${unread})` : ''}</a></nav>
   </div>;

@@ -523,3 +523,83 @@ a[aria-disabled=true]{pointer-events:none;opacity:.5}
   background: #fce7f3;
   color: #be185d;
 }
+
+
+/* ==========================================================================
+   ui-ux-pro-max Polish: Executive KPI Cards, Clean Tables, Accessible Focus
+   ========================================================================== */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  background: #ffffff;
+  border: 1px solid #e9e5f8;
+  border-radius: 16px;
+  text-decoration: none;
+  color: inherit;
+  box-shadow: 0 4px 16px rgba(43, 27, 104, 0.04);
+  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #c4b5fd;
+  box-shadow: 0 8px 24px rgba(99, 102, 241, 0.12);
+}
+
+.kpi-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.kpi-value {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #1e1b4b;
+  line-height: 1.15;
+}
+
+.zcrm table th {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+  background: #faf9fe;
+}
+
+.zcrm table tbody tr {
+  transition: background 120ms ease;
+}
+
+.zcrm table tbody tr:hover {
+  background: #f8f7ff;
+}
+
+.zcrm input:focus-visible,
+.zcrm select:focus-visible,
+.zcrm textarea:focus-visible,
+.zcrm button:focus-visible,
+.zcrm a:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kpi-card,
+  .zcrm .btn,
+  .zcrm .side .nav a {
+    transition: none !important;
+    transform: none !important;
+  }
+}

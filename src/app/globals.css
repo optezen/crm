@@ -385,49 +385,50 @@ a[aria-disabled=true]{pointer-events:none;opacity:.5}
 
 
 /* ==========================================================================
-   Optezen Premium Light SaaS Theme (crisp white sidebar, soft ice-blue canvas,
-   elevated white cards, royal-blue active pills, refined typography)
+   Optezen Deep Indigo & Electric Violet Theme
+   Deep Indigo (#2B1B68), Electric Violet (#6366F1), Soft Lavender (#F6F5FC),
+   Vibrant Teal (#10B981) & Magenta (#EC4899) status cues
    ========================================================================== */
 .zcrm {
-  --bg: #f4f7fb;
+  --bg: #f6f5fc;
   --surface: #ffffff;
-  --line: #e6ecf5;
-  --accent: #2563eb;
-  background: #f4f7fb;
-  color: #0f172a;
+  --line: #e9e5f8;
+  --accent: #6366f1;
+  background: #f6f5fc;
+  color: #1e1b4b;
 }
 
 .zcrm .side {
-  background: #ffffff !important;
-  color: #334155 !important;
-  border-right: 1px solid #e6ecf5 !important;
+  background: linear-gradient(180deg, #2b1b68 0%, #1e114d 100%) !important;
+  color: #e0d7ff !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
   padding: 18px 12px 16px !important;
-  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.02);
+  box-shadow: 4px 0 24px rgba(43, 27, 104, 0.16);
 }
 
 .zcrm .side .brand {
-  color: #0f172a !important;
+  color: #ffffff !important;
   font-size: 16px !important;
   font-weight: 700 !important;
   letter-spacing: -0.02em !important;
 }
 
 .zcrm .side .brand small {
-  color: #2563eb !important;
+  color: #a5b4fc !important;
   font-weight: 700;
   font-size: 10px !important;
-  letter-spacing: 0.1em !important;
+  letter-spacing: 0.12em !important;
 }
 
 .zcrm .side .eyebrow {
-  color: #94a3b8 !important;
+  color: #a78bfa !important;
   font-weight: 700;
   font-size: 10.5px !important;
   letter-spacing: 0.08em;
 }
 
 .zcrm .side .nav a {
-  color: #475569 !important;
+  color: #ddd6fe !important;
   font-size: 13.5px !important;
   font-weight: 500;
   padding: 9px 12px !important;
@@ -436,75 +437,89 @@ a[aria-disabled=true]{pointer-events:none;opacity:.5}
 }
 
 .zcrm .side .nav a:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #ffffff !important;
 }
 
 .zcrm .side .nav a[aria-current="page"] {
-  background: #eff6ff !important;
-  color: #1d4ed8 !important;
+  background: linear-gradient(90deg, #6366f1 0%, #7c3aed 100%) !important;
+  color: #ffffff !important;
   font-weight: 600 !important;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.42);
 }
 
 .zcrm .side .btn {
-  background: #f8fafc !important;
-  color: #334155 !important;
-  border: 1px solid #e2e8f0 !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #ede9fe !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
   border-radius: 10px !important;
 }
 
 .zcrm .side .btn:hover {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #ffffff !important;
 }
 
 .zcrm .side .side-toggle {
-  background: #f1f5f9 !important;
-  color: #475569 !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
   border-radius: 8px;
 }
 
 .zcrm .topbar {
   background: #ffffff;
-  border: 1px solid #e6ecf5;
+  border: 1px solid #e9e5f8;
   border-radius: 14px;
   padding: 10px 14px;
   margin-bottom: 18px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 2px 12px rgba(43, 27, 104, 0.04);
 }
 
 .zcrm .searchbox .input {
-  background: #f4f7fb;
-  border: 1px solid #e2e8f0;
+  background: #f6f5fc;
+  border: 1px solid #ddd6fe;
   border-radius: 999px;
   padding-left: 14px;
 }
 
 .zcrm .card {
   background: #ffffff;
-  border: 1px solid #e6ecf5;
-  border-radius: 14px;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+  border: 1px solid #e9e5f8;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgba(43, 27, 104, 0.04);
 }
 
 .zcrm .btn {
   border-radius: 10px;
   font-weight: 600;
+  border-color: #ddd6fe;
   transition: transform 100ms ease, box-shadow 140ms ease, background 140ms ease;
 }
 
 .zcrm .btn.primary {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  border-color: #1d4ed8;
+  background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+  border-color: #6366f1;
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.32);
 }
 
 .zcrm .btn.primary:hover {
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.34);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.44);
 }
 
 .zcrm .badge {
   border-radius: 999px;
   font-weight: 600;
+  background: #ede9fe;
+  color: #4c1d95;
+}
+
+.zcrm .badge.done {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.zcrm .badge.late {
+  background: #fce7f3;
+  color: #be185d;
 }

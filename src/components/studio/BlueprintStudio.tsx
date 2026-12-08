@@ -50,7 +50,8 @@ export function BlueprintStudio({
   const [positions, setPositions] = useState<Record<string, { x: number; y: number }>>(() => autoLayout(initialDefinition.states));
   const [zoom, setZoom] = useState(1);
   const [selectedTransitionId, setSelectedTransitionId] = useState<string | null>(initialDefinition.transitions[0]?.id ?? null);
-  const [inspectorTab, setInspectorTab] = useState<'before' | 'during' | 'after' | 'simulate' | 'ai'>('before');
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<'before' | 'during' | 'after' | 'simulate' | 'ai'>('ai');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -259,8 +260,8 @@ export function BlueprintStudio({
           {publishedVersion && <span className={`badge ${enabled ? 'done' : ''}`}>{enabled ? `Live v${publishedVersion}` : `Paused v${publishedVersion}`}</span>}
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={() => setInspectorTab('ai')}>✨ AI Draft</button>
-          <button type="button" className="btn" onClick={() => setInspectorTab('simulate')}>▶ Simulate</button>
+          <button type="button" className="btn" onClick={() => { setInspectorTab('ai'); setDrawerOpen(true); }}>✨ AI Builder</button>
+          <button type="button" className="btn" onClick={() => { setInspectorTab('simulate'); setDrawerOpen(true); }}>▶ Simulate</button>
           <button type="button" className="btn" disabled={isPending || !validation.ok} onClick={handleSave}>Save draft</button>
           <button type="button" className="btn primary" disabled={isPending || !validation.ok} onClick={handlePublish}>Publish & Enable</button>
           {bpId && publishedVersion && (
@@ -272,13 +273,13 @@ export function BlueprintStudio({
       </div>
 
       {/* Plain-English Summary & Status */}
-      <div className="muted" style={{ fontSize: 14 }}>{summarizeBlueprint(def)}</div>
+      <div className="muted" style={{ fontSize: 13 }}>{summarizeBlueprint(def)}</div>
       {errorMsg && <div className="notice" role="alert"><strong>Error:</strong> {errorMsg}</div>}
       {statusMsg && <div className="notice" role="status">{statusMsg}</div>}
       {!validation.ok && <div className="notice" role="alert"><strong>Fix before saving:</strong> {validation.errors.join(' · ')}</div>}
 
-      {/* Main Studio: Canva-Style Canvas + Right Inspector */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.6fr) minmax(320px, 1fr)', gap: 16, alignItems: 'start' }}>
+      {/* Main Studio: Full-Width Canvas + Collapsible Right Inspector */}
+      <div style={{ display: 'grid', gridTemplateColumns: drawerOpen ? 'minmax(0, 1fr) 360px' : 'minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
         {/* Left: Interactive Drag-and-Drop Canvas */}
         <div className="card stack" style={{ padding: 0, overflow: 'hidden' }}>
           {/* Canvas Controls Bar */}
@@ -396,7 +397,7 @@ export function BlueprintStudio({
                     <button
                       key={`pill-${tr.id}`}
                       type="button"
-                      onClick={() => setSelectedTransitionId(tr.id)}
+                      onClick={() => { setSelectedTransitionId(tr.id); setInspectorTab('before'); setDrawerOpen(true); }}
                       style={{
                         position: 'absolute',
                         left: mx,
@@ -425,6 +426,8 @@ export function BlueprintStudio({
                   const pos = getPos(st, idx);
                   const sla = def.slas?.find((s) => s.state === st);
                   const isDropTarget = Boolean(connectDrag && connectDrag.from !== st);
+                  const lowerSt = st.toLowerCase();
+                  const accent = lowerSt.includes('won') || lowerSt.includes('paid') && !lowerSt.includes('not') ? '#16a34a' : lowerSt.includes('lost') || lowerSt.includes('not paid') ? '#dc2626' : idx === 0 ? '#2563eb' : '#6366f1';
                   return (
                     <div
                       key={st}
@@ -440,24 +443,23 @@ export function BlueprintStudio({
                         padding: '12px 14px',
                         borderRadius: 12,
                         background: '#ffffff',
-                        border: isDropTarget ? '2px dashed #2563eb' : '1.5px solid #cbd5e1',
-                        boxShadow: '0 4px 12px rgba(15,23,42,0.06)',
+                        border: isDropTarget ? '2px dashed #2563eb' : '1px solid #e2e8f0',
+                        borderLeft: `4px solid ${accent}`,
+                        boxShadow: '0 4px 14px rgba(15,23,42,0.06)',
                         cursor: 'grab',
                         userSelect: 'none',
                         zIndex: 5,
                       }}
                     >
-                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#64748b', textTransform: 'uppercase' }}>
+                      <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#94a3b8', textTransform: 'uppercase' }}>
                         STAGE {idx + 1}
                       </div>
-                      <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginTop: 2 }}>{st}</div>
-                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
-                        {sla ? (
+                      <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginTop: 3 }}>{st}</div>
+                      {sla && (
+                        <div style={{ marginTop: 8 }}>
                           <span className="badge" style={{ fontSize: 11 }}>⏱ {sla.hours}h SLA</span>
-                        ) : (
-                          <span className="muted" style={{ fontSize: 11 }}>Drag card to move</span>
-                        )}
-                      </div>
+                        </div>
+                      )}
                       {/* Right-edge Blue Connection Port — drag to any other stage to connect */}
                       <button
                         type="button"
@@ -511,20 +513,24 @@ export function BlueprintStudio({
           </div>
         </div>
 
-        {/* Right: Inspector / Simulator / AI */}
+        {/* Right: Collapsible Inspector / Simulator / AI */}
+        {drawerOpen && (
         <div className="card stack">
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {(['before', 'during', 'after', 'simulate', 'ai'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                className={`btn ${inspectorTab === tab ? 'primary' : ''}`}
-                style={{ fontSize: 12, padding: '6px 10px', textTransform: 'capitalize' }}
-                onClick={() => setInspectorTab(tab)}
-              >
-                {tab === 'ai' ? '✨ AI Builder' : tab}
-              </button>
-            ))}
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+              {(['before', 'during', 'after', 'simulate', 'ai'] as const).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  className={`btn ${inspectorTab === tab ? 'primary' : ''}`}
+                  style={{ fontSize: 11, padding: '5px 8px', textTransform: 'capitalize' }}
+                  onClick={() => setInspectorTab(tab)}
+                >
+                  {tab === 'ai' ? '✨ AI' : tab}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn" style={{ padding: '4px 8px', fontSize: 12 }} onClick={() => setDrawerOpen(false)} aria-label="Close inspector">✕</button>
           </div>
 
           {inspectorTab === 'ai' && (
@@ -779,6 +785,7 @@ export function BlueprintStudio({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

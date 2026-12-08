@@ -382,3 +382,129 @@ a[aria-disabled=true]{pointer-events:none;opacity:.5}
 .lt-toolbar .lt-q{display:flex;gap:6px;margin-left:auto;flex:1 1 260px;max-width:420px}.lt-toolbar .lt-q .input{flex:1;min-width:0}
 .lt-fcount{background:#1d6fe8;color:#fff;border-radius:99px;font-size:11px;padding:0 6px}
 .zcrm select.lt-stage{border:1px solid transparent;background:transparent;padding:3px 6px}.zcrm select.lt-stage:hover,.zcrm select.lt-stage:focus{border-color:#cfd6e4;background:#fff}
+
+
+/* ==========================================================================
+   Optezen Premium Light SaaS Theme (crisp white sidebar, soft ice-blue canvas,
+   elevated white cards, royal-blue active pills, refined typography)
+   ========================================================================== */
+.zcrm {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --line: #e6ecf5;
+  --accent: #2563eb;
+  background: #f4f7fb;
+  color: #0f172a;
+}
+
+.zcrm .side {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-right: 1px solid #e6ecf5 !important;
+  padding: 18px 12px 16px !important;
+  box-shadow: 2px 0 12px rgba(15, 23, 42, 0.02);
+}
+
+.zcrm .side .brand {
+  color: #0f172a !important;
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+}
+
+.zcrm .side .brand small {
+  color: #2563eb !important;
+  font-weight: 700;
+  font-size: 10px !important;
+  letter-spacing: 0.1em !important;
+}
+
+.zcrm .side .eyebrow {
+  color: #94a3b8 !important;
+  font-weight: 700;
+  font-size: 10.5px !important;
+  letter-spacing: 0.08em;
+}
+
+.zcrm .side .nav a {
+  color: #475569 !important;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  padding: 9px 12px !important;
+  border-radius: 10px !important;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.zcrm .side .nav a:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.zcrm .side .nav a[aria-current="page"] {
+  background: #eff6ff !important;
+  color: #1d4ed8 !important;
+  font-weight: 600 !important;
+}
+
+.zcrm .side .btn {
+  background: #f8fafc !important;
+  color: #334155 !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 10px !important;
+}
+
+.zcrm .side .btn:hover {
+  background: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.zcrm .side .side-toggle {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border-radius: 8px;
+}
+
+.zcrm .topbar {
+  background: #ffffff;
+  border: 1px solid #e6ecf5;
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+}
+
+.zcrm .searchbox .input {
+  background: #f4f7fb;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding-left: 14px;
+}
+
+.zcrm .card {
+  background: #ffffff;
+  border: 1px solid #e6ecf5;
+  border-radius: 14px;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+}
+
+.zcrm .btn {
+  border-radius: 10px;
+  font-weight: 600;
+  transition: transform 100ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.zcrm .btn.primary {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+}
+
+.zcrm .btn.primary:hover {
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.34);
+}
+
+.zcrm .badge {
+  border-radius: 999px;
+  font-weight: 600;
+}

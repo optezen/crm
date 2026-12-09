@@ -80,6 +80,24 @@ test('deal links cannot cross organizations', async () => {
   ), 'P0002');
 });
 
+test('accounts can be updated with audit history by their creator, but not another employee', async () => {
+  // Reuse an existing fixture workspace so this test does not consume the owner's workspace quota.
+  const org = (await as(A, "select id from public.organizations where name='Stage Guard'")).rows[0].id;
+  const { rows } = await as(A, 'select public.account_create($1,$2,$3,$4,$5,$6) id', [org, 'Old Company', 'Retail', 'old.example', '111', 'Old notes']);
+  const accountId = rows[0].id;
+  await db.query("insert into public.organization_members (organization_id,user_id,role) values ($1,$2,'employee')", [org, B]);
+
+  await rejects(as(B, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'Hidden Edit', null, null, null, null]), '42501');
+  await rejects(as(A, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'x'.repeat(121), null, null, null, null]), '22023');
+  await as(A, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'Updated Company', 'Technology', 'https://updated.example', '222', 'New account notes']);
+
+  const updated = await db.query('select name, industry, website, phone, notes from public.accounts where id=$1', [accountId]);
+  assert.deepEqual(updated.rows[0], { name: 'Updated Company', industry: 'Technology', website: 'https://updated.example', phone: '222', notes: 'New account notes' });
+  const events = await db.query("select payload from public.audit_events where organization_id=$1 and event_name='account.updated'", [org]);
+  assert.equal(events.rows.length, 1);
+  assert.deepEqual(events.rows[0].payload.fields.sort(), ['industry', 'name', 'notes', 'phone', 'website']);
+});
+
 test('a lost deal requires a reason and reopening clears it', async () => {
   const org = await create(A, 'Deal Close Outcome');
   const { rows } = await as(A, "select public.deal_create($1,'Outcome deal',1500,'INR','Proposal',null,null,null,null) id", [org]);

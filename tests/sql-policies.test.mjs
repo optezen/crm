@@ -80,6 +80,24 @@ test('deal links cannot cross organizations', async () => {
   ), 'P0002');
 });
 
+test('a lost deal requires a reason and reopening clears it', async () => {
+  const org = await create(A, 'Deal Close Outcome');
+  const { rows } = await as(A, "select public.deal_create($1,'Outcome deal',1500,'INR','Proposal',null,null,null,null) id", [org]);
+  const dealId = rows[0].id;
+  const change = (stage, reason = null) => as(A, 'select public.deal_set_stage($1,$2,$3,$4)', [org, dealId, stage, reason]);
+
+  await rejects(change('Closed Lost'), '22023');
+  await change('Closed Lost', 'Selected another vendor');
+  const lost = await db.query('select stage, win_probability, lost_reason from public.deals where id=$1', [dealId]);
+  assert.deepEqual(lost.rows[0], { stage: 'Closed Lost', win_probability: 0, lost_reason: 'Selected another vendor' });
+
+  await change('Closed Lost', 'Selected another vendor'); // idempotent retry does not duplicate the audit entry
+  assert.equal((await db.query("select count(*)::int n from public.audit_events where organization_id=$1 and event_name='deal.stage_changed' and payload->>'deal_id'=$2", [org, dealId])).rows[0].n, 1);
+  await change('Negotiation');
+  const reopened = await db.query('select stage, win_probability, lost_reason from public.deals where id=$1', [dealId]);
+  assert.deepEqual(reopened.rows[0], { stage: 'Negotiation', win_probability: 80, lost_reason: null });
+});
+
 test('anon has no table privileges and cannot call create_workspace', async () => {
   await rejects(as(null, 'select * from public.organizations'), '42501');
   await rejects(as(null, `select public.create_workspace('Nope',null,null,'{"schemaVersion":1}')`), '42501');

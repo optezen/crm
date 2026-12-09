@@ -12,6 +12,7 @@ export interface DealRow {
   stage: string;
   win_probability: number;
   expected_close_date: string | null;
+  lost_reason?: string | null;
 }
 
 const DEAL_STAGES = ['Qualification', 'Discovery', 'Proposal', 'Negotiation', 'Closed Won', 'Closed Lost'];
@@ -20,20 +21,48 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
   const router = useRouter();
   const [view, setView] = useState<'kanban' | 'list'>('kanban');
   const [isPending, startTransition] = useTransition();
+  const [lossPending, setLossPending] = useState<DealRow | null>(null);
+  const [lossReason, setLossReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const totalPipeline = deals.filter((d) => d.stage !== 'Closed Lost').reduce((s, d) => s + Number(d.amount || 0), 0);
   const weightedForecast = deals.reduce((s, d) => s + (Number(d.amount || 0) * Number(d.win_probability || 0)) / 100, 0);
   const wonRevenue = deals.filter((d) => d.stage === 'Closed Won').reduce((s, d) => s + Number(d.amount || 0), 0);
 
   function move(dealId: string, stage: string) {
+    if (stage === 'Closed Lost') {
+      const deal = deals.find(d => d.id === dealId);
+      if (deal) { setLossPending(deal); setLossReason(deal.lost_reason ?? ''); }
+      return;
+    }
+    saveStage(dealId, stage);
+  }
+
+  function saveStage(dealId: string, stage: string, reason?: string) {
+    setError(null);
     startTransition(async () => {
-      await moveDealStageAction(dealId, stage);
+      const result = await moveDealStageAction(dealId, stage, reason);
+      if (!result.ok) { setError(result.error); return; }
+      setLossPending(null);
+      setLossReason('');
       router.refresh();
     });
   }
 
   return (
     <div className="stack">
+      {error && <p className="err" role="alert">{error}</p>}
+      {lossPending && <section className="card stack" role="dialog" aria-modal="true" aria-labelledby="deal-lost-title">
+        <h2 id="deal-lost-title" style={{ margin: 0 }}>Close “{lossPending.title}” as lost</h2>
+        <p className="muted" style={{ margin: 0 }}>Record why the deal did not close. This will be saved with the deal’s stage history.</p>
+        <label className="field">Reason for closing lost
+          <textarea className="input" rows={3} maxLength={300} required value={lossReason} onChange={e => setLossReason(e.target.value)} />
+        </label>
+        <div className="row">
+          <button type="button" className="btn primary" disabled={isPending || !lossReason.trim()} onClick={() => saveStage(lossPending.id, 'Closed Lost', lossReason.trim())}>{isPending ? 'Saving…' : 'Close as lost'}</button>
+          <button type="button" className="btn" disabled={isPending} onClick={() => { setLossPending(null); setLossReason(''); }}>Cancel</button>
+        </div>
+      </section>}
       {/* KPI Forecast Strip */}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
         <div className="card">
@@ -75,6 +104,7 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
                       <strong>₹{Number(d.amount).toLocaleString('en-IN')}</strong>
                       <span className="badge">{d.win_probability}%</span>
                     </div>
+                    {d.stage === 'Closed Lost' && d.lost_reason && <p className="muted" style={{ margin: 0, fontSize: 12 }}>Lost: {d.lost_reason}</p>}
                     <select
                       aria-label={`Move ${d.title}`}
                       disabled={isPending}

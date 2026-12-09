@@ -603,3 +603,49 @@ a[aria-disabled=true]{pointer-events:none;opacity:.5}
     transform: none !important;
   }
 }
+
+
+/* Topbar single-row alignment & slim sidebar scrollbar */
+.zcrm .topbar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.zcrm .topbar .searchbox {
+  flex: 1 1 240px !important;
+  min-width: 160px !important;
+  max-width: 460px !important;
+  margin: 0 !important;
+}
+
+.zcrm .topbar .searchbox .input {
+  height: 38px !important;
+  width: 100% !important;
+}
+
+.zcrm .topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.zcrm .topbar-actions .btn,
+.zcrm .topbar-actions summary.btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 38px !important;
+  padding: 0 14px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  margin: 0 !important;
+}
+
+.zcrm .side {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 181, 253, 0.25) transparent;
+}

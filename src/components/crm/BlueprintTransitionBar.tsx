@@ -15,6 +15,7 @@ export function BlueprintTransitionBar({
   userRole,
   isOwner,
   existingFields,
+  allowedStates,
 }: {
   blueprintId: string;
   blueprintName: string;
@@ -24,6 +25,7 @@ export function BlueprintTransitionBar({
   userRole: BlueprintRole;
   isOwner: boolean;
   existingFields: Record<string, string>;
+  allowedStates: readonly string[];
 }) {
   const router = useRouter();
   const [activeTr, setActiveTr] = useState<BlueprintTransition | null>(null);
@@ -33,7 +35,9 @@ export function BlueprintTransitionBar({
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const transitions = availableTransitions(definition, currentState, userRole, isOwner);
+  const configuredTransitions = availableTransitions(definition, currentState, userRole, isOwner);
+  const transitions = availableTransitions(definition, currentState, userRole, isOwner, allowedStates);
+  const hasPipelineMismatch = configuredTransitions.some((transition) => !allowedStates.includes(transition.to));
   const activeSla = definition.slas?.find((s) => s.state === currentState);
 
   function openTransition(tr: BlueprintTransition) {
@@ -90,6 +94,12 @@ export function BlueprintTransitionBar({
           )}
         </div>
       </div>
+
+      {hasPipelineMismatch && (
+        <p className="notice" role="status" style={{ margin: 0 }}>
+          This blueprint includes a stage that is missing from the lead pipeline. Update the pipeline or blueprint before using that transition.
+        </p>
+      )}
 
       {activeTr && (
         <div style={{ borderTop: '1px solid var(--border, #d8dee6)', paddingTop: 12 }} className="stack">

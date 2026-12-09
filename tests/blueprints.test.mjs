@@ -24,6 +24,9 @@ test('availableTransitions respects state, role, owner, and common transitions',
 
   const mgrProposal = availableTransitions(DEFAULT_LEAD_BLUEPRINT, 'Proposal', 'manager', false);
   assert.deepEqual(mgrProposal.map((t) => t.id), ['close_won', 'mark_lost']);
+
+  const pipelineConstrained = availableTransitions(DEFAULT_LEAD_BLUEPRINT, 'New', 'employee', true, ['New', 'Lost']);
+  assert.deepEqual(pipelineConstrained.map((t) => t.id), ['mark_lost']);
 });
 
 test('simulateTransition enforces During requirements and reports After actions', () => {

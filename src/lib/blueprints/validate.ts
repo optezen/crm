@@ -71,9 +71,11 @@ export function availableTransitions(
   currentState: string,
   userRole: BlueprintRole,
   isOwner: boolean,
+  allowedStates?: readonly string[],
 ): BlueprintTransition[] {
   return def.transitions.filter((tr) => {
     if (tr.to === currentState) return false;
+    if (allowedStates && !allowedStates.includes(tr.to)) return false;
     if (!tr.common && tr.from !== currentState) return false;
     if (tr.before?.roles?.length && !tr.before.roles.includes(userRole)) return false;
     if (tr.before?.only_owner && !isOwner && userRole !== 'owner' && userRole !== 'admin') return false;

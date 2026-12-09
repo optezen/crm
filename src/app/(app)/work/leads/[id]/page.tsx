@@ -23,7 +23,12 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en
 export default async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
-  const [res, mem, activeBp] = await Promise.all([getLead(ctx, id), listMembers(ctx), getActiveBlueprintForModule(ctx.organizationId, 'leads')]);
+  const [res, mem, activeBp, conversion] = await Promise.all([
+    getLead(ctx, id),
+    listMembers(ctx),
+    getActiveBlueprintForModule(ctx.organizationId, 'leads'),
+    ctx.db.from('deals').select('id').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at').limit(1).maybeSingle(),
+  ]);
   if (!res.ok) notFound();
   const { lead, activities, tasks } = res.value;
   const members: MemberRow[] = mem.ok ? mem.value : [];
@@ -61,12 +66,17 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
         userRole={ctx.role as BlueprintRole}
         isOwner={lead.assignedTo === ctx.userId}
         existingFields={{ summary: lead.summary ?? '', assigned_to: lead.assignedTo ?? '' }}
+        allowedStates={ctx.stages}
       />
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}
     <LeadMacrosBar leadId={lead.id} />
-    <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />
+    {conversion.error
+      ? <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>
+      : conversion.data
+        ? <Link className="btn" href="/work/deals">Already converted · View deals</Link>
+        : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
 
     <div className="ld">
       <div className="stack">

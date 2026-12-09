@@ -37,7 +37,31 @@ before(async () => {
 
 test('all migrations apply in order', async () => {
   const r = await db.query(`select count(*)::int n from pg_tables where schemaname='public'`);
-  assert.equal(r.rows[0].n, 71); // 4 foundation + contacts, leads, lead_activities, tasks, domain_events (0004) + records (0006) + 7 automation (0007) + 10 integration (0008) + 6 ai (0009) + 1 workflow layout (0017) + 17 operations (0010-0012) + 3 permissions (0014) + 2 dashboards (0015)
+  assert.equal(r.rows[0].n, 82); // Includes the current accounts/deals, scheduling, automation, AI, operations and reporting schema.
+});
+
+test('lead stages cannot leave the published pipeline through direct updates', async () => {
+  const org = await create(A, 'Stage Guard');
+  const { rows } = await as(A, "select public.crm_create_lead($1, 'Stage Guard Lead', null, null, 'website', null, null, null) id", [org]);
+  await rejects(db.query("update public.leads set stage = 'Demo' where id = $1", [rows[0].id]), '22023');
+});
+
+test('lead conversion retries return the original account and deal', async () => {
+  const org = await create(A, 'Conversion Retry');
+  const { rows } = await as(A, "select public.crm_create_lead($1, 'Conversion Retry Lead', null, null, 'website', null, null, null) id", [org]);
+  const leadId = rows[0].id;
+  const convert = (account, deal) => as(A,
+    'select public.crm_convert_lead($1,$2,$3,$4,0) result',
+    [org, leadId, account, deal],
+  ).then(r => r.rows[0].result);
+  const first = await convert('Original Account', 'Original Deal');
+  const retry = await convert('Duplicate Account', 'Duplicate Deal');
+  assert.equal(first.status, 'ok');
+  assert.equal(retry.status, 'already_converted');
+  assert.equal(retry.account_id, first.account_id);
+  assert.equal(retry.deal_id, first.deal_id);
+  const counts = await db.query('select (select count(*)::int from public.accounts where organization_id=$1) accounts, (select count(*)::int from public.deals where organization_id=$1 and lead_id=$2) deals', [org, leadId]);
+  assert.deepEqual(counts.rows[0], { accounts: 1, deals: 1 });
 });
 
 test('anon has no table privileges and cannot call create_workspace', async () => {

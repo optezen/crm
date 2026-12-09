@@ -1,5 +1,13 @@
-/** Shown while a screen loads: the same placeholder everywhere (no spinner-only states, no layout jump). */
-export default function Loading() {
-  return <div className="stack" role="status" aria-live="polite" aria-busy="true"><span className="sr-only">Loading…</span>
-    <div className="skeleton" style={{ height: 28, width: 220 }} /><div className="skeleton" style={{ height: 16, width: 360, maxWidth: '100%' }} /><div className="grid"><div className="skeleton" style={{ height: 160 }} /><div className="skeleton" style={{ height: 160 }} /></div></div>;
+export default function AppLoading() {
+  return (
+    <div className="stack" style={{ gap: 18, opacity: 0.75 }} aria-busy="true" aria-label="Loading page">
+      <div style={{ height: 34, width: 240, borderRadius: 10, background: '#e9e5f8' }} />
+      <div className="kpi-grid">
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="card" style={{ height: 104, background: 'linear-gradient(90deg, #ffffff 0%, #f6f5fc 50%, #ffffff 100%)' }} />
+        ))}
+      </div>
+      <div className="card" style={{ height: 220, background: 'linear-gradient(90deg, #ffffff 0%, #f6f5fc 50%, #ffffff 100%)' }} />
+    </div>
+  );
 }

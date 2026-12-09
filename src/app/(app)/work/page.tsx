@@ -13,9 +13,13 @@ import { canBuild } from '../../../lib/workspace/resolve';
 export default async function Work() {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null;
   const db = await supabaseServer(); const tz = s.config.operations?.appointments?.timezone ?? 'UTC';
-  await db.rpc('notifications_generate_overdue', { p_org: s.organizationId }); // idempotent; in-app only (there is no background sender)
   const leadsOn = s.config.modules.some(m => m.key === 'leads' && m.status === 'active'); const ctx = leadsOn ? await getCrmContext() : null;
-  const [h, names, counts] = await Promise.all([homeSummary(db, s.organizationId, tz), memberNames(db, s.organizationId), ctx && s.role !== 'employee' ? stageCounts(ctx) : null]);
+  const [, h, names, counts] = await Promise.all([
+    db.rpc('notifications_generate_overdue', { p_org: s.organizationId }),
+    homeSummary(db, s.organizationId, tz),
+    memberNames(db, s.organizationId),
+    ctx && s.role !== 'employee' ? stageCounts(ctx) : null,
+  ]);
   if (!h.ok) return <Notice title="Your home screen could not be loaded">Please refresh the page. If it keeps happening, sign out and back in.</Notice>;
   const d = h.value; const manager = s.role !== 'employee'; const builder = canBuild(s.role);
   const custom = s.config.modules.filter(m => m.status === 'active' && !['overview', 'leads'].includes(m.key)).slice(0, 3).map(m => ({ key: m.key, label: m.label }));

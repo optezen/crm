@@ -6,6 +6,7 @@ import { writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { preflight, crossCheck, worst } from '../scripts/lib/preflight.mjs';
 import { checkTarget, projectRef } from '../src/lib/env-guard.ts';
 
@@ -14,6 +15,8 @@ const REF = 'stgstgstgstg12', PROD = 'prodprodprod12', KEY = randomBytes(32).toS
 const web = { OPTIZEN_ENV: 'staging', STAGING_SUPABASE_REF: REF, SUPABASE_PRODUCTION_REF: PROD, NEXT_PUBLIC_SUPABASE_URL: `https://${REF}.supabase.co`, NEXT_PUBLIC_SUPABASE_ANON_KEY: jwt({ role: 'anon', ref: REF }), NEXT_PUBLIC_SITE_URL: 'https://stg.example.com', INTEGRATION_ENCRYPTION_KEY: KEY, INTEGRATION_GATEWAY_SECRET: 'g'.repeat(40), OPS_HEALTH_TOKEN: 'o'.repeat(20) };
 const workers = { OPTIZEN_ENV: 'staging', STAGING_SUPABASE_REF: REF, SUPABASE_URL: web.NEXT_PUBLIC_SUPABASE_URL, SUPABASE_ANON_KEY: web.NEXT_PUBLIC_SUPABASE_ANON_KEY, WORKER_JWT: jwt({ role: 'optizen_worker', exp: Math.floor(Date.now() / 1000) + 200 * 86400 }), INTEGRATION_ENCRYPTION_KEY: KEY };
 const fails = items => items.filter(i => i.level === 'FAIL').map(i => i.name);
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const CHILD_ENV = Object.fromEntries(['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP'].flatMap(k => process.env[k] ? [[k, process.env[k]]] : []));
 
 test('runtime target guard: staging can never run against production, production never against staging, and a missing ref is refused', () => {
   const s = { OPTIZEN_ENV: 'staging', STAGING_SUPABASE_REF: REF, SUPABASE_PRODUCTION_REF: PROD };
@@ -24,7 +27,7 @@ test('runtime target guard: staging can never run against production, production
 });
 
 test('worker processes refuse to start against the wrong project (real process)', () => {
-  const r = spawnSync(process.execPath, ['worker/maintenance-worker.mjs', '--once'], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { PATH: process.env.PATH, OPTIZEN_ENV: 'staging', STAGING_SUPABASE_REF: REF, SUPABASE_PRODUCTION_REF: PROD, SUPABASE_URL: `https://${PROD}.supabase.co`, SUPABASE_SERVICE_ROLE_KEY: 'x' } });
+  const r = spawnSync(process.execPath, ['worker/maintenance-worker.mjs', '--once'], { cwd: ROOT, encoding: 'utf8', env: { ...CHILD_ENV, OPTIZEN_ENV: 'staging', STAGING_SUPABASE_REF: REF, SUPABASE_PRODUCTION_REF: PROD, SUPABASE_URL: `https://${PROD}.supabase.co`, SUPABASE_SERVICE_ROLE_KEY: 'x' } });
   assert.equal(r.status, 1); assert.match(r.stderr, /Startup refused: .*not STAGING_SUPABASE_REF/); assert.ok(!r.stdout.includes('worker started'));
 });
 
@@ -47,6 +50,6 @@ test('preflight accepts the new publishable/secret key formats but not look-alik
 
 test('preflight CLI: reads only the named file, exits 1 on failure, never prints values', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pf-')); const f = join(dir, 'web.env'); writeFileSync(f, Object.entries({ ...web, INTEGRATION_ENCRYPTION_KEY: 'bad-key-value-xyz' }).map(([k, v]) => `${k}=${v}`).join('\n'));
-  const r = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { PATH: process.env.PATH } }); assert.equal(r.status, 1); assert.match(r.stdout, /FAIL  INTEGRATION_ENCRYPTION_KEY is valid/); assert.ok(!r.stdout.includes('bad-key-value-xyz')); assert.match(r.stdout, /PASS  migration chain 0001–00\d\d is contiguous \(\d+ files\)/);
-  writeFileSync(f, Object.entries(web).map(([k, v]) => `${k}=${v}`).join('\n')); const ok = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: new URL('../', import.meta.url).pathname, encoding: 'utf8', env: { PATH: process.env.PATH } }); assert.equal(ok.status, 0, ok.stdout);
+  const r = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV }); assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /FAIL  INTEGRATION_ENCRYPTION_KEY is valid/); assert.ok(!r.stdout.includes('bad-key-value-xyz')); assert.match(r.stdout, /PASS  migration chain 0001–00\d\d is contiguous \(\d+ files\)/);
+  writeFileSync(f, Object.entries(web).map(([k, v]) => `${k}=${v}`).join('\n')); const ok = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV }); assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 });

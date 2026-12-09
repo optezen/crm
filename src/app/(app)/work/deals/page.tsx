@@ -9,12 +9,14 @@ export default async function DealsPage() {
   const s = await getWorkspaceState();
   if (s.status !== 'ready') return null;
   const sb = await supabaseServer();
-  const { data } = await sb
+  const { data, error } = await sb
     .from('deals')
     .select('id, title, amount, currency, stage, win_probability, expected_close_date, lost_reason')
     .eq('organization_id', s.organizationId)
     .order('created_at', { ascending: false })
     .limit(200);
+  const { data: accounts, error: accountsError } = await sb.from('accounts')
+    .select('id, name').eq('organization_id', s.organizationId).order('name').limit(500);
 
   const deals = (data ?? []) as DealRow[];
 
@@ -23,7 +25,7 @@ export default async function DealsPage() {
       <div className="top">
         <div>
           <span className="eyebrow">Work Mode · Sales Pipeline</span>
-          <h1>Deals ({deals.length})</h1>
+          <h1>Deals ({error ? '—' : deals.length})</h1>
           <p className="muted">Visual Kanban pipeline with win probability and live weighted revenue forecasting.</p>
         </div>
       </div>
@@ -33,6 +35,12 @@ export default async function DealsPage() {
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <input name="title" className="input" placeholder="Deal title *" required maxLength={140} style={{ flex: 2, minWidth: 180 }} />
             <input name="amount" type="number" min={0} max="999999999999.99" step="0.01" className="input" placeholder="Amount (₹)" style={{ flex: 1, minWidth: 120 }} />
+            <select name="currency" className="input" aria-label="Deal currency" defaultValue="INR" style={{ flex: 1, minWidth: 95 }}>
+              <option value="INR">INR ₹</option><option value="USD">USD $</option><option value="EUR">EUR €</option>
+            </select>
+            <select name="account_id" className="input" aria-label="Link account" defaultValue="" style={{ flex: 1, minWidth: 160 }} disabled={!!accountsError}>
+              <option value="">No linked account</option>{(accounts ?? []).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </select>
             <select name="stage" className="input" defaultValue="Qualification" style={{ flex: 1, minWidth: 140 }}>
               <option value="Qualification">Qualification (20%)</option>
               <option value="Discovery">Discovery (40%)</option>
@@ -43,9 +51,11 @@ export default async function DealsPage() {
             <input name="expected_close_date" type="date" className="input" style={{ flex: 1, minWidth: 140 }} />
           </div>
         </ActionForm>
+        {accountsError && <p className="muted" role="status">Company choices could not be loaded; create the deal first and link an account from its detail page.</p>}
       </Card>
 
-      <DealsBoard deals={deals} />
+      {error ? <Card title="Deals could not be loaded"><p className="err" role="alert">Refresh the page. If this continues, check your workspace access.</p></Card>
+        : <DealsBoard deals={deals} />}
     </div>
   );
 }

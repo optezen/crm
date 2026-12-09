@@ -48,6 +48,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     }
   };
   const consent = lead.contactHidden ? null : await getConsent(ctx, lead.contactId); // people who cannot see the contact cannot manage consent either
+  const isConverted = !conversion.error && Boolean(conversion.data);
   const canClaim = !manager && lead.assignedTo === null;
   const wa = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, '')}` : null;
   const open = tasks.filter(t => t.status === 'open');
@@ -56,7 +57,9 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     <div className="ld-head"><div className="lt-av ld-av" aria-hidden>{lead.fullName.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('')}</div>
       <div className="grow"><h1 style={{ margin: 0 }}>{lead.fullName}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{SOURCE_LABEL[lead.source]} · {lead.assignedTo === null ? 'Unassigned' : `Owner: ${name(lead.assignedTo)}`}</p></div>
       {!lead.contactHidden && <div className="row">{lead.phone && <a className="btn primary" href={`tel:${lead.phone}`}>Call</a>}{wa && <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>}{lead.email && <a className="btn" href={`mailto:${lead.email}`}>Email</a>}</div>}</div>
-    {activeBp ? (
+    {isConverted ? (
+      <p className="notice" role="status">Converted lead · stage transitions are closed.</p>
+    ) : activeBp ? (
       <BlueprintTransitionBar
         blueprintId={activeBp.blueprint.id}
         blueprintName={activeBp.blueprint.name}
@@ -71,7 +74,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}
-    <LeadMacrosBar leadId={lead.id} />
+    {!isConverted && <LeadMacrosBar leadId={lead.id} />}
     {conversion.error
       ? <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>
       : conversion.data

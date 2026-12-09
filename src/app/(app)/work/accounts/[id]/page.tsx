@@ -59,7 +59,7 @@ export default async function AccountDetail({ params }: { params: Promise<{ id: 
       {dealsError ? <p className="err" role="alert">Could not load this account’s deals. Refresh and try again.</p>
         : !deals?.length ? <p className="muted">No deals are linked to this account yet.</p>
           : <div className="stack">{deals.map(d => <div key={d.id} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--line, #e2e8f0)', padding: '8px 0' }}>
-            <div><strong>{d.title}</strong><div className="muted">{d.stage} · {d.win_probability}%{d.expected_close_date ? ` · closes ${d.expected_close_date}` : ''}</div></div>
+            <div><strong><Link href={`/work/deals/${d.id}`}>{d.title}</Link></strong><div className="muted">{d.stage} · {d.win_probability}%{d.expected_close_date ? ` · closes ${d.expected_close_date}` : ''}</div></div>
             <strong>{money(Number(d.amount), d.currency)}</strong>
           </div>)}</div>}
     </Card>

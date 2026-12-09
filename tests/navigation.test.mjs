@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+const walk = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p.replaceAll('\\', '/')]; });
 const APP = 'src/app';
 const routes = walk(APP).filter(f => /\/(page\.tsx|route\.ts)$/.test(f)).map(f => '/' + f.slice(APP.length + 1).replace(/\/(page\.tsx|route\.ts)$/, '').split('/').filter(seg => !/^\(.*\)$/.test(seg)).join('/')).map(r => (r === '/page.tsx' || r === '/' ? '/' : r.replace(/^\/$/, '/')));
 const patterns = routes.map(r => new RegExp('^' + r.replace(/\[[^\]]+\]/g, '[^/]+') + '$'));
@@ -26,7 +26,7 @@ test('every internal link and redirect points at an existing route', () => {
   assert.ok(found.length > 80, `audited ${found.length} links`);
 });
 test('the main navigation destinations exist and the role-based groups only contain real pages', () => {
-  for (const p of ['/work', '/work/leads', '/work/leads/new', '/work/leads/board', '/tasks', '/search', '/notifications', '/account', '/dashboards', '/reports', '/builder/home', '/builder', '/builder/forms', '/builder/pipeline', '/automations', '/team', '/team/roles', '/builder/connections', '/settings/ai', '/invite/abc', '/work/vehicles/board', '/work/appointments', '/work/billing', '/work/inventory']) assert.ok(exists(p), `missing route ${p}`);
+  for (const p of ['/work', '/work/leads', '/work/leads/new', '/work/leads/board', '/work/deals', '/work/deals/abc', '/tasks', '/search', '/notifications', '/account', '/dashboards', '/reports', '/builder/home', '/builder', '/builder/forms', '/builder/pipeline', '/automations', '/team', '/team/roles', '/builder/connections', '/settings/ai', '/invite/abc', '/work/vehicles/board', '/work/appointments', '/work/billing', '/work/inventory']) assert.ok(exists(p), `missing route ${p}`);
 });
 test('every form posts to a server action or a real route, and search/login/invite flows are wired', () => {
   const layout = readFileSync('src/components/ux/AppShell.tsx', 'utf8'); assert.match(layout, /action="\/search" method="get"/);

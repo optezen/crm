@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { moveDealStageAction } from '../../app/(app)/work/deals/actions';
 
 export interface DealRow {
@@ -99,7 +100,7 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
                 </div>
                 {colDeals.map((d) => (
                   <div key={d.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }} className="stack">
-                    <div style={{ fontWeight: 600, fontSize: 13 }}>{d.title}</div>
+                    <Link href={`/work/deals/${d.id}`} style={{ fontWeight: 600, fontSize: 13 }}>{d.title}</Link>
                     <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
                       <strong>₹{Number(d.amount).toLocaleString('en-IN')}</strong>
                       <span className="badge">{d.win_probability}%</span>
@@ -135,7 +136,7 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
             <tbody>
               {deals.map((d) => (
                 <tr key={d.id} style={{ borderBottom: '1px solid var(--line, #f1f5f9)' }}>
-                  <td style={{ padding: '10px 14px', fontWeight: 600 }}>{d.title}</td>
+                  <td style={{ padding: '10px 14px', fontWeight: 600 }}><Link href={`/work/deals/${d.id}`}>{d.title}</Link></td>
                   <td style={{ padding: '10px 14px' }}>₹{Number(d.amount).toLocaleString('en-IN')}</td>
                   <td style={{ padding: '10px 14px' }}>{d.stage}</td>
                   <td style={{ padding: '10px 14px' }}>{d.win_probability}%</td>

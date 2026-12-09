@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { blankConfig, configFromChoice, diffConfig, ensureCore, presetConfig, validateConfig, validateOnboarding } from '../src/lib/workspace/schema.ts';
 import { getPreset, presets, suggestPresets } from '../src/lib/workspace/presets.ts';
 import { aiConfigured, draftWorkspace } from '../src/lib/workspace/ai.ts';
@@ -102,7 +103,7 @@ test('diffConfig describes what a publish would change', () => {
 
 test('no hardcoded industry remains in application source (presets live only in config/presets.json)', () => {
   const walk = d => readdirSync(d).flatMap(f => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
-  for (const f of walk(new URL('../src', import.meta.url).pathname)) assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(clinic|salon|scrap)\b/i, f);
+  for (const f of walk(fileURLToPath(new URL('../src', import.meta.url)))) assert.doesNotMatch(readFileSync(f, 'utf8'), /\b(clinic|salon|scrap)\b/i, f);
 });
 
 // ---- AI-assisted drafting (the model API is replaced by an injected fetch: these tests prove our handling, not the model) ----

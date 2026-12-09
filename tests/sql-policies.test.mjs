@@ -60,6 +60,10 @@ test('lead conversion retries return the original account and deal', async () =>
   assert.equal(retry.status, 'already_converted');
   assert.equal(retry.account_id, first.account_id);
   assert.equal(retry.deal_id, first.deal_id);
+  await assert.rejects(
+    db.query("update public.leads set stage = 'b' where id = $1", [leadId]),
+    e => e.code === '22023' && e.message.includes('Converted leads cannot be moved'),
+  );
   const counts = await db.query('select (select count(*)::int from public.accounts where organization_id=$1) accounts, (select count(*)::int from public.deals where organization_id=$1 and lead_id=$2) deals', [org, leadId]);
   assert.deepEqual(counts.rows[0], { accounts: 1, deals: 1 });
 });
@@ -96,6 +100,31 @@ test('accounts can be updated with audit history by their creator, but not anoth
   const events = await db.query("select payload from public.audit_events where organization_id=$1 and event_name='account.updated'", [org]);
   assert.equal(events.rows.length, 1);
   assert.deepEqual(events.rows[0].payload.fields.sort(), ['industry', 'name', 'notes', 'phone', 'website']);
+});
+
+test('deal details can be updated by their creator, with tenant checks and one audit event', async () => {
+  const org = (await as(A, "select id from public.organizations where name='Stage Guard'")).rows[0].id;
+  const accountId = (await as(A, 'select public.account_create($1,$2) id', [org, 'Deal Account'])).rows[0].id;
+  const dealId = (await as(A,
+    "select public.deal_create($1,'Initial deal',1000,'INR','Qualification',null,$2,null,null) id",
+    [org, accountId],
+  )).rows[0].id;
+  await db.query("insert into public.organization_members (organization_id,user_id,role) values ($1,$2,'employee') on conflict do nothing", [org, B]);
+
+  await rejects(as(B, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Forbidden edit', 1, 'INR', null, accountId]), '42501');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'x'.repeat(141), 1, 'INR', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad amount', -1, 'INR', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad currency', 1, 'INR1', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad account', 1, 'INR', null, 'ffffffff-ffff-4fff-8fff-ffffffffffff']), '22023');
+
+  await as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Updated deal', 4500.25, 'USD', '2027-02-15', accountId]);
+  const updated = await db.query('select title, amount, currency, expected_close_date, account_id from public.deals where id=$1', [dealId]);
+  assert.deepEqual({ title: updated.rows[0].title, amount: updated.rows[0].amount, currency: updated.rows[0].currency, account_id: updated.rows[0].account_id }, { title: 'Updated deal', amount: '4500.25', currency: 'USD', account_id: accountId });
+  assert.equal(updated.rows[0].expected_close_date.toISOString().slice(0, 10), '2027-02-15');
+  await as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Updated deal', 4500.25, 'USD', '2027-02-15', accountId]);
+  const events = await db.query("select payload from public.audit_events where organization_id=$1 and event_name='deal.updated' and payload->>'deal_id'=$2", [org, dealId]);
+  assert.equal(events.rows.length, 1);
+  assert.deepEqual(events.rows[0].payload.fields.sort(), ['amount', 'currency', 'expected_close_date', 'title']);
 });
 
 test('a lost deal requires a reason and reopening clears it', async () => {

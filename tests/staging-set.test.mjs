@@ -5,10 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const CHILD_ENV = Object.fromEntries(['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP'].flatMap(k => process.env[k] ? [[k, process.env[k]]] : []));
 
 const REF = 'abcdefghij1234', OTHER = 'zzzzzzzzzz9999', PUB = 'sb_publishable_' + 'K'.repeat(32), PW = 'p@ss/w:rd#1';
 const mk = () => { const d = mkdtempSync(join(tmpdir(), 'ss-')); for (const [f, body] of [['.env.staging.web', 'OPTIZEN_ENV=staging\nSTAGING_SUPABASE_REF=\nSUPABASE_PRODUCTION_REF=\nNEXT_PUBLIC_SUPABASE_URL=\nNEXT_PUBLIC_SUPABASE_ANON_KEY=\nNEXT_PUBLIC_SITE_URL=\nINTEGRATION_ENCRYPTION_KEY=KEEPME\n'], ['.env.staging.operator', 'STAGING_DATABASE_URL=\nSTAGING_SUPABASE_REF=\nSUPABASE_PRODUCTION_REF=\n'], ['.env.staging.workers', 'STAGING_SUPABASE_REF=\nSUPABASE_URL=\nSUPABASE_ANON_KEY=\nINTEGRATION_ENCRYPTION_KEY=KEEPME\n']]) writeFileSync(join(d, f), body); return d; };
-const run = (lines, d = mk()) => { const r = spawnSync(process.execPath, ['scripts/staging-set.mjs', '--dir', d], { cwd: new URL('../', import.meta.url).pathname, input: lines.join('\n') + '\n', encoding: 'utf8', env: { PATH: process.env.PATH } }); return { ...r, d, read: f => readFileSync(join(d, f), 'utf8') }; };
+const run = (lines, d = mk()) => { const r = spawnSync(process.execPath, ['scripts/staging-set.mjs', '--dir', d], { cwd: ROOT, input: lines.join('\n') + '\n', encoding: 'utf8', env: CHILD_ENV }); return { ...r, d, read: f => readFileSync(join(d, f), 'utf8') }; };
 const good = [`https://${REF}.supabase.co`, '', OTHER, PUB, `postgresql://postgres:[YOUR-PASSWORD]@db.${REF}.supabase.co:5432/postgres`, PW, ''];
 
 test('correct values are written to all three files, the password is URL-encoded, generated secrets are kept, nothing secret is printed', () => {

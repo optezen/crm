@@ -137,6 +137,9 @@ test('role access: employees see own + unassigned leads; managers+ see all; cont
   assert.equal((await rows(EMP, 'select 1 from public.lead_activities where lead_id=$1', [theirs])).length, 0);
   await fails(rpc(EMP, 'crm_add_note', ORG1, theirs, 'snoop'), 'P0002');
   await fails(rpc(EMP, 'crm_set_stage', ORG1, theirs, 'Contacted'), 'P0002');
+  await fails(rpc(EMP, 'deal_create', ORG1, 'Hidden lead deal', 0, 'INR', 'Qualification', null, null, null, theirs), '42501');
+  const hiddenContact = (await rows(MGR, 'select contact_id from public.leads where id=$1', [theirs]))[0].contact_id;
+  await fails(rpc(MGR, 'deal_create', ORG1, 'Mismatched contact deal', 0, 'INR', 'Qualification', null, null, hiddenContact, mine), '22023');
   await rpc(EMP, 'crm_add_note', ORG1, mine, 'ok'); // own lead is fine
   assert.equal((await rows(EMP, 'select 1 from public.domain_events')).length, 0, 'employees cannot read the event outbox');
   assert.ok((await rows(OWN, 'select 1 from public.domain_events')).length > 0);

@@ -64,6 +64,22 @@ test('lead conversion retries return the original account and deal', async () =>
   assert.deepEqual(counts.rows[0], { accounts: 1, deals: 1 });
 });
 
+test('deal links cannot cross organizations', async () => {
+  const orgA = await create(A, 'Deal Link A');
+  const orgB = await create(B, 'Deal Link B');
+  const { rows: accountRows } = await as(B, 'select public.account_create($1,$2) id', [orgB, 'Private Account']);
+  const { rows: leadRows } = await as(B, "select public.crm_create_lead($1,'Private Lead',null,null,'website',null,null,null) id", [orgB]);
+
+  await rejects(as(A,
+    "select public.deal_create($1,'Cross-org account link',0,'INR','Qualification',null,$2,null,null)",
+    [orgA, accountRows[0].id],
+  ), '23503');
+  await rejects(as(A,
+    "select public.deal_create($1,'Cross-org lead link',0,'INR','Qualification',null,null,null,$2)",
+    [orgA, leadRows[0].id],
+  ), 'P0002');
+});
+
 test('anon has no table privileges and cannot call create_workspace', async () => {
   await rejects(as(null, 'select * from public.organizations'), '42501');
   await rejects(as(null, `select public.create_workspace('Nope',null,null,'{"schemaVersion":1}')`), '42501');

@@ -78,7 +78,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     {conversion.error
       ? <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>
       : conversion.data
-        ? <Link className="btn" href="/work/deals">Already converted · View deals</Link>
+        ? <Link className="btn" href={`/work/deals/${conversion.data.id}`}>Already converted · View deal</Link>
         : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
 
     <div className="ld">

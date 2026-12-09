@@ -28,6 +28,13 @@ test('every internal link and redirect points at an existing route', () => {
 test('the main navigation destinations exist and the role-based groups only contain real pages', () => {
   for (const p of ['/work', '/work/leads', '/work/leads/new', '/work/leads/board', '/work/deals', '/work/deals/abc', '/tasks', '/search', '/notifications', '/account', '/dashboards', '/reports', '/builder/home', '/builder', '/builder/forms', '/builder/pipeline', '/automations', '/team', '/team/roles', '/builder/connections', '/settings/ai', '/invite/abc', '/work/vehicles/board', '/work/appointments', '/work/billing', '/work/inventory']) assert.ok(exists(p), `missing route ${p}`);
 });
+test('a converted lead opens its specific deal, whose detail page links back to the lead and account', () => {
+  const lead = readFileSync('src/app/(app)/work/leads/[id]/page.tsx', 'utf8');
+  const deal = readFileSync('src/app/(app)/work/deals/[id]/page.tsx', 'utf8');
+  assert.match(lead, /href=\{`\/work\/deals\/\$\{conversion\.data\.id\}`\}/);
+  assert.match(deal, /href=\{`\/work\/accounts\/\$\{linkedAccount\.id\}`\}/);
+  assert.match(deal, /href=\{`\/work\/leads\/\$\{visibleLead\.id\}`\}/);
+});
 test('every form posts to a server action or a real route, and search/login/invite flows are wired', () => {
   const layout = readFileSync('src/components/ux/AppShell.tsx', 'utf8'); assert.match(layout, /action="\/search" method="get"/);
   assert.match(readFileSync('src/app/login/actions.ts', 'utf8'), /safeNext/); assert.match(readFileSync('src/app/auth/callback/route.ts', 'utf8'), /safeNext/);

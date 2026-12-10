@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { supabaseServer } from '../../../../lib/supabase/server';
 import { getWorkspaceState } from '../../../../lib/workspace/service';
+import { validateLeadConversion } from '../../../../lib/crm/validate';
 import type { FormState } from '../../../../components/ui/ActionForm';
 
 const DEAL_STAGES = ['Qualification', 'Discovery', 'Proposal', 'Negotiation', 'Closed Won'] as const;
@@ -115,25 +116,37 @@ export async function updateDealFormAction(form: FormData): Promise<never> {
   redirect(`/work/deals/${dealId}?saved=1`);
 }
 
-export async function convertLeadAction(input: {
-  leadId: string;
-  accountName: string;
-  dealTitle: string;
-  dealAmount: number;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function convertLeadAction(input: unknown): Promise<{ ok: true; dealId: string; accountId: string | null; status: 'ok' | 'already_converted' } | { ok: false; error: string }> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return { ok: false, error: 'Enter valid lead conversion details.' };
+  const validated = validateLeadConversion(input as Record<string, unknown>);
+  if (!validated.ok) return { ok: false, error: validated.error };
   const s = await getWorkspaceState();
   if (s.status !== 'ready') return { ok: false, error: 'Workspace not ready.' };
   const sb = await supabaseServer();
-  const { error } = await sb.rpc('crm_convert_lead', {
+  const { data, error } = await sb.rpc('crm_convert_lead', {
     p_org: s.organizationId,
-    p_lead_id: input.leadId,
-    p_account_name: input.accountName,
-    p_deal_title: input.dealTitle,
-    p_deal_amount: input.dealAmount,
+    p_lead_id: validated.value.leadId,
+    p_account_name: validated.value.accountName,
+    p_deal_title: validated.value.dealTitle,
+    p_deal_amount: validated.value.dealAmount,
   });
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (error.code === '42501') return { ok: false, error: 'You do not have permission to convert this lead.' };
+    if (error.code === 'P0002') return { ok: false, error: 'Lead not found in this workspace.' };
+    if (error.code === '22023') return { ok: false, error: error.message };
+    return { ok: false, error: 'Could not convert this lead. Please try again.' };
+  }
+  const result = data && typeof data === 'object' ? data as Record<string, unknown> : null;
+  const dealId = typeof result?.deal_id === 'string' ? result.deal_id : '';
+  const accountId = typeof result?.account_id === 'string' ? result.account_id : null;
+  const status = result?.status;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dealId) || (accountId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(accountId)) || (status !== 'ok' && status !== 'already_converted')) {
+    return { ok: false, error: 'The lead conversion completed, but its deal could not be confirmed. Refresh the lead and try again.' };
+  }
   revalidatePath('/work/deals');
+  revalidatePath(`/work/deals/${dealId}`);
   revalidatePath('/work/accounts');
-  revalidatePath(`/work/leads/${input.leadId}`);
-  return { ok: true };
+  if (accountId) revalidatePath(`/work/accounts/${accountId}`);
+  revalidatePath(`/work/leads/${validated.value.leadId}`);
+  return { ok: true, dealId, accountId, status };
 }

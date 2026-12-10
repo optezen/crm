@@ -59,6 +59,35 @@ export function validateOutcome(v: unknown): Result<string> {
   return o.length > 1000 ? fail('Outcome must be at most 1000 characters.') : { ok: true, value: o };
 }
 
+export type LeadConversionInput = {
+  leadId: string;
+  accountName: string;
+  dealTitle: string;
+  dealAmount: string;
+};
+
+export function validateLeadConversion(raw: Record<string, unknown>): Result<LeadConversionInput> {
+  const leadId = str(raw.leadId).trim();
+  if (!isUuid(leadId)) return fail('Lead not found.');
+
+  const accountName = normalizeName(raw.accountName);
+  if (!accountName || accountName.length > 120) return fail('Enter an account name up to 120 characters.');
+
+  const dealTitle = str(raw.dealTitle).trim().replace(/\s+/g, ' ');
+  if (!dealTitle || dealTitle.length > 140) return fail('Enter a deal title up to 140 characters.');
+
+  const amountText = str(raw.dealAmount).trim();
+  if (!/^(?:\d{1,12}(?:\.\d{1,2})?|\.\d{1,2})$/.test(amountText)) {
+    return fail('Enter a non-negative deal amount with at most two decimal places.');
+  }
+  const dealAmount = amountText.startsWith('.') ? `0${amountText}` : amountText;
+  if (Number(dealAmount) > 999999999999.99) {
+    return fail('Deal amount must not exceed 999,999,999,999.99.');
+  }
+
+  return { ok: true, value: { leadId, accountName, dealTitle, dealAmount } };
+}
+
 /** Never throws: junk in the query string just falls back to defaults. */
 export function parseListParams(sp: Record<string, string | string[] | undefined>, stages: readonly string[]): LeadListParams {
   const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) ?? ''; };

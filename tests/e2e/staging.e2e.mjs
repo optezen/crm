@@ -36,7 +36,20 @@ test('[e2e] lead creation and follow-up through the UI are stored for the right 
   await p.getByRole('button', { name: /create|save|add/i }).first().click(); await p.waitForURL(/\/work\/leads\/[0-9a-f-]{36}/); const leadId = p.url().split('/').pop();
   await p.getByText('Add a follow-up').click(); await p.getByLabel('Task').fill('Call back'); await p.getByRole('button', { name: 'Add follow-up' }).click(); await p.getByText('Follow-up added.').waitFor();
   await p.getByLabel(/^Outcome/).first().fill('Spoke to them'); await p.getByRole('button', { name: 'Complete' }).first().click(); await p.getByText('Task completed.').waitFor();
+  await p.getByRole('button', { name: 'Convert to Deal' }).click();
+  await p.getByLabel('Account (Company) Name').fill('E2E Company');
+  await p.getByLabel('Deal Title').fill('E2E Discovery Deal');
+  await p.getByLabel('Deal Amount (₹)').fill('1250.50');
+  await p.getByRole('button', { name: 'Confirm Convert' }).click();
+  await p.waitForURL(/\/work\/deals\/[0-9a-f-]{36}$/);
+  const dealId = p.url().split('/').pop();
+  await p.getByRole('heading', { name: 'E2E Discovery Deal' }).waitFor();
+  await p.getByText('E2E Company', { exact: true }).waitFor();
+  await p.getByRole('link', { name: 'Open E2E Lead' }).click();
+  await p.getByRole('link', { name: 'Already converted · View deal' }).waitFor();
   const { data: lead } = await admin().from('leads').select('organization_id, stage').eq('id', leadId).single(); assert.equal(lead.organization_id, orgA); const { data: tasks } = await admin().from('tasks').select('status, outcome').eq('lead_id', leadId); assert.deepEqual(tasks.map(t => [t.status, t.outcome]), [['done', 'Spoke to them']]);
+  const { data: deal } = await admin().from('deals').select('lead_id, account_id, amount, currency').eq('id', dealId).single(); assert.equal(deal.lead_id, leadId); assert.equal(Number(deal.amount), 1250.5); assert.equal(deal.currency, 'INR');
+  const { data: account } = await admin().from('accounts').select('name').eq('id', deal.account_id).single(); assert.equal(account.name, 'E2E Company');
   await ctx.close(); assert.equal((await get(`/work/leads/${leadId}`, 'outsider')).status, 404, 'another workspace cannot open this lead');
 });
 

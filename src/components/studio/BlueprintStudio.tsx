@@ -260,7 +260,7 @@ export function BlueprintStudio({
           {publishedVersion && <span className={`badge ${enabled ? 'done' : ''}`}>{enabled ? `Live v${publishedVersion}` : `Paused v${publishedVersion}`}</span>}
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" onClick={() => { setInspectorTab('ai'); setDrawerOpen(true); }}>✨ AI Builder</button>
+          <button type="button" className="btn" onClick={() => { setInspectorTab('ai'); setDrawerOpen(true); }}>AI Builder</button>
           <button type="button" className="btn" onClick={() => { setInspectorTab('simulate'); setDrawerOpen(true); }}>▶ Simulate</button>
           <button type="button" className="btn" disabled={isPending || !validation.ok} onClick={handleSave}>Save draft</button>
           <button type="button" className="btn primary" disabled={isPending || !validation.ok} onClick={handlePublish}>Publish & Enable</button>
@@ -526,7 +526,7 @@ export function BlueprintStudio({
                   style={{ fontSize: 11, padding: '5px 8px', textTransform: 'capitalize' }}
                   onClick={() => setInspectorTab(tab)}
                 >
-                  {tab === 'ai' ? '✨ AI' : tab}
+                  {tab === 'ai' ? 'AI' : tab}
                 </button>
               ))}
             </div>
@@ -542,7 +542,7 @@ export function BlueprintStudio({
                 <div className="stack" style={{ gap: 6, maxHeight: 180, overflowY: 'auto', padding: 8, background: '#f8fafc', borderRadius: 8, border: '1px solid #e2e8f0' }}>
                   {aiHistory.map((m, i) => (
                     <div key={i} style={{ fontSize: 12, color: m.role === 'user' ? '#1e293b' : '#2563eb', fontWeight: m.role === 'user' ? 600 : 400 }}>
-                      {m.role === 'user' ? `You: ${m.text}` : `✨ AI: ${m.text}`}
+                      {m.role === 'user' ? `You: ${m.text}` : `AI: ${m.text}`}
                     </div>
                   ))}
                 </div>
@@ -555,7 +555,7 @@ export function BlueprintStudio({
                 onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleAiDraft(); }}
               />
               <button type="button" className="btn primary" disabled={aiLoading || !aiPrompt.trim()} onClick={handleAiDraft}>
-                {aiLoading ? 'Updating Blueprint…' : '✨ Send to AI'}
+                {aiLoading ? 'Updating Blueprint…' : 'Send to AI'}
               </button>
             </div>
           )}

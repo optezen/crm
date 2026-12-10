@@ -44,7 +44,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
     </nav>
 
     {/* Zoho-style 2-Pane Workspace: Left "Filter Leads by" Panel + Right High-Density Data Grid */}
-    <div style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 16, alignItems: 'start' }}>
+    <div className="lead-workspace">
       <aside className="card stack" style={{ padding: 14, gap: 12, position: 'sticky', top: 16 }} aria-label="Filter Leads by">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <strong style={{ fontSize: 13.5, color: '#1e1b4b' }}>Filter Leads by</strong>
@@ -80,15 +80,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
               <Link
                 key={l}
                 href={qs({ sort: k, dir: d, page: null })}
-                style={{
-                  fontSize: 12.5,
-                  padding: '5px 8px',
-                  borderRadius: 8,
-                  textDecoration: 'none',
-                  background: (params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc') ? '#ede9fe' : 'transparent',
-                  color: (params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc') ? '#4c1d95' : '#475569',
-                  fontWeight: (params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc') ? 600 : 400,
-                }}
+                className={`lead-sort${(params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc') ? ' is-active' : ''}`}
               >
                 {l}
               </Link>

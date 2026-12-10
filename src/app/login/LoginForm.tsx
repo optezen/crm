@@ -13,49 +13,21 @@ export function LoginForm({ next }: { next?: string | null }) {
     <div className="stack" style={{ gap: 18 }}>
       {/* Segmented Tab Bar */}
       <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 4,
-          padding: 4,
-          borderRadius: 12,
-          background: '#f6f5fc',
-          border: '1px solid #e9e5f8',
-        }}
+        className="auth-tabs"
       >
         <button
           type="button"
           onClick={() => setTab('password')}
-          style={{
-            padding: '9px 12px',
-            borderRadius: 9,
-            border: 'none',
-            fontWeight: 600,
-            fontSize: 13,
-            cursor: 'pointer',
-            background: tab === 'password' ? 'linear-gradient(135deg, #6366f1, #7c3aed)' : 'transparent',
-            color: tab === 'password' ? '#ffffff' : '#475569',
-            boxShadow: tab === 'password' ? '0 3px 10px rgba(99,102,241,0.3)' : 'none',
-            transition: 'all 150ms ease',
-          }}
+          className={`auth-tab${tab === 'password' ? ' is-active' : ''}`}
+          aria-pressed={tab === 'password'}
         >
           Email & Password
         </button>
         <button
           type="button"
           onClick={() => setTab('magic')}
-          style={{
-            padding: '9px 12px',
-            borderRadius: 9,
-            border: 'none',
-            fontWeight: 600,
-            fontSize: 13,
-            cursor: 'pointer',
-            background: tab === 'magic' ? 'linear-gradient(135deg, #6366f1, #7c3aed)' : 'transparent',
-            color: tab === 'magic' ? '#ffffff' : '#475569',
-            boxShadow: tab === 'magic' ? '0 3px 10px rgba(99,102,241,0.3)' : 'none',
-            transition: 'all 150ms ease',
-          }}
+          className={`auth-tab${tab === 'magic' ? ' is-active' : ''}`}
+          aria-pressed={tab === 'magic'}
         >
           Magic Link
         </button>
@@ -78,40 +50,19 @@ export function LoginForm({ next }: { next?: string | null }) {
           />
           <button
             disabled={pendingPw}
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              borderRadius: 11,
-              border: 'none',
-              background: 'linear-gradient(135deg, #6366f1 0%, #7c3aed 100%)',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: 14.5,
-              cursor: pendingPw ? 'wait' : 'pointer',
-              boxShadow: '0 6px 18px rgba(99, 102, 241, 0.32)',
-            }}
+            className="btn primary auth-submit"
           >
             {pendingPw ? 'Please wait…' : pwMode === 'signup' ? 'Create account' : 'Sign in'}
           </button>
           {rPw?.ok && (
-            <p role="status" style={{ margin: 0, padding: '10px 12px', borderRadius: 10, background: '#d1fae5', color: '#065f46', fontSize: 13 }}>
+            <p role="status" className="auth-status">
               {rPw.message}
             </p>
           )}
           <button
             type="button"
             onClick={() => setPwMode((m) => (m === 'signin' ? 'signup' : 'signin'))}
-            style={{
-              width: '100%',
-              padding: '10px 14px',
-              borderRadius: 10,
-              border: '1px solid #ddd6fe',
-              background: '#ffffff',
-              color: '#4c1d95',
-              fontWeight: 600,
-              fontSize: 13,
-              cursor: 'pointer',
-            }}
+            className="btn auth-submit"
           >
             {pwMode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
           </button>
@@ -122,23 +73,12 @@ export function LoginForm({ next }: { next?: string | null }) {
           <Field id="email-magic" name="email" type="email" label="Work email" placeholder="you@company.com" autoComplete="email" required error={rMagic && !rMagic.ok ? rMagic.message : undefined} />
           <button
             disabled={pendingMagic}
-            style={{
-              width: '100%',
-              padding: '12px 16px',
-              borderRadius: 11,
-              border: 'none',
-              background: 'linear-gradient(135deg, #6366f1 0%, #7c3aed 100%)',
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: 14.5,
-              cursor: pendingMagic ? 'wait' : 'pointer',
-              boxShadow: '0 6px 18px rgba(99, 102, 241, 0.32)',
-            }}
+            className="btn primary auth-submit"
           >
             {pendingMagic ? 'Sending…' : 'Email me a sign-in link'}
           </button>
           {rMagic?.ok && (
-            <p role="status" style={{ margin: 0, padding: '10px 12px', borderRadius: 10, background: '#d1fae5', color: '#065f46', fontSize: 13 }}>
+            <p role="status" className="auth-status">
               {rMagic.message}
             </p>
           )}

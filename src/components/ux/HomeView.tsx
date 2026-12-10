@@ -6,11 +6,10 @@ import { TaskDone } from './TaskDone';
 
 const fmtDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const fmtTime = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
-const STAGE_COLORS = ['#4f46e5', '#6366f1', '#7c3aed', '#9333ea', '#0d9488', '#10b981', '#ec4899'];
 
 export type HomeProps = { d: Home; businessName: string; me: string | undefined; manager: boolean; builder: boolean; leadsOn: boolean; tz: string; apptOn: boolean; billingOn: boolean; custom: { key: string; label: string }[]; stages: string[]; counts: Record<string, number> | null };
 
-/** Executive Work Mode home dashboard — Deep Indigo & Electric Violet design system. */
+/** CRM workspace home dashboard. */
 export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, apptOn, billingOn, custom, stages, counts }: HomeProps) {
   const steps = builder ? [
     { done: d.leads_total > 0, label: 'Add your first lead', href: '/work/leads/new', show: leadsOn },
@@ -74,7 +73,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
             <span className="kpi-label">Overdue Alerts</span>
             <span className={`badge ${d.overdue_tasks > 0 ? 'late' : 'done'}`}>{d.overdue_tasks > 0 ? 'Action needed' : 'On track'}</span>
           </div>
-          <div className="kpi-value" style={{ color: d.overdue_tasks > 0 ? '#be185d' : '#059669' }}>{d.overdue_tasks}</div>
+          <div className={`kpi-value ${d.overdue_tasks > 0 ? 'danger-text' : 'success-text'}`}>{d.overdue_tasks}</div>
           <span className="muted" style={{ fontSize: 12 }}>{d.unread} unread notification{d.unread === 1 ? '' : 's'}</span>
         </Link>
       </div>
@@ -82,25 +81,18 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
       {/* Visual Multi-Stage Active Sales Pipeline */}
       {manager && counts && stages.length > 0 && (
         <Card title="Active Sales Pipeline" description="Click any stage to filter leads in that stage.">
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(stages.length, 6)}, minmax(120px, 1fr))`, gap: 10, overflowX: 'auto' }}>
-            {stages.map((st, idx) => {
-              const c = STAGE_COLORS[idx % STAGE_COLORS.length];
-              return (
+          <div className="pipeline-summary">
+            {stages.map((st) => (
                 <Link
                   key={st}
                   href={`/work/leads?stage=${encodeURIComponent(st)}`}
-                  style={{ textDecoration: 'none', color: 'inherit', border: '1px solid #e9e5f8', borderRadius: 12, overflow: 'hidden', background: '#fff', display: 'flex', flexDirection: 'column' }}
+                  className={`pipeline-stage${(counts[st] ?? 0) > 0 ? ' has-leads' : ''}`}
                 >
-                  <div style={{ background: c, color: '#fff', padding: '7px 10px', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {st}
-                  </div>
-                  <div style={{ padding: '12px 10px' }}>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: '#1e1b4b' }}>{counts[st] ?? 0}</div>
-                    <div className="muted" style={{ fontSize: 11 }}>Leads in stage</div>
-                  </div>
+                  <div className="pipeline-stage-name">{st}</div>
+                  <div className="pipeline-stage-count">{counts[st] ?? 0}</div>
+                  <div className="pipeline-stage-caption">Leads</div>
                 </Link>
-              );
-            })}
+            ))}
           </div>
         </Card>
       )}

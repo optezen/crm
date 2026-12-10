@@ -46,7 +46,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     }] : []),
     { title: 'You', links: [{ label: `Notifications${unread > 0 ? ` (${unread})` : ''}`, href: '/notifications' }, { label: 'Account', href: '/account' }] },
   ];
-  const items = [...groups.flatMap(g => g.links.map(l => ({ label: l.label.replace(/ \(\d+\)$/, ''), href: l.href }))), { label: 'Search everything', href: '/search' }, ...(builder ? [{ label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }, { label: 'Connections', href: '/builder/connections' }] : [])];
+  const commandItems = [...groups.flatMap(g => g.links.map(l => ({ label: l.label.replace(/ \(\d+\)$/, ''), href: l.href }))), { label: 'Search everything', href: '/search' }];
+  const items = [...new Map(commandItems.map(item => [item.href, item])).values()];
   return <AppShell businessName={s.config.businessName} groups={groups} planned={[]} unread={unread} items={items} signOut={signOut} ai={<AiPanel available={aiAvailable()} role={s.role} voice={speechAvailable()} />}>{children}</AppShell>;
 }
 

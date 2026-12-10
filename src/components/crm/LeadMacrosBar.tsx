@@ -51,7 +51,7 @@ export function LeadMacrosBar({ leadId }: { leadId: string }) {
       <span className="muted" style={{ fontSize: 12, fontWeight: 600 }}>1-CLICK MACROS:</span>
       {BUILTIN_MACROS.map((m) => (
         <button key={m.name} type="button" className="btn" style={{ fontSize: 12, padding: '5px 10px' }} disabled={isPending} onClick={() => trigger(m)}>
-          ⚡ {m.name}
+          {m.name}
         </button>
       ))}
       {msg && <span className="muted" style={{ fontSize: 12 }}>{msg}</span>}

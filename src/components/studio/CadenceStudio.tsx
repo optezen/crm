@@ -75,10 +75,10 @@ export function CadenceStudio({
           <input
             value={aiPrompt}
             onChange={(e) => setAiPrompt(e.target.value)}
-            placeholder="✨ Describe a cadence (e.g. 7 day WhatsApp + call follow-up for new leads)…"
+            placeholder="Describe a cadence (e.g. 7 day WhatsApp + call follow-up for new leads)…"
             style={{ flex: 1, minWidth: 240 }}
           />
-          <button type="button" className="btn" onClick={handleAiDraft}>✨ AI Draft Cadence</button>
+          <button type="button" className="btn" onClick={handleAiDraft}>AI Draft Cadence</button>
         </div>
 
         {msg && <div className="notice" role="status">{msg}</div>}

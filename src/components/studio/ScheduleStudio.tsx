@@ -135,7 +135,7 @@ export function ScheduleStudio({
           <span className={`badge ${enabled ? 'done' : ''}`}>{enabled ? 'Active' : 'Paused'}</span>
         </div>
         <div className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn" onClick={() => setPanel('ai')}>✨ AI Draft</button>
+          <button type="button" className="btn" onClick={() => setPanel('ai')}>AI Draft</button>
           <button type="button" className="btn" onClick={() => setPanel('simulate')}>▶ Test Branches</button>
           <button type="button" className="btn" disabled={isPending || !check.ok} onClick={() => handleSave(false)}>Save draft</button>
           <button type="button" className="btn primary" disabled={isPending || !check.ok} onClick={() => handleSave(true)}>Save & Activate</button>
@@ -265,7 +265,7 @@ export function ScheduleStudio({
           <div className="row" style={{ gap: 6 }}>
             <button type="button" className={`btn ${panel === 'schedule' ? 'primary' : ''}`} onClick={() => setPanel('schedule')}>Schedule</button>
             <button type="button" className={`btn ${panel === 'simulate' ? 'primary' : ''}`} onClick={() => setPanel('simulate')}>▶ Test</button>
-            <button type="button" className={`btn ${panel === 'ai' ? 'primary' : ''}`} onClick={() => setPanel('ai')}>✨ AI Builder</button>
+            <button type="button" className={`btn ${panel === 'ai' ? 'primary' : ''}`} onClick={() => setPanel('ai')}>AI Builder</button>
           </div>
 
           {panel === 'schedule' && (
@@ -334,7 +334,7 @@ export function ScheduleStudio({
                 onChange={(e) => setAiPrompt(e.target.value)}
               />
               <button type="button" className="btn primary" disabled={aiLoading || !aiPrompt.trim()} onClick={handleAiDraft}>
-                {aiLoading ? 'Drafting Schedule…' : '✨ Generate Scheduled Workflow'}
+                {aiLoading ? 'Drafting Schedule…' : 'Generate Scheduled Workflow'}
               </button>
             </div>
           )}

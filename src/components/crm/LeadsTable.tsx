@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
 import { bulkLeadsAction } from '../../app/(app)/work/leads/actions';
+import { DEFAULT_LEAD_COLUMNS, LEAD_OPTIONAL_COLUMNS, parseLeadColumnPreferences } from '../../lib/crm/lead-columns';
 
 export type LeadRowView = { id: string; name: string; summary: string | null; phone: string | null; email: string | null; hidden: boolean; stage: string; source: string; owner: string; ago: string; tasks: number; due: { text: string; tone: string } | null };
 const wa = (p: string) => `https://wa.me/${p.replace(/\D/g, '')}`;
@@ -9,9 +10,9 @@ const wa = (p: string) => `https://wa.me/${p.replace(/\D/g, '')}`;
 /** The working list: tabs and filters live on the page; this handles selection, in-place stage change and bulk actions. */
 export function LeadsTable({ rows, stages, owners, manager, sort }: { rows: LeadRowView[]; stages: string[]; owners: { id: string; label: string }[]; manager: boolean; sort: { by: string; dir: string; name: string; updated: string } }) {
   const [sel, setSel] = useState<Set<string>>(new Set()); const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null); const [pending, start] = useTransition();
-  const COLS = [['email', 'Email'], ['source', 'Source'], ['notes', 'Notes'], ['owner', 'Owner'], ['updated', 'Updated']] as const;
-  const [cols, setCols] = useState<string[]>(['email', 'owner']);
-  useEffect(() => { try { const v = localStorage.getItem('lead-cols'); if (v) setCols(JSON.parse(v)); } catch {} }, []);
+  const COLS = LEAD_OPTIONAL_COLUMNS;
+  const [cols, setCols] = useState<string[]>([...DEFAULT_LEAD_COLUMNS]);
+  useEffect(() => { try { setCols(parseLeadColumnPreferences(localStorage.getItem('lead-cols'))); } catch {} }, []);
   const flip = (k: string) => setCols(c => { const n = c.includes(k) ? c.filter(x => x !== k) : [...c, k]; try { localStorage.setItem('lead-cols', JSON.stringify(n)); } catch {} return n; });
   const on = (k: string) => cols.includes(k);
   const all = rows.length > 0 && sel.size === rows.length;

@@ -46,6 +46,32 @@ test('lead stages cannot leave the published pipeline through direct updates', a
   await rejects(db.query("update public.leads set stage = 'Demo' where id = $1", [rows[0].id]), '22023');
 });
 
+test('lead macros cannot bypass stage transition requirements and roll back their other effects', async () => {
+  const definition = def('Macro Stage Guard');
+  definition.pipeline.stageSettings = { b: { requires_assignee: true } };
+  const org = await create(B, 'Macro Stage Guard', null, definition);
+  const { rows: blockedRows } = await as(B, "select public.crm_create_lead($1, 'Unassigned Macro Lead', null, null, 'website', null, 'a', null) id", [org]);
+  const blockedLead = blockedRows[0].id;
+  await rejects(as(B,
+    'select public.crm_run_macro($1,$2,$3,$4,$5,$6,$7)',
+    [org, blockedLead, 'Forged macro', 'Do not persist this note', 'Do not persist this task', 1, 'b'],
+  ), '22023');
+  const blocked = await db.query(`
+    select l.stage,
+      (select count(*)::int from public.lead_activities where lead_id=$1 and kind='note') notes,
+      (select count(*)::int from public.tasks where lead_id=$1) tasks
+    from public.leads l where l.id=$1`, [blockedLead]);
+  assert.deepEqual(blocked.rows[0], { stage: 'a', notes: 0, tasks: 0 });
+
+  const { rows: allowedRows } = await as(B, "select public.crm_create_lead($1, 'Assigned Macro Lead', null, null, 'website', null, 'a', $2) id", [org, B]);
+  const allowedLead = allowedRows[0].id;
+  await as(B, 'select public.crm_run_macro($1,$2,$3,$4,$5,$6,$7)', [org, allowedLead, 'Assigned macro', null, null, 1, 'b']);
+  const moved = await db.query("select stage from public.leads where id=$1", [allowedLead]);
+  assert.equal(moved.rows[0].stage, 'b');
+  const history = await db.query("select kind from public.lead_activities where lead_id=$1 and kind='stage_changed'", [allowedLead]);
+  assert.equal(history.rows.length, 1);
+});
+
 test('lead conversion retries return the original account and deal', async () => {
   const org = await create(A, 'Conversion Retry');
   const { rows } = await as(A, "select public.crm_create_lead($1, 'Conversion Retry Lead', null, null, 'website', null, null, null) id", [org]);

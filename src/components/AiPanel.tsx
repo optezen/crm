@@ -70,7 +70,7 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const examples = admin ? ['Which leads are unassigned?', 'What tasks are overdue?', 'Create a Vehicles module with Registration Number and Status', 'When a website lead arrives, assign it round-robin and create a call task for tomorrow'] : ['Which leads are assigned to me?', 'What are my pending tasks?', 'List my team'];
 
   return <>
-    <button type="button" className="btn ai-launch" onClick={() => setOpen(true)} aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}>Ask Optezen <kbd className="muted">⌘/</kbd></button>
+    <button type="button" className="btn ai-launch" onClick={() => setOpen(true)} aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}>Ask Optezen</button>
     {open && <aside className="ai-panel" role="dialog" aria-label="Optezen AI assistant">
       <header className="ai-head"><div><strong>Optezen AI</strong><span className="muted" style={{ display: 'block', fontSize: 12 }}>Answers come from your workspace data. Changes need your approval.</span></div>
         <div className="row"><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>

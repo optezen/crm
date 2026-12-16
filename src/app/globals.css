@@ -456,3 +456,113 @@ body{background:#f5f5f5;color:#222}
 @media(max-width:550px){.zcrm .main{margin:8px;padding:14px 14px 92px}.zcrm .topbar{flex-wrap:wrap}.zcrm .topbar .searchbox{order:2;flex-basis:100%;max-width:none}.zcrm .topbar-actions{max-width:100%;overflow-x:auto}.zrec h1,.zmod h1{font-size:22px}.pipeline-summary{grid-auto-columns:minmax(130px,42vw)}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-card{padding:9px}.kpi-value{font-size:24px;padding:7px 8px}}
 @media(max-width:350px){.kpi-grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.kpi-card,.zcrm .btn{transition:none}}
+
+
+/* ==========================================================================
+   Optezen Custom Palette & Typography Override
+   #0D1E4C (Royal Midnight) · #0B1B32 (Midnight Navy) · #26415E (Slate Blue)
+   #83A6CE (Steel Sky) · #C48CB3 (Dusty Orchid) · #E5C9D7 (Blush Rose)
+   Font: Plus Jakarta Sans
+   ========================================================================== */
+:root {
+  --bg: #f6f4f8;
+  --surface: #ffffff;
+  --ink: #0b1b32;
+  --muted: #5b6b82;
+  --line: #e6dbe3;
+  --accent: #26415e;
+  --accent-ink: #ffffff;
+}
+
+body, button, input, select, textarea {
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif !important;
+}
+
+.zcrm {
+  background: linear-gradient(180deg, #f4f7fb 0%, #faf3f7 100%) !important;
+  color: #0b1b32 !important;
+}
+
+.zcrm .side {
+  background: linear-gradient(180deg, #0d1e4c 0%, #0b1b32 100%) !important;
+  color: #d6e2f0 !important;
+  border-right: 1px solid rgba(131, 166, 206, 0.16) !important;
+}
+
+.zcrm .side .brand { color: #ffffff !important; }
+.zcrm .side .brand small { color: #e5c9d7 !important; }
+.zcrm .side .eyebrow { color: #83a6ce !important; }
+.zcrm .side .nav a { color: #d6e2f0 !important; border-radius: 8px !important; }
+.zcrm .side .nav a:hover { background: rgba(131, 166, 206, 0.15) !important; color: #ffffff !important; }
+.zcrm .side .nav a[aria-current="page"] {
+  background: linear-gradient(90deg, #26415e 0%, #c48cb3 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(196, 140, 179, 0.3) !important;
+}
+.zcrm .side .btn, .zcrm .side .side-toggle {
+  background: rgba(131, 166, 206, 0.12) !important;
+  color: #e5c9d7 !important;
+  border-color: rgba(131, 166, 206, 0.24) !important;
+}
+.zcrm .side .btn:hover, .zcrm .side .side-toggle:hover {
+  background: rgba(196, 140, 179, 0.24) !important;
+  color: #ffffff !important;
+}
+
+.zcrm .topbar {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid #e6dbe3 !important;
+  border-radius: 12px !important;
+}
+
+.zcrm .topbar .searchbox .input {
+  background: #f5f7fb !important;
+  border-color: #cfdced !important;
+  border-radius: 999px !important;
+}
+
+.zcrm .card, .zrec .card, .kpi-card {
+  background: #ffffff !important;
+  border: 1px solid #e6dbe3 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 12px rgba(11, 27, 50, 0.04) !important;
+}
+
+.kpi-card:hover { border-color: #c48cb3 !important; }
+.kpi-value { color: #0b1b32 !important; }
+
+.zcrm .btn {
+  border-radius: 9px !important;
+  border-color: #d6dfec !important;
+  color: #0b1b32 !important;
+}
+
+.zcrm .btn.primary {
+  background: linear-gradient(135deg, #0d1e4c 0%, #26415e 60%, #c48cb3 100%) !important;
+  border-color: #26415e !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px rgba(13, 30, 76, 0.22) !important;
+}
+
+.zcrm .btn.primary:hover {
+  filter: brightness(1.06);
+}
+
+.zcrm .tabs a[aria-current="page"] { color: #0d1e4c !important; border-bottom-color: #c48cb3 !important; }
+.zcrm .tabs a[aria-current="page"] span { background: #f3e4ed !important; color: #0d1e4c !important; }
+
+.zcrm .badge { background: #f3e4ed !important; color: #26415e !important; border-radius: 999px !important; }
+.zcrm .badge.done { background: #e2eef9 !important; color: #0d1e4c !important; }
+.zcrm .badge.late { background: #f5d8e5 !important; color: #8c2d5c !important; }
+
+.pipeline-stage { border-top: 3px solid #83a6ce !important; border-radius: 10px !important; }
+.pipeline-stage.is-current { border-top-color: #c48cb3 !important; }
+.pipeline-stage-count { color: #0b1b32 !important; }
+
+.login-layout { background: linear-gradient(180deg, #f4f7fb 0%, #faf3f7 100%) !important; }
+.login-brand { background: linear-gradient(160deg, #0d1e4c 0%, #0b1b32 65%, #26415e 100%) !important; }
+.login-mark { background: linear-gradient(135deg, #83a6ce, #c48cb3) !important; }
+.login-description, .login-feature-description { color: #e5c9d7 !important; }
+.login-card { border-color: #e6dbe3 !important; border-radius: 16px !important; }
+.login-label { background: #f3e4ed !important; color: #26415e !important; }
+.login-title { color: #0b1b32 !important; }

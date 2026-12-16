@@ -1,0 +1,79 @@
+/* Optezen palette */
+:root, .zcrm {
+  --bg: #f7f4ef;
+  --surface: #ffffff;
+  --ink: #1c1c3c;
+  --muted: #625d70;
+  --line: #e4dce5;
+  --accent: #a34b0a;
+  --accent-ink: #ffffff;
+  --orange: #fc9a32;
+  --gold: #fbcb7a;
+  --navy: #1c1c3c;
+  --lavender: #9a93cd;
+  --taupe: #a28163;
+  --plum: #242444;
+  --radius: 10px;
+}
+
+body, button, input, select, textarea {
+  font-family: "Segoe UI", Arial, sans-serif !important;
+}
+body { background: var(--bg); color: var(--ink); }
+h1, h2, .login-headline, .login-title, .zcrm .brand {
+  font-family: Georgia, "Times New Roman", serif !important;
+}
+
+.zcrm { background: var(--bg) !important; color: var(--ink) !important; }
+.zcrm .side {
+  background: var(--navy) !important;
+  color: #f1edf9 !important;
+  border-right: 1px solid var(--plum) !important;
+}
+.zcrm .side .brand, .zcrm .side .nav a:hover { color: #fff !important; }
+.zcrm .side .brand small { color: var(--gold) !important; }
+.zcrm .side .eyebrow { color: #b9b2e4 !important; }
+.zcrm .side .nav a { color: #e4dff4 !important; }
+.zcrm .side .nav a:hover { background: #343455 !important; }
+.zcrm .side .nav a[aria-current="page"] {
+  background: var(--gold) !important;
+  color: var(--navy) !important;
+  box-shadow: none !important;
+}
+.zcrm .side .btn, .zcrm .side .side-toggle {
+  background: var(--plum) !important;
+  color: #f1edf9 !important;
+  border-color: #514d78 !important;
+}
+.zcrm .topbar { background: var(--surface) !important; border-color: var(--line) !important; }
+.zcrm .topbar .searchbox .input { background: #f8f5fa !important; border-color: var(--line) !important; }
+.zcrm .card, .zrec .card, .kpi-card {
+  background: var(--surface) !important;
+  border-color: var(--line) !important;
+  box-shadow: 0 2px 8px rgba(36, 36, 68, .05) !important;
+}
+.zcrm .btn { color: var(--ink) !important; border-color: var(--line) !important; }
+.zcrm .btn.primary {
+  background: var(--orange) !important;
+  color: var(--navy) !important;
+  border-color: #e48220 !important;
+  box-shadow: none !important;
+}
+.zcrm .btn.primary:hover { background: var(--gold) !important; }
+.zcrm .tabs a[aria-current="page"] { color: var(--navy) !important; border-bottom-color: var(--orange) !important; }
+.zcrm .badge, .zcrm .tabs a[aria-current="page"] span { background: #e9e4fa !important; color: var(--plum) !important; }
+.zcrm .badge.done { background: #e9e4fa !important; color: var(--plum) !important; }
+.zcrm .badge.late { background: #ffead4 !important; color: #87400d !important; }
+.pipeline-stage { border-top-color: var(--lavender) !important; }
+.pipeline-stage.is-current { border-top-color: var(--orange) !important; }
+.kpi-value, .pipeline-stage-count { color: var(--navy) !important; }
+.login-layout { background: var(--bg) !important; }
+.login-brand { background: linear-gradient(160deg, var(--navy), var(--plum)) !important; }
+.login-brand, .login-headline, .login-wordmark, .login-feature-title { color: #fff !important; }
+.login-feature { background: #343455 !important; border-color: #514d78 !important; }
+.login-footnote { color: #c8c2e7 !important; }
+.login-mark { background: var(--orange) !important; color: var(--navy) !important; }
+.login-description, .login-feature-description { color: #e4dff4 !important; }
+.login-card { border-color: var(--line) !important; }
+.login-label { background: #e9e4fa !important; color: var(--plum) !important; }
+.login-title { color: var(--navy) !important; }

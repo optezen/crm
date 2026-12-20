@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { NavLink } from '../ui/NavLink';
 import { SideToggle } from '../ui/SideToggle';
 import { CommandSearch, type CommandItem } from '../ui/CommandSearch';
+import { ThemeToggle } from '../ui/ThemeToggle';
 
 export type NavGroup = { title: string; links: { label: string; href: string }[] };
 /** The page frame: skip link, sidebar (desktop), menu bar + bottom tabs (phones), search and slots. Presentational only, so the real layout and the browser-test fixtures render the same markup. */
@@ -28,7 +29,7 @@ export function AppShell({ businessName, groups, planned, unread, items, signOut
               <a className="btn" style={{ textAlign: 'left' }} href="/builder/schedules/new">+ New Schedule</a>
             </div>
           </details>
-          {ai}<CommandSearch items={items} />
+          {ai}<CommandSearch items={items} /><ThemeToggle />
         </div></div>
       {children}</main>
     <nav className="tabbar" aria-label="Quick navigation"><a href="/work">Home</a><a href="/tasks">Follow-ups</a><a href="/search">Search</a><a href="/notifications">Alerts{unread > 0 ? ` (${unread})` : ''}</a></nav>

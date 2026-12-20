@@ -21,7 +21,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
   return (
     <div className="stack" style={{ gap: 20 }}>
       {/* Executive Header */}
-      <div className="top" style={{ alignItems: 'center' }}>
+      <div className="top dashboard-intro" style={{ alignItems: 'center' }}>
         <div>
           <span className="eyebrow">{businessName}</span>
           <h1 style={{ margin: '4px 0 4px', fontSize: 28, letterSpacing: '-0.02em' }}>{me ? `Welcome back, ${me}` : 'Dashboard'}</h1>
@@ -34,8 +34,9 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
         <nav className="quick" aria-label="Quick actions" style={{ margin: 0 }}>
           {leadsOn && <Link className="btn primary" href="/work/leads/new">+ New Lead</Link>}
           <Link className="btn" href="/work/deals">Deals Pipeline</Link>
-          {apptOn && <Link className="btn" href="/work/appointments/new">+ Appointment</Link>}
-          {billingOn && <Link className="btn" href="/work/billing/new">+ Invoice</Link>}
+          {apptOn && <Link className="btn" href="/work/appointments/new">+ Book appointment</Link>}
+          {billingOn && <Link className="btn" href="/work/billing/new">+ New invoice</Link>}
+          {custom.map(m => <Link key={m.key} className="btn" href={`/work/${m.key}/new`}>+ {m.label}</Link>)}
         </nav>
       </div>
 
@@ -110,7 +111,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
       )}
 
       {/* Main 2-Column Workspace Grid */}
-      <div className="grid">
+      <div className="grid home-sections">
         <Card title="My Follow-ups" description="Open tasks assigned to you, soonest first.">
           {d.tasks.length === 0 ? (
             <p className="muted">{leadsOn ? 'You are all caught up. New follow-ups from leads appear here.' : 'No tasks.'}</p>
@@ -172,7 +173,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
           </Card>
         )}
 
-        <Card title={`Real-Time Alerts${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app assignments, overdue follow-ups, and automation triggers.">
+        <Card title={`Real-Time Alerts${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app only · Assignments, overdue follow-ups and automations.">
           {d.notifications.length === 0 ? (
             <p className="muted">Nothing new right now.</p>
           ) : (

@@ -2,7 +2,7 @@
 // functions with a CrmContext. Reads go through RLS-protected views/tables; every write is a database RPC that
 // re-checks membership, role and input, and writes the activity row + domain event in the same transaction.
 import { MANAGER_ROLES, PAGE_SIZE, type ActivityRow, type CrmContext, type LeadInput, type LeadListParams, type LeadRow, type MemberRow, type NewLeadInput, type Result, type TaskInput, type TaskRow } from './types.ts';
-import { isUuid, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
+import { dayBoundary, isUuid, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
 import type { Role } from '../workspace/types.ts';
 
 type Err = { code?: string; message: string } | null;
@@ -26,6 +26,17 @@ export async function listLeads(ctx: CrmContext, p: LeadListParams): Promise<Res
   let q = ctx.db.from('crm_lead_list').select('*', { count: 'exact' }).eq('organization_id', ctx.organizationId);
   if (p.stage) q = q.eq('stage', p.stage);
   if (p.source) q = q.eq('source', p.source);
+  if (p.email === 'present') q = q.not('email', 'is', null);
+  if (p.email === 'missing') q = q.is('email', null);
+  if (p.phone === 'present') q = q.not('phone', 'is', null);
+  if (p.phone === 'missing') q = q.is('phone', null);
+  if (p.followup === 'open') q = q.gt('open_tasks', 0);
+  if (p.followup === 'none') q = q.eq('open_tasks', 0);
+  for (const [column, from, to] of [['created_at', p.createdFrom, p.createdTo], ['updated_at', p.updatedFrom, p.updatedTo]] as const) {
+    if (from && to && from > to) return fail('Choose a start date on or before the end date.');
+    if (from) q = q.gte(column, dayBoundary(from, ctx.timeZone));
+    if (to) q = q.lt(column, dayBoundary(to, ctx.timeZone, true));
+  }
   if (p.assignee === 'unassigned') q = q.is('assigned_to', null);
   else if (p.assignee) q = q.eq('assigned_to', p.assignee === 'me' ? ctx.userId : p.assignee);
   if (p.q) {

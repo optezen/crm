@@ -7,7 +7,7 @@ import type { CrmContext } from './types';
 export async function getCrmContext(): Promise<CrmContext | null> {
   const s = await getWorkspaceState();
   if (s.status !== 'ready') return null;
-  return { db: await supabaseServer(), organizationId: s.organizationId, userId: s.userId, role: s.role, stages: s.config.pipeline.stages };
+  return { timeZone: s.config.operations?.appointments?.timezone ?? 'UTC', db: await supabaseServer(), organizationId: s.organizationId, userId: s.userId, role: s.role, stages: s.config.pipeline.stages };
 }
 
 export const leadsModuleActive = async () => {

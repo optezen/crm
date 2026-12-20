@@ -17,14 +17,14 @@ export type DomainEventName = (typeof DOMAIN_EVENTS)[number];
  * (getCrmContext); an integration adapter must build it the same way, from a membership row of an authenticated actor.
  * The database re-checks membership and role on every call regardless.
  */
-export type CrmContext = { db: SupabaseClient; organizationId: string; userId: string; role: Role; stages: readonly string[] };
+export type CrmContext = { timeZone?: string; db: SupabaseClient; organizationId: string; userId: string; role: Role; stages: readonly string[] };
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export type LeadInput = { fullName: string; phone: string | null; email: string | null; source: LeadSource; summary: string | null };
 export type NewLeadInput = LeadInput & { stage: string | null; assignedTo: string | null };
 export type TaskInput = { leadId: string; title: string; ownerId: string | null; dueDate: string };
 
-export type LeadListParams = { page: number; q: string; stage: string | null; source: LeadSource | null; assignee: 'me' | 'unassigned' | string | null; sort?: 'created' | 'name' | 'updated'; dir?: 'asc' | 'desc' };
+export type LeadListParams = { page: number; q: string; stage: string | null; source: LeadSource | null; assignee: string | null; sort?: 'created' | 'name' | 'updated'; dir?: 'asc' | 'desc'; email?: 'present' | 'missing' | null; phone?: 'present' | 'missing' | null; followup?: 'open' | 'none' | null; createdFrom?: string | null; createdTo?: string | null; updatedFrom?: string | null; updatedTo?: string | null };
 export type LeadRow = { id: string; stage: string; source: LeadSource; summary: string | null; assignedTo: string | null; createdAt: string; updatedAt: string; contactId: string; fullName: string; contactHidden: boolean; phone: string | null; email: string | null; openTasks: number };
 export type ActivityRow = { id: string; kind: string; body: string | null; meta: Record<string, unknown>; actorId: string | null; createdAt: string };
 export type TaskRow = { id: string; leadId: string; title: string; ownerId: string; dueDate: string; status: 'open' | 'done'; outcome: string | null; completedAt: string | null };

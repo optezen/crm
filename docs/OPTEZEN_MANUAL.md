@@ -57,3 +57,11 @@ When a new enterprise signs in for the first time, they enter their **Business N
 - **`Go to... ⌘K` (Command Palette)**: Jump to any page or module in 2 keystrokes.
 - **`Ask Optezen ⌘/`**: Workspace AI assistant for querying real data and drafting configurations.
 - **Notifications (`/notifications`)**: In-app alerts for lead assignments, overdue follow-ups, and automation notifications.
+
+
+---
+
+## 6. Call Logging, CSV Exports & Developer Hub (Added in Migration `0042`)
+- **Call Logs (`/work/calls`)**: Log inbound and outbound calls with phone number, duration, outcome (`Answered`, `Meeting Booked`, `No Answer`, `Voicemail`, `Busy`, `Wrong Number`), and notes — automatically appended to the Lead Timeline when linked.
+- **1-Click CSV Exports (`/api/export/[module]`)**: Safe formula-neutralized CSV downloads available directly from **Contacts**, **Accounts**, **Deals**, and **Call Logs**.
+- **API Keys & Outgoing Webhooks (`/builder/api`)**: Owner/admin developer hub to generate SHA-256 hashed API keys (one-time secret reveal), revoke keys, and manage HTTPS outgoing webhooks.

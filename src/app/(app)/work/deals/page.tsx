@@ -28,6 +28,7 @@ export default async function DealsPage() {
           <h1>Deals ({error ? '—' : deals.length})</h1>
           <p className="muted">Visual Kanban pipeline with win probability and live weighted revenue forecasting.</p>
         </div>
+        <a href="/api/export/deals" className="btn">Export CSV</a>
       </div>
 
       <Card title="+ New Deal">

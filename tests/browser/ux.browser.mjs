@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 const require = createRequire(import.meta.url); const AXE = require.resolve('axe-core/axe.min.js'); const BASE = process.env.BASE_URL;
-let browser; before(async () => { browser = await chromium.launch({ channel: 'chromium' }); }); after(async () => { await browser?.close(); });
+let browser; before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }); }); after(async () => { await browser?.close(); });
 const open = async (path, viewport = { width: 1280, height: 800 }, o = {}) => { const ctx = await browser.newContext({ viewport, hasTouch: !!o.touch, isMobile: !!o.touch }); const page = await ctx.newPage(); await page.goto(BASE + path); return { page, close: () => ctx.close() }; };
 const axe = async page => { await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForFunction(() => !!document.querySelector('head > title')?.textContent); await page.addScriptTag({ path: AXE }); const r = await page.evaluate(() => globalThis.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })); return r.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | ')}`); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -11,7 +11,7 @@ import { targetProblem, describeTarget } from '../../scripts/lib/target.mjs';
 let env, url; process.env.PG_LAYOUT = 'supabase';
 before(async () => { env = await startPg({ migrations: false }); url = `postgresql://postgres:pw@localhost:${env.port}/t`; });
 after(async () => { await env?.stop(); });
-const run = (script, args = [], extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: new URL('../../', import.meta.url).pathname, env: { PATH: process.env.PATH, HOME: process.env.HOME, STAGING_DATABASE_URL: url, ...extra }, encoding: 'utf8' });
+const run = (script, args = [], extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: new URL('../../', import.meta.url), env: { PATH: process.env.PATH, HOME: process.env.HOME, STAGING_DATABASE_URL: url, ...extra }, encoding: 'utf8' });
 
 test('[provision] target safety: a remote database must be named, must match, and must not be production; a local rehearsal database is allowed', () => {
   const U = 'postgresql://postgres:secret@db.abcdefghij1234.supabase.co:5432/postgres', POOL = 'postgresql://postgres.abcdefghij1234:secret@aws-0-ap-south-1.pooler.supabase.com:6543/postgres';
@@ -44,6 +44,6 @@ test('[provision] an applied migration can never be silently edited, and validat
 
 test('[provision] a failing migration rolls back alone and says what to do', async () => {
   const fresh = await startPg({ migrations: false }); try { await fresh.q(`create table public.organizations (id int)`); // conflicts with migration 0004/0002: the very first file that creates it fails
-    const r = spawnSync(process.execPath, ['scripts/db-apply.mjs', '--apply'], { cwd: new URL('../../', import.meta.url).pathname, env: { PATH: process.env.PATH, STAGING_DATABASE_URL: `postgresql://postgres:pw@localhost:${fresh.port}/t` }, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['scripts/db-apply.mjs', '--apply'], { cwd: new URL('../../', import.meta.url), env: { PATH: process.env.PATH, STAGING_DATABASE_URL: `postgresql://postgres:pw@localhost:${fresh.port}/t` }, encoding: 'utf8' });
     assert.equal(r.status, 1); assert.match(r.stderr, /FAILED \d{4}_.*rolled back.*restore the pre-release backup/s); assert.ok(!r.stderr.includes('pw@'), 'no credentials in the output'); const done = (await fresh.q(`select count(*)::int n from public.optizen_schema_migrations`))[0].n; assert.ok(done < COUNT); } finally { await fresh.stop(); }
 });

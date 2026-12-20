@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 const require = createRequire(import.meta.url); const AXE = require.resolve('axe-core/axe.min.js'); const BASE = process.env.BASE_URL;
 let browser; const live = []; // every context is closed after its test, even when an assertion fails, so one failure cannot leak pages into the next test
-before(async () => { browser = await chromium.launch({ channel: 'chromium' }); }); afterEach(async () => { for (const c of live.splice(0)) await c.close().catch(() => {}); }); after(async () => { await browser?.close(); });
+before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }); }); afterEach(async () => { for (const c of live.splice(0)) await c.close().catch(() => {}); }); after(async () => { await browser?.close(); });
 
 const DESKTOP = { width: 1440, height: 900 }, LAPTOP = { width: 1280, height: 720 }, PHONE = { width: 390, height: 844 };
 const open = async (query = '', viewport = DESKTOP, o = {}) => {

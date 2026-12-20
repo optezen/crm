@@ -1,5 +1,7 @@
 # Pilot readiness checklist (Task 17)
 
+The following is the historical Task 17 assessment. See DEPLOYMENT_RECORD.md for outstanding environment reconciliation.
+
 **Verdict: NO-GO for a pilot today; GO to provision staging and run the gates below.** No check that *can* be run locally failed. The pilot is blocked because the checks that need a real Supabase project, a deployed app, deployed workers and provider sandboxes have not been run, and none of those resources exist (see `docs/STAGING_OWNER_INPUTS.md`).
 
 Legend: **PASS** = executed, evidence given · **NOT RUN** = needs the named resource, listed as a gate · **LIMIT** = known limitation (docs/KNOWN_DEFECTS.md). "Local" means a real PostgreSQL 18.7 server (also under a hosted-Supabase layout), the real worker processes and a production build: not the hosted platform.

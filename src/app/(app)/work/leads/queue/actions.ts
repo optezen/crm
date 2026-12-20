@@ -10,11 +10,11 @@ export async function logQueueOutcomeAction(input: {
   nextStage: string;
   notes?: string;
   followupDays?: number | null;
-}): Promise<{ ok: true } | { ok: false; error: string }> {
+}): Promise<{ ok: true; stage?: string } | { ok: false; error: string }> {
   const s = await getWorkspaceState();
   if (s.status !== 'ready') return { ok: false, error: 'Workspace not ready.' };
   const sb = await supabaseServer();
-  const { error } = await sb.rpc('lead_queue_log_outcome', {
+  const { data, error } = await sb.rpc('lead_queue_log_outcome', {
     p_org: s.organizationId,
     p_lead_id: input.leadId,
     p_outcome: input.outcome,
@@ -26,5 +26,6 @@ export async function logQueueOutcomeAction(input: {
   revalidatePath('/work/leads/queue');
   revalidatePath('/work/leads');
   revalidatePath('/work/calls');
-  return { ok: true };
+  const stage = (data as { stage?: string } | null)?.stage;
+  return { ok: true, stage };
 }

@@ -64,7 +64,7 @@ export function CallingQueue({ initialLeads }: { initialLeads: QueueLead[] }) {
         return;
       }
       setCompletedCount((c) => c + 1);
-      setStatusMsg(`Logged "${btn.label}" for ${current.full_name} → moved to ${btn.stage}.`);
+      setStatusMsg(`Logged "${btn.label}" for ${current.full_name} → stage: ${res.stage ?? btn.stage}.`);
       setNotes('');
       const remaining = queue.filter((l) => l.id !== current.id);
       setQueue(remaining);

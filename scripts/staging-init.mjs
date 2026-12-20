@@ -15,6 +15,13 @@ NEXT_PUBLIC_SITE_URL=
 INTEGRATION_ENCRYPTION_KEY=${KEY}
 INTEGRATION_GATEWAY_SECRET=${GATEWAY}
 OPS_HEALTH_TOKEN=${MONITOR}
+# Optional provider configuration for the web deployment
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
+META_APP_ID=
+META_APP_SECRET=
+META_WEBHOOK_VERIFY_TOKEN=
+META_WHATSAPP_CONFIG_ID=
 `,
   '.env.staging.workers': `# Staging WORKERS (Fly.io) - not needed for the first browser test. Same encryption key as the web app.
 OPTIZEN_ENV=staging

@@ -53,3 +53,11 @@ test('preflight CLI: reads only the named file, exits 1 on failure, never prints
   const r = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV }); assert.equal(r.status, 1, r.stdout + r.stderr); assert.match(r.stdout, /FAIL  INTEGRATION_ENCRYPTION_KEY is valid/); assert.ok(!r.stdout.includes('bad-key-value-xyz')); assert.match(r.stdout, /PASS  migration chain 0001–00\d\d is contiguous \(\d+ files\)/);
   writeFileSync(f, Object.entries(web).map(([k, v]) => `${k}=${v}`).join('\n')); const ok = spawnSync(process.execPath, ['scripts/preflight.mjs', 'web', '--env-file', f], { cwd: ROOT, encoding: 'utf8', env: CHILD_ENV }); assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 });
+
+test('web preflight distinguishes disabled signup and forms from incomplete credentials', () => {
+  assert.ok(fails(preflight('web', {...web, TURNSTILE_SITE_KEY:'public'})).some(x => x.includes('Turnstile')));
+  assert.ok(fails(preflight('web', {...web, META_WHATSAPP_CONFIG_ID:'123'})).some(x => x.includes('WhatsApp')));
+  const complete = {...web, TURNSTILE_SITE_KEY:'public', TURNSTILE_SECRET_KEY:'private', META_APP_ID:'456',
+    META_APP_SECRET:'secret', META_WEBHOOK_VERIFY_TOKEN:'token', META_WHATSAPP_CONFIG_ID:'123'};
+  assert.deepEqual(fails(preflight('web', complete)), []);
+});

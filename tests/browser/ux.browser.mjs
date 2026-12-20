@@ -136,3 +136,26 @@ test('[browser][fixture data] collapsing the menu leaves an icon rail and gives 
   assert.ok(await page.locator('.nav .ni').first().isVisible(), 'icons remain in the rail'); assert.ok(await page.getByRole('link', { name: 'Home' }).first().isVisible(), 'items stay reachable');
   await page.getByRole('button', { name: 'Show menu' }).click(); assert.ok(Math.abs((await side()).width - sideBefore.width) < 2 && Math.abs((await main()).width - before.width) < 2); await close();
 });
+
+test('[browser] WhatsApp signup validates the PIN and recovers from Meta cancellation on mobile', async () => {
+  const { page, close } = await open('/ux-fixtures/whatsapp', { width: 375, height: 760 });
+  try {
+    await page.route('https://connect.facebook.net/**', route => route.fulfill({
+      contentType: 'application/javascript',
+      body: 'window.FB = { init() {}, login(callback) { callback({}); } };'
+    }));
+    await page.getByLabel('Template name').fill('welcome');
+    const pin = page.getByLabel(/verification PIN/);
+    await pin.fill('123');
+    const next = page.getByRole('button', { name: 'Continue to Meta' });
+    await next.click();
+    assert.ok(await next.isVisible());
+    await pin.fill('123456');
+    assert.ok(await overflow(page) <= 0);
+    await next.click();
+    await page.getByRole('button', {name:'Authorize and connect'}).click({timeout:5000});
+    await page.getByText(/authorization cancelled/).waitFor({timeout:5000});
+    await page.getByRole('button', {name:'Back'}).click();
+    assert.equal(await page.getByLabel('Template name').inputValue(), 'welcome');
+  } finally { await close(); }
+});

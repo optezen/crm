@@ -2,6 +2,17 @@ import { AiProviderError, type ChatMessage, type CompleteRequest, type CompleteR
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
+// Preserve Gemini 3.x thoughtSignature across multi-turn tool calls (bounded cache).
+const thoughtSignatures = new Map<string, string>();
+function rememberThoughtSignature(id: string, sig: string | undefined) {
+  if (!sig) return;
+  if (thoughtSignatures.size > 500) {
+    const first = thoughtSignatures.keys().next().value;
+    if (first) thoughtSignatures.delete(first);
+  }
+  thoughtSignatures.set(id, sig);
+}
+
 function cleanSchemaForGemini(schema: unknown): Record<string, unknown> {
   if (!schema || typeof schema !== 'object') return { type: 'OBJECT', properties: {} };
   const s = schema as Record<string, unknown>;
@@ -37,12 +48,18 @@ function toGeminiContents(messages: ChatMessage[]) {
         parts.push({ text: b.text });
       } else if (b.type === 'tool_use') {
         idToName.set(b.id, b.name);
-        parts.push({ functionCall: { name: b.name, args: b.input ?? {} } });
+        const sig = thoughtSignatures.get(b.id) ?? 'skip_thought_signature_validator';
+        parts.push({
+          functionCall: { id: b.id, name: b.name, args: b.input ?? {} },
+          thoughtSignature: sig,
+        });
       } else if (b.type === 'tool_result') {
         const name = idToName.get(b.tool_use_id) || 'tool';
         let parsed: unknown = b.content;
         try { parsed = JSON.parse(b.content); } catch { /* keep string */ }
-        parts.push({ functionResponse: { name, response: { result: parsed } } });
+        parts.push({
+          functionResponse: { id: b.tool_use_id, name, response: { result: parsed } },
+        });
       }
     }
     if (parts.length > 0) contents.push({ role, parts });
@@ -101,7 +118,7 @@ export class GeminiProvider implements ModelProvider {
     }
 
     const body = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string; functionCall?: { name: string; args?: unknown } }[] }; finishReason?: string }[];
+      candidates?: { content?: { parts?: { text?: string; thoughtSignature?: string; functionCall?: { id?: string; name: string; args?: unknown } }[] }; finishReason?: string }[];
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
     };
     const parts = body?.candidates?.[0]?.content?.parts ?? [];
@@ -112,7 +129,9 @@ export class GeminiProvider implements ModelProvider {
       if (typeof p.text === 'string' && p.text) content.push({ type: 'text', text: p.text });
       if (p.functionCall?.name) {
         hasToolUse = true;
-        content.push({ type: 'tool_use', id: `gem_${Date.now()}_${idx++}`, name: p.functionCall.name, input: p.functionCall.args ?? {} });
+        const callId = p.functionCall.id || `gem_${Date.now()}_${idx++}`;
+        rememberThoughtSignature(callId, p.thoughtSignature);
+        content.push({ type: 'tool_use', id: callId, name: p.functionCall.name, input: p.functionCall.args ?? {} });
       }
     }
     return {

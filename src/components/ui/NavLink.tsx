@@ -17,6 +17,6 @@ const EXACT = new Set(['/work', '/builder', '/team']);
 
 export function NavLink({ href, icon, className, children }: { href: string; icon?: IconName; className?: string; children: React.ReactNode }) {
   const path = usePathname();
-  const current = !className && (EXACT.has(href) ? path === href : path === href || path.startsWith(`${href}/`));
+  const current = !className && (EXACT.has(href) ? path === href : (path === href || (path.startsWith(`${href}/`) && !(href === '/work/leads' && path.startsWith('/work/leads/queue')))));
   return <Link href={href} className={className} aria-current={current ? 'page' : undefined}><Icon name={icon ?? iconFor(href)} className="ni" /><span className="nl">{children}</span></Link>;
 }

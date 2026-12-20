@@ -22,5 +22,5 @@ export async function proxy(req: NextRequest) {
   return res;
 }
 
-// webhooks carry their own credentials and have no session, so they skip the session refresh
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/health).*)'] };
+// webhooks and the public lead form carry their own credentials and have no session, so they skip the session refresh
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|api/webhooks|api/health|api/public|f/).*)'] };

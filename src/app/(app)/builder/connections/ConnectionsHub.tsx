@@ -9,7 +9,7 @@ import { activatePaymentsAction, createPaymentsConnectionAction, savePaymentsSec
 import { CRM_TARGETS, PROVIDER_INFO, STATUS_LABEL, TARGET_LABEL, type ConnectionRow, type CrmTarget } from '../../../../lib/integrations/types';
 import { META_PERMISSIONS } from '../../../../lib/integrations/env';
 import type { HubData } from '../../../../lib/integrations/service';
-import { createFormConnectionAction, disconnectAction, loadObservedFieldsAction, rotateSecretAction, saveMappingsAction, saveWhatsAppAction, setAllowQueryKeyAction, selectMetaPageAction, setRateLimitAction, type HubResult } from './actions';
+import { createFormConnectionAction, disconnectAction, loadObservedFieldsAction, rotateSecretAction, saveMappingsAction, saveWhatsAppAction, setAllowQueryKeyAction, setHostedFormAction, selectMetaPageAction, setRateLimitAction, type HubResult } from './actions';
 
 type Msg = { ok: boolean; text: string } | undefined;
 const badge = (s: ConnectionRow['status'] | 'not_connected') => `badge ${s === 'connected' ? '' : s === 'error' || s === 'expired' ? 'late' : 'done'}`;
@@ -66,13 +66,30 @@ function Mapping({ c, mapped }: { c: ConnectionRow; mapped: { external_field: st
     </div></details>;
 }
 
-function FormConnection({ c, data, siteUrl, reveal, onReveal }: { c: ConnectionRow; data: HubData; siteUrl: string; reveal?: { secret: string }; onReveal: (s: string) => void }) {
+function HostedFormPanel({ c, siteUrl, missing }: { c: ConnectionRow; siteUrl: string; missing: string[] }) {
+  const { run, pending, Msg } = useRun(); const on = c.config.hosted_form === true; const link = `${siteUrl}/f/${c.publicId}`;
+  const embed = `<iframe src="${link}" title="Contact form" width="100%" height="560" style="border:0;max-width:480px" loading="lazy"></iframe>`;
+  return <div className="stack" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}>
+    <strong>Hosted form (no code)</strong>
+    <p className="muted">A ready-made contact form you can share as a link or paste into any website (Wix, Shopify, WordPress...). Visitors need no login. Spam is blocked with a security check, a hidden trap field and rate limits.</p>
+    {missing.length > 0 && <p role="alert" className="err">Not available yet: the platform operator must set {missing.join(', ')}. See docs/WEBSITE_FORMS.md.</p>}
+    <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={on} disabled={pending || missing.length > 0} onChange={e => run(() => setHostedFormAction(c.id, e.target.checked))} /> Turn on the hosted form</label>
+    {on && missing.length === 0 && <>
+      <div className="field"><label htmlFor={`hf-${c.id}`}>Link to share</label><div className="row"><input id={`hf-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={link} onFocus={e => e.currentTarget.select()} /><CopyButton value={link} label="form link" /></div></div>
+      <div className="field"><label htmlFor={`hfe-${c.id}`}>Embed code (paste into your page)</label><div className="row"><input id={`hfe-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={embed} onFocus={e => e.currentTarget.select()} /><CopyButton value={embed} label="embed code" /></div></div>
+      <p className="muted">Leads from this form appear in Leads like any other. Turning it off, or disconnecting this connection, makes the link stop working immediately.</p></>}
+    <Msg />
+  </div>;
+}
+
+function FormConnection({ c, data, siteUrl, hostedMissing, reveal, onReveal }: { c: ConnectionRow; data: HubData; siteUrl: string; hostedMissing: string[]; reveal?: { secret: string }; onReveal: (s: string) => void }) {
   const { run, pending, Msg } = useRun(); const url = `${siteUrl}/api/webhooks/forms/${c.publicId}`; const [limit, setLimit] = useState(String(c.config.rate_limit_per_min ?? 60));
   const events = data.events.filter(e => e.connectionId === c.id).slice(0, 5), errors = data.errors.filter(e => e.connectionId === c.id).slice(0, 3);
   return <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
     <div className="row"><strong>{c.name}</strong><Status s={c.status} /></div>
     <Health c={c} counts={data.counts[c.id]} />
     {c.status === 'not_connected' ? <p className="muted">Disconnected. Rotate the secret to enable it again.</p> : <>
+      <HostedFormPanel c={c} siteUrl={siteUrl} missing={hostedMissing} />
       <div className="field"><label htmlFor={`url-${c.id}`}>Webhook URL</label><div className="row"><input id={`url-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={url} onFocus={e => e.currentTarget.select()} /><CopyButton value={url} label="webhook URL" /></div></div>
       {reveal ? <div className="notice" role="status"><strong>Your secret (shown once)</strong><span className="row"><code style={{ wordBreak: 'break-all' }}>{reveal.secret}</code><CopyButton value={reveal.secret} label="secret" /></span><span className="muted">Store it in your site’s settings now. Optizen keeps only a hash and cannot show it again.</span></div> : <p className="muted">The secret was shown when the connection was created. Lost it? Rotate to get a new one (the old one stops working immediately).</p>}
       {c.status === 'setup_required' && <p className="muted">Status becomes Connected after the first real submission is received.</p>}
@@ -91,13 +108,13 @@ function FormConnection({ c, data, siteUrl, reveal, onReveal }: { c: ConnectionR
   </div>;
 }
 
-function WebsiteForms({ data, siteUrl }: { data: HubData; siteUrl: string }) {
+function WebsiteForms({ data, siteUrl, hostedMissing }: { data: HubData; siteUrl: string; hostedMissing: string[] }) {
   const { run, pending, Msg } = useRun(); const [name, setName] = useState('Website contact form'); const [reveal, setReveal] = useState<Record<string, string>>({});
   const forms = data.connections.filter(c => c.provider === 'website_forms');
   return <Card title="Website Forms" description={PROVIDER_INFO.website_forms.blurb}>
     <div className="stack">
       <div className="row"><span className={forms.some(f => f.status === 'connected') ? 'badge' : 'badge done'}>{forms.length === 0 ? 'Not connected' : forms.some(f => f.status === 'connected') ? 'Connected' : 'Setup required'}</span><span className="muted">Works with WordPress, Elementor, Next.js and any server. Leads appear in Leads and trigger your automations.</span></div>
-      {forms.map(c => <FormConnection key={c.id} c={c} data={data} siteUrl={siteUrl} reveal={reveal[c.id] ? { secret: reveal[c.id]! } : undefined} onReveal={s => setReveal({ ...reveal, [c.id]: s })} />)}
+      {forms.map(c => <FormConnection key={c.id} c={c} data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} reveal={reveal[c.id] ? { secret: reveal[c.id]! } : undefined} onReveal={s => setReveal({ ...reveal, [c.id]: s })} />)}
       <div className="inline" style={{ borderTop: forms.length ? '1px solid var(--line)' : undefined, paddingTop: forms.length ? 12 : 0 }}>
         <div className="field"><label htmlFor="newform">New form connection</label><input id="newform" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></div>
         <button type="button" className="btn primary" disabled={pending || !name.trim()} onClick={() => run(() => createFormConnectionAction(name), r => setReveal({ ...reveal, [r.id]: r.secret }))}>Create connection</button></div>
@@ -143,9 +160,9 @@ function WhatsAppCard({ data, missing }: { data: HubData; missing: string[] }) {
     </div></Card>;
 }
 
-export function ConnectionsHub({ data, siteUrl, metaMissing, whatsappMissing, paymentsMissing, paymentsSecretSaved }: { data: HubData; siteUrl: string; metaMissing: string[]; whatsappMissing: string[]; paymentsMissing: string[]; paymentsSecretSaved: boolean }) {
+export function ConnectionsHub({ data, siteUrl, hostedMissing, metaMissing, whatsappMissing, paymentsMissing, paymentsSecretSaved }: { data: HubData; siteUrl: string; hostedMissing: string[]; metaMissing: string[]; whatsappMissing: string[]; paymentsMissing: string[]; paymentsSecretSaved: boolean }) {
   return <div className="stack">
-    <WebsiteForms data={data} siteUrl={siteUrl} />
+    <WebsiteForms data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} />
     <MetaCard data={data} missing={metaMissing} />
     <WhatsAppCard data={data} missing={whatsappMissing} />
     <Contract id="google_ads" extra="Planned adapter: Google Ads lead form extensions via offline OAuth." />

@@ -69,6 +69,12 @@ export async function setAllowQueryKeyAction(id: string, allow: boolean): Promis
   const r = await c.db.rpc('integration_set_config', { p_org: c.org, p_conn: id, p_config: { allow_query_key: allow === true } });
   return r.error ? { ok: false, error: msg(r.error) } : done(allow ? 'URL credentials enabled. Rotate the secret regularly and never share the URL.' : 'URL credentials disabled. Only the Authorization header is accepted.');
 }
+export async function setHostedFormAction(id: string, on: boolean): Promise<HubResult> {
+  const c = await ctx(); if ('error' in c) return { ok: false, error: c.error }; if (!UUID.test(id)) return { ok: false, error: 'Connection not found.' };
+  if (on === true && missingFor('hostedform').length) return { ok: false, error: 'The hosted form is not available until the platform operator finishes its setup.' };
+  const r = await c.db.rpc('integration_set_config', { p_org: c.org, p_conn: id, p_config: { hosted_form: on === true } });
+  return r.error ? { ok: false, error: msg(r.error) } : done(on ? 'Hosted form is on. Anyone with the link can send you a lead.' : 'Hosted form is off. The link no longer works.');
+}
 export async function loadObservedFieldsAction(id: string): Promise<string[]> {
   const c = await ctx(); if ('error' in c || !UUID.test(id)) return []; return observedFields(c.db, c.org, id);
 }

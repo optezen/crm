@@ -7,5 +7,12 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' }, { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), microphone=(self)' },
 ];
-const nextConfig: NextConfig = { async headers() { return [{ source: '/:path*', headers: securityHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'], outputFileTracingIncludes: { '/api/billing/invoices/[id]/pdf': ['./assets/fonts/**'] } };
+// The hosted lead form (/f/<id>) is meant to be framed on the business's own site, so it must NOT send frame-ancestors 'none' / X-Frame-Options. Everything else stays locked down,
+// and the page may only frame Cloudflare's Turnstile challenge. It has no login, no session and no cookies, so framing it exposes nothing.
+const hostedFormHeaders = [
+  { key: 'Content-Security-Policy', value: "frame-ancestors *; base-uri 'self'; form-action 'self'; object-src 'none'; frame-src https://challenges.cloudflare.com" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), microphone=()' },
+];
+const nextConfig: NextConfig = { async headers() { return [{ source: '/((?!f/).*)', headers: securityHeaders }, { source: '/f/:path*', headers: hostedFormHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'], outputFileTracingIncludes: { '/api/billing/invoices/[id]/pdf': ['./assets/fonts/**'] } };
 export default nextConfig;

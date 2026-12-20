@@ -13,6 +13,19 @@ type Msg = { id: string; role: 'user' | 'assistant'; text: string; proposals: Pr
 type Err = { code: string; message: string } | null;
 const STATUS: Record<string, string> = { pending: 'Waiting for your approval', draft_saved: 'Saved as draft (not live)', published: 'Published', published_disabled: 'Published, disabled', rejected: 'Dismissed' };
 
+function renderRichText(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return <code key={idx}>{part.slice(1, -1)}</code>;
+    }
+    return part;
+  });
+}
+
 function Proposal({ p, onChange }: { p: ProposalView; onChange: (p: ProposalView) => void }) {
   const router = useRouter(); const [pending, start] = useTransition(); const [note, setNote] = useState<{ ok: boolean; text: string }>();
   const pay = p.payload as { summary?: string; diff?: string[]; preview?: string[]; warnings?: string[]; built_on?: string };
@@ -81,8 +94,8 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
         {available && msgs.length === 0 && !busy && <div className="stack"><p className="muted">Ask about your workspace, or describe a change you want. For example:</p>
           {examples.map(x => <button key={x} type="button" className="btn ai-example" onClick={() => send(x)}>{x}</button>)}
           <p className="muted small">The assistant sees only what your role allows. Nothing changes until you approve it.</p></div>}
-        {msgs.map((m, i) => <div key={m.id} className={`ai-msg ${m.role}`}><div className="ai-bubble">{m.text}</div>{(m.plans ?? []).map(pl => <PlanCard key={pl.plan.id} initial={pl} />)}{m.proposals.map(p => <Proposal key={p.id} p={p} onChange={np => patch(i, np)} />)}</div>)}
-        {busy && <div className="ai-msg assistant" role="status" aria-live="polite"><div className="ai-bubble">{live?.text || <span className="muted">{live?.tools.length ? '' : 'Thinking…'}</span>}
+        {msgs.map((m, i) => <div key={m.id} className={`ai-msg ${m.role}`}><div className="ai-bubble">{m.role === 'assistant' ? renderRichText(m.text) : m.text}</div>{(m.plans ?? []).map(pl => <PlanCard key={pl.plan.id} initial={pl} />)}{m.proposals.map(p => <Proposal key={p.id} p={p} onChange={np => patch(i, np)} />)}</div>)}
+        {busy && <div className="ai-msg assistant" role="status" aria-live="polite"><div className="ai-bubble">{live?.text ? renderRichText(live.text) : <span className="muted">{live?.tools.length ? '' : 'Thinking…'}</span>}
           {live?.tools.map((t, i) => <div key={i} className="muted small">{t.label}{t.state === 'running' ? '…' : t.state === 'done' ? ': done' : ': failed'}</div>)}</div></div>}
         {err && <div className="notice" role="alert"><strong>{err.code === 'cancelled' ? 'Cancelled' : err.code === 'interrupted' ? 'Connection interrupted' : err.code === 'budget' ? 'Usage limit reached' : err.code === 'not_configured' ? 'AI is not configured' : 'The assistant could not answer'}</strong>{err.message}
           {last && !['budget', 'not_configured', 'invalid_message', 'not_found', 'cancelled'].includes(err.code) && <div style={{ marginTop: 8 }}><button type="button" className="btn" disabled={busy} onClick={() => send(last, true)}>Try again</button></div>}</div>}

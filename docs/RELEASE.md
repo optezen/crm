@@ -23,8 +23,9 @@ Branch `feature/task-15-integrations-reliability` (local, not pushed). Migration
 | 0025 | `worker_health_check` for uptime monitors | additive; gateway-secret gated |
 | 0027 | explicit privileges for `service_role` (hosted Supabase no longer grants them by default) | additive; no new access for anon/authenticated/worker |
 | 0026 | search/home-summary performance (same signatures and output; new `search_candidates`) | compatible; proven identical by 265 role/query comparisons in `test:perf` |
+| 0028 | hosted lead form: public `/f/<id>` page + Turnstile-gated submission (`integration_public_form_info`, `integration_ingest_public_form`) | additive; replaces `integration_set_config`/`integration_disconnect` via `CREATE OR REPLACE`; web app needs `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTEGRATION_GATEWAY_SECRET`, `NEXT_PUBLIC_SITE_URL` or the form fails closed (503) |
 
-**Application versions:** the web app and workers of this release require migrations through `0026`. The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
+**Application versions:** the web app and workers of this release require migrations through `0028` (the hosted-form code degrades safely without 0028 applied, but the toggle is inert). The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
 
 ## 2. Pre-release checklist (all must be true)
 - [ ] `git status` clean on the release commit; `git log` reviewed; branch not yet merged to `main`.

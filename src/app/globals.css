@@ -6,13 +6,13 @@
   --bg:#f6f6f4; --surface:#ffffff; --sunken:#f0f0ed; --hover:#f3f3f0; --side-bg:#fbfbfa;
   --line:#e3e3de; --line-strong:#cbcbc4; --control:#8b8d86;
   --ink:#1b1c1a; --ink-2:#40423d; --muted:#5f625c;
-  --accent:#14584a; --accent-hover:#0e4438; --accent-soft:#e4efeb; --accent-ink:#14584a; --on-accent:#ffffff;
+  --accent:#2b2c29; --accent-hover:#151614; --accent-soft:#e7e7e2; --accent-ink:#2b2c29; --on-accent:#ffffff;
   --red:#b3261e; --red-soft:#fceceb; --red-line:#f1c8c5;
   --amber:#7d5200; --amber-soft:#fdf3dc; --amber-line:#ecd9a8;
   --green:#3a6b1c; --green-soft:#ebf3e2; --green-line:#cbdfb6;
   --clay:#8a4420; --clay-soft:#f8ece4;
   --shadow-1:0 1px 2px rgb(27 28 26 / .05); --shadow-2:0 8px 28px rgb(27 28 26 / .14),0 1px 3px rgb(27 28 26 / .08);
-  --chart-1:#14584a; --chart-2:#c9822b; --chart-3:#9c3f2c; --chart-4:#6fa393; --chart-5:#7d7a2c; --chart-6:#77786f; --chart-grid:#e8e8e3;
+  --chart-1:#2b2c29; --chart-2:#c9822b; --chart-3:#9c3f2c; --chart-4:#4f8a78; --chart-5:#7d7a2c; --chart-6:#a3a49b; --chart-grid:#e8e8e3;
   --radius:8px; --radius-sm:6px; --ctl:34px; --side:232px; --top:56px; --pad:24px;
   --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",Arial,sans-serif;
   --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
@@ -22,13 +22,13 @@ html[data-theme=dark]{
   --bg:#121311; --surface:#1a1c19; --sunken:#222420; --hover:#252723; --side-bg:#161715;
   --line:#2e302b; --line-strong:#42453e; --control:#7f8279;
   --ink:#ebece8; --ink-2:#cccec7; --muted:#a3a69d;
-  --accent:#74bfa9; --accent-hover:#93d1be; --accent-soft:#1a312b; --accent-ink:#93d1be; --on-accent:#0b1d18;
+  --accent:#e4e5e0; --accent-hover:#ffffff; --accent-soft:#31332e; --accent-ink:#ebece8; --on-accent:#1b1c1a;
   --red:#f29b94; --red-soft:#371c1b; --red-line:#5c2f2c;
   --amber:#e3bd68; --amber-soft:#322813; --amber-line:#574620;
   --green:#a3c97f; --green-soft:#222e18; --green-line:#3d5229;
   --clay:#e0a585; --clay-soft:#35231a;
   --shadow-1:none; --shadow-2:0 10px 30px rgb(0 0 0 / .5);
-  --chart-1:#74bfa9; --chart-2:#e0a552; --chart-3:#d98570; --chart-4:#4a8575; --chart-5:#bdb964; --chart-6:#a3a69d; --chart-grid:#2e302b;
+  --chart-1:#e4e5e0; --chart-2:#e0a552; --chart-3:#d98570; --chart-4:#5fa08d; --chart-5:#bdb964; --chart-6:#7f8279; --chart-grid:#2e302b;
 }
 
 /* ---------- base ---------- */
@@ -41,6 +41,7 @@ h2{font-size:15px;line-height:1.4;font-weight:600}
 h3{font-size:14px;line-height:1.4;font-weight:600}
 h4{font-size:13px;font-weight:600}
 a{color:var(--accent-ink);text-decoration:none}a:hover{text-decoration:underline}
+td a:not(.btn):not(.icon-only),.list a:not(.btn),.card>header a:not(.btn){text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}td a:hover,.list a:hover,.card>header a:hover{text-decoration-color:currentColor}
 p a:not(.btn),.muted a:not(.btn),.notice a:not(.btn){text-decoration:underline;text-underline-offset:2px}
 strong{font-weight:600}
 small{font-size:12px}

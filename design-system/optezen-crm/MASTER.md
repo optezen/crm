@@ -3,7 +3,7 @@
 The single source of truth is `src/app/globals.css`. It holds the tokens, with light values first and dark values overriding the same names, and every shared class. Do not add a second stylesheet or write colours in components.
 
 ## Colour
-The brand colour is deep green (`#14584a`) on warm neutral greys. There is no blue or purple in the interface. Colour carries meaning. Everything else is neutral.
+The main colour is charcoal (`#2b2c29`, light grey in dark mode) on warm neutral greys. Links in tables and lists are underlined because they share the text colour. There is no blue or purple in the interface. Colour carries meaning. Everything else is neutral.
 
 | Token | Use |
 |---|---|

@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const on = (key: string) => ops.some(m => m.key === key); const to = (m: { label: string; href: string }) => ({ label: m.label, href: m.href });
   const groups: NavGroup[] = [
     { title: '', links: [{ label: 'Home', href: '/work' }] },
-    { title: 'Sales', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }] },
+    { title: 'Sales', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }, { label: 'Calling Queue', href: '/work/leads/queue' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }] },
     { title: 'Activities', links: [{ label: 'Follow-ups', href: '/tasks' }, { label: 'Calls', href: '/work/calls' }, ...ops.filter(m => m.key === 'appointments').map(to)] },
     { title: 'Operations', links: ops.filter(m => m.key !== 'appointments').map(to) },
     { title: 'Records', links: custom.map(m => ({ label: m.label, href: `/work/${m.key}` })) },

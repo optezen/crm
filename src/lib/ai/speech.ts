@@ -1,6 +1,6 @@
 // Speech-to-text provider abstraction. The assistant's voice input talks to a `SpeechProvider`, never to a vendor API, so another engine can be added by implementing one
 // interface and registering it in `speechProviderFor`. One provider is implemented: OpenAI-compatible audio transcription (the key stays server-side).
-// Raw audio is processed in memory and forwarded to the provider; Optizen never writes it to disk, a database or a log. Only the transcript text is returned to the user.
+// Raw audio is processed in memory and forwarded to the provider; Optezen never writes it to disk, a database or a log. Only the transcript text is returned to the user.
 export type AudioInput = { bytes: Uint8Array; mime: string; filename: string };
 export type TranscribeOptions = { language?: string; signal?: AbortSignal; timeoutMs?: number };
 export interface SpeechProvider { readonly id: string; readonly model: string; transcribe(audio: AudioInput, opts?: TranscribeOptions): Promise<{ text: string }> }

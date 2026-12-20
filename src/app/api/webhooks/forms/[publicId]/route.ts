@@ -6,7 +6,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 
 // Server-to-server only: the credential must never be embedded in browser JavaScript, so no CORS headers are sent.
 export async function POST(req: Request, { params }: { params: Promise<{ publicId: string }> }) {
-  if (!supabaseReady()) return json(503, { ok: false, error: 'Optizen is not configured.' });
+  if (!supabaseReady()) return json(503, { ok: false, error: 'Optezen is not configured.' });
   const { publicId } = await params;
   const db = anonClient();
   return handleFormSubmission(req, publicId, args => db.rpc('integration_ingest_form', args));

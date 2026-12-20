@@ -12,7 +12,7 @@ export default async function Invite({ params }: { params: Promise<{ token: stri
   if (!supabaseConfigured()) return <main className="center"><SetupNotice /></main>;
   if (!/^[0-9a-f]{64}$/.test(token)) return <main className="center"><Notice title="This invitation link is not valid">Ask the person who invited you for a new link.</Notice></main>;
   const db = await supabaseServer(); const { data: { user } } = await db.auth.getUser();
-  if (!user) return <main className="center stack"><div><h1>You have been invited to Optizen</h1><p className="muted">Sign in with the email address the invitation was sent to. We will bring you back here.</p></div><Link className="btn primary" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>Continue to sign in</Link></main>;
+  if (!user) return <main className="center stack"><div><h1>You have been invited to Optezen</h1><p className="muted">Sign in with the email address the invitation was sent to. We will bring you back here.</p></div><Link className="btn primary" href={`/login?next=${encodeURIComponent(`/invite/${token}`)}`}>Continue to sign in</Link></main>;
   const { data } = await db.rpc('invite_preview', { p_token: token }); const p = data as { state: string; organization?: string; role?: string } | null;
   const msg: Record<string, [string, string]> = { invalid: ['This invitation link is not valid', 'Ask the person who invited you for a new link.'], expired: ['This invitation has expired', 'Ask for a new invitation.'], revoked: ['This invitation was withdrawn', 'Ask for a new invitation if you still need access.'], accepted: ['This invitation was already used', 'If that was you, go to your workspace.'] };
   return <main className="center stack">

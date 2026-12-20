@@ -15,9 +15,9 @@ export default async function Automations() {
   const [wf, runs, wips] = await Promise.all([listWorkflows(db, s.organizationId), listRuns(db, s.organizationId, undefined, 20), db.from('automation_wip').select('id, name, workflow_id, updated_at').eq('organization_id', s.organizationId).order('updated_at', { ascending: false }).limit(20)]);
   return <div className="stack">
     <StudioNav current="workflows" />
-    <div className="top"><div><span className="eyebrow">Optizen Automations</span><h1>Automations</h1><p className="muted">Do routine work automatically: assign new leads in rotation, create follow-up tasks, notify the team, update records. They run in the background, even when nobody is signed in.</p></div>
+    <div className="top"><div><span className="eyebrow">Optezen Automations</span><h1>Automations</h1><p className="muted">Do routine work automatically: assign new leads in rotation, create follow-up tasks, notify the team, update records. They run in the background, even when nobody is signed in.</p></div>
       <Link className="btn primary" href="/automations/new">Create automation</Link></div>
-    <Notice title="Background worker required">Automations are processed by the Optizen automation worker (see docs/AUTOMATION.md). Until it is running in your deployment, enabled automations stay queued and nothing happens.</Notice>
+    <Notice title="Background worker required">Automations are processed by the Optezen automation worker (see docs/AUTOMATION.md). Until it is running in your deployment, enabled automations stay queued and nothing happens.</Notice>
     {!wf.ok && <Notice title="Automations could not be loaded">{wf.error}</Notice>}
     <Card title={`Your automations (${wf.ok ? wf.value.length : 0})`}>
       {wf.ok && wf.value.length === 0 && <p className="muted">None yet. Start with “Assign new leads in rotation and create a follow-up task”.</p>}

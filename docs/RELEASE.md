@@ -3,7 +3,7 @@
 Applies to a controlled pilot on a **separate staging project first**, then production. Nothing here is run automatically. Do not apply migrations to, or deploy against, the existing production-labelled Supabase project without explicit approval.
 
 ## 1. What is being released
-Branch `feature/task-15-integrations-reliability` (local, not pushed). Migrations `0001` → `0027`, contiguous and in order. `0001_foundation_DRAFT.sql` keeps its historical name: **do not rename it** (a renamed file looks like a new migration to the Supabase history table).
+Branch `main`. Migrations `0001` → `0040`, contiguous and in order. `0001_foundation_DRAFT.sql` keeps its historical name: **do not rename it** (a renamed file looks like a new migration to the Supabase history table).
 
 | # | Purpose | Compatibility note |
 |---|---|---|
@@ -23,9 +23,11 @@ Branch `feature/task-15-integrations-reliability` (local, not pushed). Migration
 | 0025 | `worker_health_check` for uptime monitors | additive; gateway-secret gated |
 | 0027 | explicit privileges for `service_role` (hosted Supabase no longer grants them by default) | additive; no new access for anon/authenticated/worker |
 | 0026 | search/home-summary performance (same signatures and output; new `search_candidates`) | compatible; proven identical by 265 role/query comparisons in `test:perf` |
-| 0028 | hosted lead form: public `/f/<id>` page + Turnstile-gated submission (`integration_public_form_info`, `integration_ingest_public_form`) | additive; replaces `integration_set_config`/`integration_disconnect` via `CREATE OR REPLACE`; web app needs `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTEGRATION_GATEWAY_SECRET`, `NEXT_PUBLIC_SITE_URL` or the form fails closed (503) |
+| 0028–0030 | blueprints, schedules, branches, macros and cadences | Check that 0028 is blueprints before upgrading an existing database. |
+| 0031–0039 | accounts, deals, conversion and stage transition rules | Verify lifecycle and pipeline workflows on staging. |
+| 0040 | hosted lead form: public `/f/<id>` page + Turnstile-gated submission (`integration_public_form_info`, `integration_ingest_public_form`) | additive; replaces `integration_set_config`/`integration_disconnect` via `CREATE OR REPLACE`; web app needs `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTEGRATION_GATEWAY_SECRET`, `NEXT_PUBLIC_SITE_URL` or the form fails closed (503) |
 
-**Application versions:** the web app and workers of this release require migrations through `0028` (the hosted-form code degrades safely without 0028 applied, but the toggle is inert). The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
+**Application versions:** the web app and workers of this release require migrations through `0040` (the hosted-form code degrades safely without 0040 applied, but the toggle is inert). The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
 
 ## 2. Pre-release checklist (all must be true)
 - [ ] `git status` clean on the release commit; `git log` reviewed; branch not yet merged to `main`.
@@ -45,7 +47,7 @@ Migrations are **forward-only**. The rollback tool for the database is a restore
 |---|---|---|
 | Web app (Vercel) | redeploy the previous build (instant) | safe against `0026` (see section 1) |
 | Workers (Fly) | `fly releases` then `fly deploy --image <previous>` | **do not go below the 0020 worker image** (consent gate) |
-| Database, last migration only | the reversal snippets below | safe because 0021–0026 are small and independent |
+| Database, last migration only | the reversal snippets below | only covers 0021–0026. For later migrations use a reviewed forward fix or restore the backup |
 | Database, anything larger | **restore** from the PITR/backup point taken before the release, then redeploy the previous app + workers | data written after that point is lost: decide knowingly; export it first if needed |
 
 Reversal snippets (run in the SQL editor, newest first, only if the corresponding migration caused the problem):

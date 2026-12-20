@@ -1,15 +1,16 @@
 import { redirect } from 'next/navigation';
 import { getWorkspaceState } from '../../lib/workspace/service';
-import { aiConfigured } from '../../lib/workspace/ai';
+import { providerFor } from '../../lib/ai/anthropic';
 import { Wizard } from './Wizard';
 
-export default async function Onboarding() {
+export default async function OnboardingPage() {
   const s = await getWorkspaceState();
   if (s.status === 'ready') redirect('/work');
-  if (s.status === 'unauthenticated') redirect('/login');
-  const blocked = s.status === 'unconfigured' ? 'Supabase is not configured, so the workspace cannot be saved yet. You can still review what would be created.'
-    : s.status === 'error' ? s.message : undefined;
-  return <main className="center"><Wizard blocked={blocked} aiAvailable={aiConfigured() && s.status === 'no-organization'} /></main>;
+  const blocked = s.status === 'no-organization' ? undefined
+    : s.status === 'unauthenticated' ? 'Sign in before creating a workspace.'
+      : s.status === 'unconfigured' ? 'Supabase is not configured on this deployment.'
+        : 'Could not verify your workspace access. Refresh and try again.';
+  return <Wizard blocked={blocked} aiAvailable={s.status === 'no-organization' && Boolean(providerFor())} />;
 }
 
-export const dynamic = 'force-dynamic'; // reads env + session per request; never prerender
+export const dynamic = 'force-dynamic';

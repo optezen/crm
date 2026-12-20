@@ -16,7 +16,7 @@ async function Body(s: Extract<Awaited<ReturnType<typeof getWorkspaceState>>, { 
   const active = types.filter(t => t.active); const ready = sp.type && sp.staff && /^\d{4}-\d{2}-\d{2}$/.test(sp.date ?? '');
   const slots = ready ? await freeSlots(db, s.organizationId, sp.staff!, sp.type!, sp.date!) : [];
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>Book an appointment</h1></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Book an appointment</h1></div></div>
     {active.length === 0 && <Notice title="No appointment types yet">A manager, admin or owner must create appointment types and staff working hours first (Appointments → Types &amp; hours).</Notice>}
     <Card title="1. Choose type, staff and day" description="Free slots come from the staff member’s working hours, time off and existing bookings.">
       <form className="form-grid" action="/work/appointments/new">

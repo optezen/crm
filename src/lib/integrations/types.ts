@@ -8,7 +8,7 @@ export const PROVIDERS = ['website_forms', 'meta_lead_ads', 'whatsapp', 'google_
 export type ProviderId = (typeof PROVIDERS)[number];
 /** `implemented`: there is code that talks to this provider. `contract`: only the adapter contract exists (docs/INTEGRATIONS.md); nothing can be connected. */
 export const PROVIDER_INFO: Record<ProviderId, { label: string; blurb: string; implemented: boolean }> = {
-  website_forms: { label: 'Website Forms', blurb: 'Send form submissions from WordPress, Elementor, Next.js or any server to Optizen as CRM leads.', implemented: true },
+  website_forms: { label: 'Website Forms', blurb: 'Send form submissions from WordPress, Elementor, Next.js or any server to Optezen as CRM leads.', implemented: true },
   meta_lead_ads: { label: 'Meta Lead Ads', blurb: 'Pull Facebook and Instagram lead form submissions into the CRM. Needs a Meta app with approved permissions.', implemented: true },
   whatsapp: { label: 'WhatsApp', blurb: 'Send approved WhatsApp templates from automations through Meta Cloud API or Interakt, and track delivery.', implemented: true },
   google_ads: { label: 'Google Ads', blurb: 'Import Google Ads lead form extensions and conversions. Not available yet.', implemented: false },

@@ -19,7 +19,7 @@ export default async function ModuleBoard({ params, searchParams }: { params: Pr
   const cards: BoardCard[] = (data ?? []).map(r => { const d = r.data as Record<string, unknown>; return { id: r.id, stage: String(d?.[field.key] ?? '') || NONE, title: String((first && d?.[first.key]) ?? 'Record') || 'Record', meta: '', summary: null, href: `/work/${module}/${r.id}` }; });
   const stages = [...(field.options ?? []), NONE];
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>{m.module.label} board</h1><p className="muted">Grouped by <strong>{field.label}</strong>. Drag a card or use its Move menu. <Link href={`/work/${module}`}>Back to the list</Link></p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>{m.module.label} board</h1><p className="muted">Grouped by <strong>{field.label}</strong>. Drag a card or use its Move menu. <Link href={`/work/${module}`}>Back to the list</Link></p></div></div>
     {choices.length > 1 && <form method="get" className="row"><label htmlFor="field">Group by</label><select id="field" name="field" className="input" defaultValue={field.key}>{choices.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select><button className="btn">Apply</button></form>}
     <KanbanBoard stages={stages} cards={cards} noun="record" move={(id, st) => moveRecordAction(module, field.key, id, st === NONE ? '' : st)} />
   </div>;

@@ -17,7 +17,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
   if (list.error) return <Notice title="Notifications could not be loaded">Please try again.</Notice>;
   const all = (list.data ?? []).filter(n => (n.category === 'automation' ? prefs.automation : true)); const unread = all.filter(n => !n.read_at).length; const shown = only ? all.filter(n => !n.read_at) : all;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen</span><h1>Notifications</h1><p className="muted">Assignments, overdue follow-ups and automation messages, visible only to you.</p></div>
+    <div className="top"><div><span className="eyebrow">Optezen</span><h1>Notifications</h1><p className="muted">Assignments, overdue follow-ups and automation messages, visible only to you.</p></div>
       {unread > 0 && <form action={async () => { 'use server'; await setReadAction(null, true); }}><button className="btn">Mark all as read</button></form>}</div>
     <nav className="seg" aria-label="Filter"><Link href="/notifications" aria-current={!only ? 'page' : undefined}>All</Link><Link href="/notifications?filter=unread" aria-current={only ? 'page' : undefined}>Unread ({unread})</Link></nav>
     <Card title="">

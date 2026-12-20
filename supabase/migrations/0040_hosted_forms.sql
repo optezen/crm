@@ -1,4 +1,4 @@
--- 0028: Hosted lead form (a public page / iframe a business puts on its site; no secret in the browser).
+-- 0040: Hosted lead form (a public page / iframe a business puts on its site; no secret in the browser).
 --
 -- Security model (read before changing):
 --   * The browser can hold no secret, and the Supabase anon key is PUBLIC, so anyone could call a public database function directly. The submit function

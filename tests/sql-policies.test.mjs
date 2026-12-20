@@ -37,7 +37,138 @@ before(async () => {
 
 test('all migrations apply in order', async () => {
   const r = await db.query(`select count(*)::int n from pg_tables where schemaname='public'`);
-  assert.equal(r.rows[0].n, 71); // 4 foundation + contacts, leads, lead_activities, tasks, domain_events (0004) + records (0006) + 7 automation (0007) + 10 integration (0008) + 6 ai (0009) + 1 workflow layout (0017) + 17 operations (0010-0012) + 3 permissions (0014) + 2 dashboards (0015)
+  assert.equal(r.rows[0].n, 82); // Includes the current accounts/deals, scheduling, automation, AI, operations and reporting schema.
+});
+
+test('lead stages cannot leave the published pipeline through direct updates', async () => {
+  const org = await create(A, 'Stage Guard');
+  const { rows } = await as(A, "select public.crm_create_lead($1, 'Stage Guard Lead', null, null, 'website', null, null, null) id", [org]);
+  await rejects(db.query("update public.leads set stage = 'Demo' where id = $1", [rows[0].id]), '22023');
+});
+
+test('lead macros cannot bypass stage transition requirements and roll back their other effects', async () => {
+  const definition = def('Macro Stage Guard');
+  definition.pipeline.stageSettings = { b: { requires_assignee: true } };
+  const org = await create(B, 'Macro Stage Guard', null, definition);
+  const { rows: blockedRows } = await as(B, "select public.crm_create_lead($1, 'Unassigned Macro Lead', null, null, 'website', null, 'a', null) id", [org]);
+  const blockedLead = blockedRows[0].id;
+  await rejects(as(B,
+    'select public.crm_run_macro($1,$2,$3,$4,$5,$6,$7)',
+    [org, blockedLead, 'Forged macro', 'Do not persist this note', 'Do not persist this task', 1, 'b'],
+  ), '22023');
+  const blocked = await db.query(`
+    select l.stage,
+      (select count(*)::int from public.lead_activities where lead_id=$1 and kind='note') notes,
+      (select count(*)::int from public.tasks where lead_id=$1) tasks
+    from public.leads l where l.id=$1`, [blockedLead]);
+  assert.deepEqual(blocked.rows[0], { stage: 'a', notes: 0, tasks: 0 });
+
+  const { rows: allowedRows } = await as(B, "select public.crm_create_lead($1, 'Assigned Macro Lead', null, null, 'website', null, 'a', $2) id", [org, B]);
+  const allowedLead = allowedRows[0].id;
+  await as(B, 'select public.crm_run_macro($1,$2,$3,$4,$5,$6,$7)', [org, allowedLead, 'Assigned macro', null, null, 1, 'b']);
+  const moved = await db.query("select stage from public.leads where id=$1", [allowedLead]);
+  assert.equal(moved.rows[0].stage, 'b');
+  const history = await db.query("select kind from public.lead_activities where lead_id=$1 and kind='stage_changed'", [allowedLead]);
+  assert.equal(history.rows.length, 1);
+});
+
+test('lead conversion retries return the original account and deal', async () => {
+  const org = await create(A, 'Conversion Retry');
+  const { rows } = await as(A, "select public.crm_create_lead($1, 'Conversion Retry Lead', null, null, 'website', null, null, null) id", [org]);
+  const leadId = rows[0].id;
+  const convert = (account, deal) => as(A,
+    'select public.crm_convert_lead($1,$2,$3,$4,0) result',
+    [org, leadId, account, deal],
+  ).then(r => r.rows[0].result);
+  const first = await convert('Original Account', 'Original Deal');
+  const retry = await convert('Duplicate Account', 'Duplicate Deal');
+  assert.equal(first.status, 'ok');
+  assert.equal(retry.status, 'already_converted');
+  assert.equal(retry.account_id, first.account_id);
+  assert.equal(retry.deal_id, first.deal_id);
+  await assert.rejects(
+    db.query("update public.leads set stage = 'b' where id = $1", [leadId]),
+    e => e.code === '22023' && e.message.includes('Converted leads cannot be moved'),
+  );
+  const counts = await db.query('select (select count(*)::int from public.accounts where organization_id=$1) accounts, (select count(*)::int from public.deals where organization_id=$1 and lead_id=$2) deals', [org, leadId]);
+  assert.deepEqual(counts.rows[0], { accounts: 1, deals: 1 });
+});
+
+test('deal links cannot cross organizations', async () => {
+  const orgA = await create(A, 'Deal Link A');
+  const orgB = await create(B, 'Deal Link B');
+  const { rows: accountRows } = await as(B, 'select public.account_create($1,$2) id', [orgB, 'Private Account']);
+  const { rows: leadRows } = await as(B, "select public.crm_create_lead($1,'Private Lead',null,null,'website',null,null,null) id", [orgB]);
+
+  await rejects(as(A,
+    "select public.deal_create($1,'Cross-org account link',0,'INR','Qualification',null,$2,null,null)",
+    [orgA, accountRows[0].id],
+  ), '23503');
+  await rejects(as(A,
+    "select public.deal_create($1,'Cross-org lead link',0,'INR','Qualification',null,null,null,$2)",
+    [orgA, leadRows[0].id],
+  ), 'P0002');
+});
+
+test('accounts can be updated with audit history by their creator, but not another employee', async () => {
+  // Reuse an existing fixture workspace so this test does not consume the owner's workspace quota.
+  const org = (await as(A, "select id from public.organizations where name='Stage Guard'")).rows[0].id;
+  const { rows } = await as(A, 'select public.account_create($1,$2,$3,$4,$5,$6) id', [org, 'Old Company', 'Retail', 'old.example', '111', 'Old notes']);
+  const accountId = rows[0].id;
+  await db.query("insert into public.organization_members (organization_id,user_id,role) values ($1,$2,'employee')", [org, B]);
+
+  await rejects(as(B, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'Hidden Edit', null, null, null, null]), '42501');
+  await rejects(as(A, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'x'.repeat(121), null, null, null, null]), '22023');
+  await as(A, 'select public.account_update($1,$2,$3,$4,$5,$6,$7)', [org, accountId, 'Updated Company', 'Technology', 'https://updated.example', '222', 'New account notes']);
+
+  const updated = await db.query('select name, industry, website, phone, notes from public.accounts where id=$1', [accountId]);
+  assert.deepEqual(updated.rows[0], { name: 'Updated Company', industry: 'Technology', website: 'https://updated.example', phone: '222', notes: 'New account notes' });
+  const events = await db.query("select payload from public.audit_events where organization_id=$1 and event_name='account.updated'", [org]);
+  assert.equal(events.rows.length, 1);
+  assert.deepEqual(events.rows[0].payload.fields.sort(), ['industry', 'name', 'notes', 'phone', 'website']);
+});
+
+test('deal details can be updated by their creator, with tenant checks and one audit event', async () => {
+  const org = (await as(A, "select id from public.organizations where name='Stage Guard'")).rows[0].id;
+  const accountId = (await as(A, 'select public.account_create($1,$2) id', [org, 'Deal Account'])).rows[0].id;
+  const dealId = (await as(A,
+    "select public.deal_create($1,'Initial deal',1000,'INR','Qualification',null,$2,null,null) id",
+    [org, accountId],
+  )).rows[0].id;
+  await db.query("insert into public.organization_members (organization_id,user_id,role) values ($1,$2,'employee') on conflict do nothing", [org, B]);
+
+  await rejects(as(B, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Forbidden edit', 1, 'INR', null, accountId]), '42501');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'x'.repeat(141), 1, 'INR', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad amount', -1, 'INR', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad currency', 1, 'INR1', null, accountId]), '22023');
+  await rejects(as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Bad account', 1, 'INR', null, 'ffffffff-ffff-4fff-8fff-ffffffffffff']), '22023');
+
+  await as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Updated deal', 4500.25, 'USD', '2027-02-15', accountId]);
+  const updated = await db.query('select title, amount, currency, expected_close_date, account_id from public.deals where id=$1', [dealId]);
+  assert.deepEqual({ title: updated.rows[0].title, amount: updated.rows[0].amount, currency: updated.rows[0].currency, account_id: updated.rows[0].account_id }, { title: 'Updated deal', amount: '4500.25', currency: 'USD', account_id: accountId });
+  assert.equal(updated.rows[0].expected_close_date.toISOString().slice(0, 10), '2027-02-15');
+  await as(A, 'select public.deal_update($1,$2,$3,$4,$5,$6,$7)', [org, dealId, 'Updated deal', 4500.25, 'USD', '2027-02-15', accountId]);
+  const events = await db.query("select payload from public.audit_events where organization_id=$1 and event_name='deal.updated' and payload->>'deal_id'=$2", [org, dealId]);
+  assert.equal(events.rows.length, 1);
+  assert.deepEqual(events.rows[0].payload.fields.sort(), ['amount', 'currency', 'expected_close_date', 'title']);
+});
+
+test('a lost deal requires a reason and reopening clears it', async () => {
+  const org = await create(A, 'Deal Close Outcome');
+  const { rows } = await as(A, "select public.deal_create($1,'Outcome deal',1500,'INR','Proposal',null,null,null,null) id", [org]);
+  const dealId = rows[0].id;
+  const change = (stage, reason = null) => as(A, 'select public.deal_set_stage($1,$2,$3,$4)', [org, dealId, stage, reason]);
+
+  await rejects(change('Closed Lost'), '22023');
+  await change('Closed Lost', 'Selected another vendor');
+  const lost = await db.query('select stage, win_probability, lost_reason from public.deals where id=$1', [dealId]);
+  assert.deepEqual(lost.rows[0], { stage: 'Closed Lost', win_probability: 0, lost_reason: 'Selected another vendor' });
+
+  await change('Closed Lost', 'Selected another vendor'); // idempotent retry does not duplicate the audit entry
+  assert.equal((await db.query("select count(*)::int n from public.audit_events where organization_id=$1 and event_name='deal.stage_changed' and payload->>'deal_id'=$2", [org, dealId])).rows[0].n, 1);
+  await change('Negotiation');
+  const reopened = await db.query('select stage, win_probability, lost_reason from public.deals where id=$1', [dealId]);
+  assert.deepEqual(reopened.rows[0], { stage: 'Negotiation', win_probability: 80, lost_reason: null });
 });
 
 test('anon has no table privileges and cannot call create_workspace', async () => {

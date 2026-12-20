@@ -14,5 +14,5 @@ const hostedFormHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), microphone=()' },
 ];
-const nextConfig: NextConfig = { async headers() { return [{ source: '/((?!f/).*)', headers: securityHeaders }, { source: '/f/:path*', headers: hostedFormHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'], outputFileTracingIncludes: { '/api/billing/invoices/[id]/pdf': ['./assets/fonts/**'] } };
+const nextConfig: NextConfig = { devIndicators: false, async headers() { return [{ source: '/((?!f/).*)', headers: securityHeaders }, { source: '/f/:path*', headers: hostedFormHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'], outputFileTracingIncludes: { '/api/billing/invoices/[id]/pdf': ['./assets/fonts/**'] } };
 export default nextConfig;

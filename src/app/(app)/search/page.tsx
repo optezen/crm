@@ -14,7 +14,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const res = q.length >= 2 ? await globalSearch(await supabaseServer(), s.organizationId, q, type ? [type] : null, page) : null;
   const href = (o: Record<string, string>) => `/search?${new URLSearchParams({ q, ...(type ? { type } : {}), ...o }).toString()}`;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen</span><h1>Search</h1><p className="muted">Leads, follow-ups, appointments, invoices and records you are allowed to see.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen</span><h1>Search</h1><p className="muted">Leads, follow-ups, appointments, invoices and records you are allowed to see.</p></div></div>
     <form method="get" role="search" className="row" style={{ gap: 8 }}><label className="sr-only" htmlFor="sq">Search</label><input id="sq" name="q" type="search" className="input" style={{ flex: 1, minWidth: 200 }} defaultValue={q} placeholder="A name, a task, an invoice number…" autoFocus={!q} />
       <label className="sr-only" htmlFor="st">Type</label><select id="st" name="type" className="input" defaultValue={type}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn primary">Search</button></form>
     {!res && <Card title=""><p className="muted">{q.length === 0 ? 'Type at least two characters.' : 'Type at least two characters to search.'}</p></Card>}

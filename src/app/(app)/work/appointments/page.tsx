@@ -22,7 +22,7 @@ async function Body(s: Extract<Awaited<ReturnType<typeof getWorkspaceState>>, { 
   const typeName = new Map(types.map(t => [t.id, t.name])), who = new Map(team.map(m => [m.id, m.email]));
   const q = (week: string) => `?week=${week}${staffId ? `&staff=${staffId}` : ''}`;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>Appointments</h1><p className="muted">Week of {monday} · times in {tz}. Reminders are not sent: no messaging provider is connected.</p></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Appointments</h1><p className="muted">Week of {monday} · times in {tz}. Reminders are not sent: no messaging provider is connected.</p></div>
       <div className="row"><Link className="btn primary" href="/work/appointments/new">Book appointment</Link>{opsManage(s.role) && <Link className="btn" href="/work/appointments/setup">Types &amp; hours</Link>}</div></div>
     <div className="row"><Link className="btn" href={q(addDays(monday, -7))}>← Previous</Link><Link className="btn" href={q(today)}>Today</Link><Link className="btn" href={q(addDays(monday, 7))}>Next →</Link>
       <form className="row" action="/work/appointments"><input type="hidden" name="week" value={monday} /><label className="sr-only" htmlFor="staff">Staff</label><select id="staff" name="staff" className="input" defaultValue={staffId ?? ''}><option value="">All staff</option>{team.map(m => <option key={m.id} value={m.id}>{m.email}</option>)}</select><button className="btn">Filter</button></form></div>

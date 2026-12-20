@@ -18,7 +18,7 @@ export function InviteForm({ roles, branches }: { roles: RoleOption[]; branches:
     {state?.link && <div className="notice" role="status"><strong>{state.ok}</strong>
       <div className="row" style={{ marginTop: 8 }}><input className="input" readOnly value={state.link} aria-label="Invitation link" onFocus={e => e.currentTarget.select()} style={{ flex: 1, minWidth: 200 }} />
         <button type="button" className="btn" onClick={async () => { try { await navigator.clipboard.writeText(state.link!); setCopied(true); } catch { /* the link can still be selected and copied by hand */ } }}>{copied ? 'Copied' : 'Copy link'}</button></div>
-      <p className="muted" style={{ margin: '8px 0 0', fontSize: 13 }}>Optizen does not send email. This link is shown only now; if you lose it, revoke it and invite again.</p></div>}
+      <p className="muted" style={{ margin: '8px 0 0', fontSize: 13 }}>Optezen does not send email. This link is shown only now; if you lose it, revoke it and invite again.</p></div>}
     <div><button className="btn primary" disabled={pending}>{pending ? 'Creating…' : 'Create invitation link'}</button></div>
   </form>;
 }

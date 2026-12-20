@@ -7,7 +7,7 @@ Legend: **PASS** = executed, evidence given · **NOT RUN** = needs the named res
 ## 1. Preflight (Phase A)
 | Check | Status | Evidence |
 |---|---|---|
-| Migration chain 0001–0028 contiguous, in order, no gaps | PASS | `scripts/preflight.mjs`, `db-apply.mjs` refuse a gap; `test:provisioning` |
+| Migration chain 0001–0040 contiguous, in order, no gaps | PASS | `scripts/preflight.mjs`, `db-apply.mjs` refuse a gap; `test:provisioning` |
 | Full chain applies from empty; applied files cannot be edited unnoticed | PASS | `test:provisioning`: 26 applied, re-run no-op, checksum tamper refused (exit 3), failing migration rolls back alone |
 | Extensions and compatibility (`pgcrypto`, `btree_gist`, no unqualified extension calls, PG ≥ 15) | PASS locally | hosted layout (extensions in `extensions` schema, API roles search `public, extensions`): concurrency 7/7, security 6/6, workers 6/6, perf 6/6, provisioning 5/5 |
 | Hosted PostgreSQL 15/17 behaviour | NOT RUN | gate G2 (`db-validate` reports server version) |

@@ -1,4 +1,4 @@
-// AI usage helpers. Costs are ESTIMATES: tokens recorded by Optizen x per-million prices the owner entered. They are not the provider's invoice and are shown only when prices are set.
+// AI usage helpers. Costs are ESTIMATES: tokens recorded by Optezen x per-million prices the owner entered. They are not the provider's invoice and are shown only when prices are set.
 export type Prices = { input_per_mtok: number | null; output_per_mtok: number | null; currency: string } | null;
 export function estimateCost(inputTokens: number, outputTokens: number, prices: Prices): number | null {
   if (!prices || (prices.input_per_mtok === null && prices.output_per_mtok === null)) return null;

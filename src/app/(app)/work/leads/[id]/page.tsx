@@ -8,6 +8,11 @@ import { LocalTime } from '../../../../../components/ui/LocalTime';
 import { Card } from '../../../../../components/ui/Card';
 import { Field } from '../../../../../components/ui/Field';
 import { StageStepper } from '../../../../../components/crm/StageStepper';
+import { BlueprintTransitionBar } from '../../../../../components/crm/BlueprintTransitionBar';
+import { LeadMacrosBar } from '../../../../../components/crm/LeadMacrosBar';
+import { ConvertLeadButton } from '../../../../../components/crm/ConvertLeadButton';
+import { getActiveBlueprintForModule } from '../../../../../lib/blueprints/service';
+import type { BlueprintRole } from '../../../../../lib/blueprints/types';
 import { LeadFields } from '../LeadFields';
 import { ConsentCard } from '../../../../../components/crm/ConsentCard';
 import { getConsent } from '../../../../../lib/crm/consent';
@@ -18,7 +23,12 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en
 export default async function LeadDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
-  const [res, mem] = await Promise.all([getLead(ctx, id), listMembers(ctx)]);
+  const [res, mem, activeBp, conversion] = await Promise.all([
+    getLead(ctx, id),
+    listMembers(ctx),
+    getActiveBlueprintForModule(ctx.organizationId, 'leads'),
+    ctx.db.from('deals').select('id').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at').limit(1).maybeSingle(),
+  ]);
   if (!res.ok) notFound();
   const { lead, activities, tasks } = res.value;
   const members: MemberRow[] = mem.ok ? mem.value : [];
@@ -38,6 +48,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     }
   };
   const consent = lead.contactHidden ? null : await getConsent(ctx, lead.contactId); // people who cannot see the contact cannot manage consent either
+  const isConverted = !conversion.error && Boolean(conversion.data);
   const canClaim = !manager && lead.assignedTo === null;
   const wa = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, '')}` : null;
   const open = tasks.filter(t => t.status === 'open');
@@ -46,7 +57,29 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     <div className="ld-head"><div className="lt-av ld-av" aria-hidden>{lead.fullName.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('')}</div>
       <div className="grow"><h1 style={{ margin: 0 }}>{lead.fullName}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{SOURCE_LABEL[lead.source]} · {lead.assignedTo === null ? 'Unassigned' : `Owner: ${name(lead.assignedTo)}`}</p></div>
       {!lead.contactHidden && <div className="row">{lead.phone && <a className="btn primary" href={`tel:${lead.phone}`}>Call</a>}{wa && <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>}{lead.email && <a className="btn" href={`mailto:${lead.email}`}>Email</a>}</div>}</div>
-    <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
+    {isConverted ? (
+      <p className="notice" role="status">Converted lead · stage transitions are closed.</p>
+    ) : activeBp ? (
+      <BlueprintTransitionBar
+        blueprintId={activeBp.blueprint.id}
+        blueprintName={activeBp.blueprint.name}
+        definition={activeBp.definition}
+        recordId={lead.id}
+        currentState={lead.stage}
+        userRole={ctx.role as BlueprintRole}
+        isOwner={lead.assignedTo === ctx.userId}
+        existingFields={{ summary: lead.summary ?? '', assigned_to: lead.assignedTo ?? '' }}
+        allowedStates={ctx.stages}
+      />
+    ) : (
+      <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
+    )}
+    {!isConverted && <LeadMacrosBar leadId={lead.id} />}
+    {conversion.error
+      ? <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>
+      : conversion.data
+        ? <Link className="btn" href={`/work/deals/${conversion.data.id}`}>Already converted · View deal</Link>
+        : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
 
     <div className="ld">
       <div className="stack">

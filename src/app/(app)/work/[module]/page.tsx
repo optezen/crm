@@ -13,7 +13,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   const mod = s.config.modules.find(m => m.key === module && m.status === 'active');
   if (!mod) notFound(); // planned, hidden or unknown modules have no page
   const found = findModule(s.config, module);
-  if (!found) return <div className="stack"><div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>{mod.label}</h1></div></div>
+  if (!found) return <div className="stack"><div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>{mod.label}</h1></div></div>
     <p className="muted">{mod.label} has no fields defined yet. An owner or admin can add them in Builder.</p></div>;
   const ctx = await getRecordsContext(); if (!ctx) return null;
   const { object } = found, fields = activeFields(object), sp = await searchParams;
@@ -26,7 +26,7 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   const filtered = Boolean(p.q || Object.keys(p.filters).length);
   const cols = fields.slice(0, 5);
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>{mod.label}</h1><p className="muted">{total} {total === 1 ? 'record' : 'records'}{filtered ? ' match your filters' : ''}.</p></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>{mod.label}</h1><p className="muted">{total} {total === 1 ? 'record' : 'records'}{filtered ? ' match your filters' : ''}.</p></div>
       <div className="row">{fields.some(f => f.kind === 'choice') && <Link className="btn" href={`/work/${module}/board`}>Board view</Link>}<Link className="btn primary" href={`/work/${module}/new`}>Add record</Link></div></div>
     <form className="filters" method="get" role="search" aria-label={`Filter ${mod.label}`}>
       <div className="field grow"><label htmlFor="q">Search</label><input id="q" name="q" className="input" defaultValue={p.q} placeholder="Search all fields" /></div>

@@ -45,7 +45,7 @@ export const ACTION_TYPES = ['assign_round_robin', 'assign_lead', 'create_task',
 export type ActionType = (typeof ACTION_TYPES)[number];
 export const ACTION_LABEL: Record<ActionType, string> = {
   assign_round_robin: 'Assign the lead (round-robin)', assign_lead: 'Assign the lead to a specific person', create_task: 'Create a follow-up task',
-  update_task_status: 'Update the task status', update_record: 'Update a field of the record', notify: 'Notify a team member in Optizen', wait: 'Wait / delay', request_integration: 'Request an external message',
+  update_task_status: 'Update the task status', update_record: 'Update a field of the record', notify: 'Notify a team member in Optezen', wait: 'Wait / delay', request_integration: 'Request an external message',
 };
 export const RR_ROLES = ['employee', 'manager', 'admin'] as const;
 export const CHANNELS = ['whatsapp', 'sms', 'email', 'webhook'] as const;

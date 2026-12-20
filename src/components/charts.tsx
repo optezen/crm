@@ -1,6 +1,6 @@
 import type { Column, QueryResult } from '../lib/analytics/types';
 
-// Dependency-free SVG charts. They draw exactly the rows the database returned: no smoothing, no estimates, no placeholder values. Colors follow the Optizen palette.
+// Dependency-free SVG charts. They draw exactly the rows the database returned: no smoothing, no estimates, no placeholder values. Colors follow the Optezen palette.
 type Row = QueryResult['rows'][number];
 const PALETTE = ['#1f4d43', '#c2762b', '#4f6d9a', '#8a5a83', '#b8a042', '#5a9a8a', '#a64d4d', '#6b6560'];
 const num = (v: unknown) => Number(v ?? 0);

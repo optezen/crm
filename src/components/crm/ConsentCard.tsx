@@ -17,7 +17,8 @@ export function ConsentCard({ view, contactId, hasPhone, action }: { view: Conse
       <ActionForm action={action} submit="Save consent">
         <input type="hidden" name="contactId" value={contactId} />
         <div className="field"><label htmlFor="consent-status">Customer choice</label>
-          <select id="consent-status" name="status" className="input" defaultValue={cur?.status === 'opted_out' ? 'opted_in' : 'opted_out'}>
+          <select id="consent-status" name="status" className="input" defaultValue={cur ? (cur.status === 'opted_out' ? 'opted_in' : 'opted_out') : ''}>
+            <option value="" disabled>Choose only if the customer stated a preference</option>
             <option value="opted_in">Agreed to receive WhatsApp messages</option><option value="opted_out">Asked us to stop</option></select></div>
         <div className="field"><label htmlFor="consent-note">How did they say so? <span className="hint">(required when they agreed)</span></label><input id="consent-note" name="note" className="input" maxLength={300} placeholder="Asked on the phone on 22 Nov" /></div>
         <label className="row" style={{ gap: 8 }}><input type="checkbox" name="confirm" /> <span>I confirm the customer told us this themselves.</span></label>

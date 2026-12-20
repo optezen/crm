@@ -22,7 +22,7 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (o: Record<string, string>) => `/tasks?${new URLSearchParams({ view, scope, ...o }).toString()}`;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optizen Work mode</span><h1>Follow-ups</h1><p className="muted">{count ?? 0} {view === 'done' ? 'completed' : view === 'overdue' ? 'overdue' : 'open'}{scope === 'all' ? ' across the team' : ' assigned to you'}.</p></div></div>
+    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Follow-ups</h1><p className="muted">{count ?? 0} {view === 'done' ? 'completed' : view === 'overdue' ? 'overdue' : 'open'}{scope === 'all' ? ' across the team' : ' assigned to you'}.</p></div></div>
     <nav className="seg" aria-label="Filter follow-ups">{(['open', 'overdue', 'done'] as const).map(v => <Link key={v} href={link({ view: v, page: '1' })} aria-current={v === view ? 'page' : undefined}>{v === 'open' ? 'Open' : v === 'overdue' ? 'Overdue' : 'Done'}</Link>)}
       {s.role !== 'employee' && <><span className="muted" aria-hidden>|</span><Link href={link({ scope: 'mine', page: '1' })} aria-current={scope === 'mine' ? 'page' : undefined}>Mine</Link><Link href={link({ scope: 'all', page: '1' })} aria-current={scope === 'all' ? 'page' : undefined}>Everyone</Link></>}</nav>
     <Card title="">

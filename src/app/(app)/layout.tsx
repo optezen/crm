@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { title: 'Analytics', links: [{ label: 'Dashboards', href: '/dashboards' }, { label: 'Reports', href: '/reports' }] },
   ].filter(g => g.links.length > 0);
   const settings: NavGroup[] = builder ? [
-    { title: 'Workspace', links: [{ label: 'Overview', href: '/builder/home' }, { label: 'Modules', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }] },
+    { title: 'Workspace', links: [{ label: 'Overview', href: '/builder/home' }, { label: 'AI Architect', href: '/onboarding?preview=1' }, { label: 'Modules', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }] },
     { title: 'Automation', links: [{ label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Schedules', href: '/builder/schedules' }, { label: 'Cadences', href: '/builder/cadences' }] },
     { title: 'People', links: [{ label: 'Team', href: '/team' }, { label: 'Roles', href: '/team/roles' }] },
     { title: 'System', links: [{ label: 'Connections', href: '/builder/connections' }, { label: 'API and webhooks', href: '/builder/api' }, { label: 'Operations', href: '/builder/operations' }, ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : [])] },

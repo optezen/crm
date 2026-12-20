@@ -21,7 +21,7 @@ Set `OPTIZEN_ENV=staging` and `STAGING_SUPABASE_REF=<ref>` (and `SUPABASE_PRODUC
 **Scripted (recommended):** `STAGING_DATABASE_URL='postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres' npm run db:plan -- --confirm-ref <ref>` prints the plan and changes nothing; add `--apply` (only after you approve) to run each file in its own transaction with a checksum ledger. Then `npm run db:validate -- --confirm-ref <ref>` runs the checks below plus extension/version/checksum checks and exits non-zero on any failure. Both refuse a project that is not named, does not match, or is the production-labelled one. Rehearsed locally by `npm run test:provisioning`. Use `supabase db push` instead if you prefer, but not both on the same database.
 
 The manual equivalents:
-Run on **staging only**, with the SQL editor or `supabase link --project-ref <staging-ref>` then `supabase db push`. The files are `supabase/migrations/0001` … `0040`, contiguous and in order. Do not edit an applied migration; fixes ship as new numbers.
+Run on **staging only**, with the SQL editor or `supabase link --project-ref <staging-ref>` then `supabase db push`. The files are `supabase/migrations/0001` … `0041`, contiguous and in order. Do not edit an applied migration; fixes ship as new numbers.
 
 Validate immediately (all should be empty / as stated):
 ```sql

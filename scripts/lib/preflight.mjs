@@ -22,6 +22,12 @@ export function preflight(target, env) {
     need('OPS_HEALTH_TOKEN', v => (v.length >= 16 ? null : 'must be at least 16 characters'), 'for the uptime monitor');
     forbid('SUPABASE_SERVICE_ROLE_KEY', 'the service-role key must never be on the web app'); forbid('WORKER_JWT', 'worker credentials do not belong on the web app'); forbid('SUPABASE_JWT_SECRET', 'the JWT secret is for the operator machine only');
     has('META_APP_ID') === has('META_APP_SECRET') && has('META_APP_SECRET') === has('META_WEBHOOK_VERIFY_TOKEN') ? add('PASS', 'Meta settings are all set or all unset') : add('FAIL', 'Meta settings are complete', 'META_APP_ID, META_APP_SECRET and META_WEBHOOK_VERIFY_TOKEN go together');
+    if (has('TURNSTILE_SITE_KEY') !== has('TURNSTILE_SECRET_KEY')) add('FAIL', 'Turnstile settings are complete', 'Provide both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY');
+    else if (!has('TURNSTILE_SITE_KEY')) add('WARN', 'Hosted forms disabled', 'Configure Turnstile to accept public submissions');
+    else add('PASS', 'Turnstile key pair present');
+    if (!has('META_WHATSAPP_CONFIG_ID')) add('WARN', 'WhatsApp Embedded Signup disabled', 'Manual credentials remain available');
+    else if (!/^\d+$/.test(env.META_WHATSAPP_CONFIG_ID) || !/^\d+$/.test(env.META_APP_ID ?? '')) add('FAIL', 'WhatsApp signup IDs are valid', 'Use numeric META_APP_ID and META_WHATSAPP_CONFIG_ID');
+    else add('PASS', 'WhatsApp signup IDs present');
     has('ANTHROPIC_API_KEY') ? add('PASS', 'AI key present (use a spend-capped test key on staging)') : add('WARN', 'ANTHROPIC_API_KEY not set', 'AI assistant and voice stay off; AI and voice tests will be skipped');
     has('META_APP_ID') ? add('PASS', 'Meta app configured (use a TEST app / roles-only access)') : add('WARN', 'Meta not configured', 'Meta Lead Ads validation will be skipped');
   } else if (target === 'workers') {

@@ -323,3 +323,22 @@ test('migration hygiene: integration tables are tenant-scoped and 0001-0007 obje
   assert.equal((await q(`select count(*)::int n from public.lead_attribution where lead_id=$1`, [l]))[0].n, 0, 'human-created leads are unaffected');
   await wrpc('integration_purge', 1); assert.ok(true);
 });
+
+test('WhatsApp sender replacement is admin-only and rolls back credentials and selection on conflict', async () => {
+  const a = await fresh(), b = await fresh();
+  const save = (user, org, phone) => rpc(user, 'integration_connect_whatsapp', org,
+    { provider: 'meta_cloud', template_name: 'welcome', template_language: 'en', phone_number_id: phone },
+    'v1:' + phone, 1, 'Example', true);
+  await assert.rejects(save(EMP, a.org, '91001'));
+  await assert.rejects(save(null, a.org, '91001'));
+  await save(a.owner, a.org, '91001');
+  await save(b.owner, b.org, '91002');
+  await assert.rejects(save(a.owner, a.org, '91002'), { code: '23505' });
+  const current = () => q(`select c.status,c.config->>'phone_number_id' phone,a.external_id,s.ciphertext
+    from integration_connections c join integration_assets a on a.connection_id=c.id and a.selected
+    join integration_credentials s on s.connection_id=c.id where c.organization_id=$1`, [a.org]);
+  const expected = phone => [{ status: 'connected', phone, external_id: phone, ciphertext: 'v1:' + phone }];
+  assert.deepEqual(await current(), expected('91001'));
+  await save(a.owner, a.org, '91003');
+  assert.deepEqual(await current(), expected('91003'));
+});

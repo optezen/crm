@@ -3,7 +3,7 @@ import { StudioNav } from '../../../../components/studio/StudioNav';
 import { canBuild } from '../../../../lib/workspace/resolve';
 import { supabaseServer } from '../../../../lib/supabase/server';
 import { loadHub } from '../../../../lib/integrations/service';
-import { missingFor } from '../../../../lib/integrations/env';
+import { missingFor, signupConfig } from '../../../../lib/integrations/env';
 import { Notice } from '../../../../components/ui/Notice';
 import { ConnectionsHub } from './ConnectionsHub';
 
@@ -22,6 +22,6 @@ export default async function Connections({ searchParams }: { searchParams: Prom
     {sp.error && <Notice title="Connection problem">{sp.error}</Notice>}
     {sp.meta === 'authorized' && <Notice title="Meta authorized">Meta returned {sp.pages ?? 0} Page(s). Choose which Pages should send leads below.</Notice>}
     {!hub.ok && <Notice title="Connections could not be loaded">{hub.error}</Notice>}
-    {hub.ok && <ConnectionsHub data={hub.value} siteUrl={site} hostedMissing={missingFor('hostedform')} metaMissing={missingFor('meta')} whatsappMissing={missingFor('whatsapp')} paymentsMissing={missingFor('payments')} paymentsSecretSaved={paymentsSecretSaved} />}
+    {hub.ok && <ConnectionsHub signupEnabled={!!signupConfig()} data={hub.value} siteUrl={site} hostedMissing={missingFor('hostedform')} metaMissing={missingFor('meta')} whatsappMissing={missingFor('whatsapp')} paymentsMissing={missingFor('payments')} paymentsSecretSaved={paymentsSecretSaved} />}
   </div>;
 }

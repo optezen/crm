@@ -14,3 +14,9 @@ export function missingFor(feature: 'meta' | 'whatsapp' | 'forms' | 'hostedform'
   };
   return need[feature]!.filter(k => !env[k]);
 }
+
+export function signupConfig(env: PlatformEnv = process.env) {
+  const appId = env.META_APP_ID, configId = env.META_WHATSAPP_CONFIG_ID;
+  if (missingFor('meta', env).length || !appId || !configId || !/^\d+$/.test(appId) || !/^\d+$/.test(configId)) return null;
+  return { appId, configId };
+}

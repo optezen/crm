@@ -27,7 +27,12 @@ test('[provision] a remote target without the right confirmation is refused befo
 });
 
 test('[provision] plan changes nothing; apply runs every migration in order; validation passes; a repeat is a no-op; the schema looks right under the hosted layout', async () => {
-  let r = run('scripts/db-apply.mjs'); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, new RegExp(`${COUNT} migrations in the repository, 0 already applied, ${COUNT} to apply \\(PLAN ONLY`)); assert.equal((await env.q(`select count(*)::int n from information_schema.tables where table_name='organizations'`))[0].n, 0, 'the plan created nothing');
+  await env.q('create table public.organizations (id int)');
+  const blocked = run('scripts/db-apply.mjs');
+  assert.equal(blocked.status, 3);
+  assert.match(blocked.stderr, /existing workspace schema/);
+  await env.q('drop table public.organizations');
+  let r = run('scripts/db-apply.mjs'); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, new RegExp(`${COUNT} migrations in the repository, 0 already applied, ${COUNT} to apply \\(PLAN ONLY`)); assert.equal((await env.q(`select count(*)::int n from information_schema.tables where table_name in ('organizations','optizen_schema_migrations')`))[0].n, 0, 'the plan created nothing');
   r = run('scripts/db-apply.mjs', ['--apply']); assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal((r.stdout.match(/ applied /g) ?? []).length, COUNT); assert.match(r.stdout, /applied 0027_service_role_grants\.sql/);
   r = run('scripts/db-validate.mjs'); assert.equal(r.status, 0, r.stdout + r.stderr); assert.match(r.stdout, /All checks passed/); for (const id of ['pg ', 'ext ', 'ledger', 'checksums', '1 ', '2 ', '3 ', '4 ', '4b', '5 ', '6 ', '7 ']) assert.match(r.stdout, new RegExp(`PASS  ${id}`));
   assert.deepEqual((await env.q(`select n.nspname from pg_extension e join pg_namespace n on n.oid=e.extnamespace where e.extname in ('pgcrypto','btree_gist')`)).map(x => x.nspname), ['extensions', 'extensions'], 'extensions live in the extensions schema, as on the hosted platform');
@@ -43,7 +48,7 @@ test('[provision] an applied migration can never be silently edited, and validat
 });
 
 test('[provision] a failing migration rolls back alone and says what to do', async () => {
-  const fresh = await startPg({ migrations: false }); try { await fresh.q(`create table public.organizations (id int)`); // conflicts with migration 0004/0002: the very first file that creates it fails
+  const fresh = await startPg({ migrations: false }); try { await fresh.q(`create table public.organization_members (id int)`); // the first migration referencing the missing columns fails
     const r = spawnSync(process.execPath, ['scripts/db-apply.mjs', '--apply'], { cwd: new URL('../../', import.meta.url).pathname, env: { PATH: process.env.PATH, STAGING_DATABASE_URL: `postgresql://postgres:pw@localhost:${fresh.port}/t` }, encoding: 'utf8' });
     assert.equal(r.status, 1); assert.match(r.stderr, /FAILED \d{4}_.*rolled back.*restore the pre-release backup/s); assert.ok(!r.stderr.includes('pw@'), 'no credentials in the output'); const done = (await fresh.q(`select count(*)::int n from public.optizen_schema_migrations`))[0].n; assert.ok(done < COUNT); } finally { await fresh.stop(); }
 });

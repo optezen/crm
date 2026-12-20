@@ -9,7 +9,9 @@ import { MetaClient, type MetaCreds } from '../../../../lib/integrations/meta';
 import { messagingAdapter } from '../../../../lib/integrations/whatsapp';
 import { ProviderError } from '../../../../lib/integrations/types';
 import { CRM_TARGETS } from '../../../../lib/integrations/types';
-import { missingFor } from '../../../../lib/integrations/env';
+import { onboardNumber } from '../../../../lib/integrations/signup-server';
+import { validSignup, type Signup } from '../../../../lib/integrations/signup';
+import { missingFor, signupConfig } from '../../../../lib/integrations/env';
 import { observedFields } from '../../../../lib/integrations/service';
 
 type Db = Awaited<ReturnType<typeof supabaseServer>>;
@@ -107,32 +109,50 @@ export type WhatsAppForm = { provider: string; accessToken?: string; phoneNumber
 /** Saves WhatsApp credentials (encrypted) and verifies them where the provider allows. Nothing is sent. */
 export async function saveWhatsAppAction(f: WhatsAppForm): Promise<HubResult> {
   const c = await ctx(); if ('error' in c) return { ok: false, error: c.error };
+  return persistWhatsApp(c, f);
+}
+
+export async function finishSignup(org: string, input: Signup): Promise<HubResult> {
+  const c = await ctx();
+  if ('error' in c) return { ok: false, error: c.error };
+  const config = signupConfig();
+  if (org !== c.org || !config || !validSignup(input))
+    return { ok: false, error: 'Check your workspace and signup details, then try again.' };
+  try {
+    const accessToken = await onboardNumber(input, config.appId, process.env.META_APP_SECRET!);
+    const result = await persistWhatsApp(c, {
+      provider: 'meta_cloud', accessToken, phoneNumberId: input.phone,
+      templateName: input.template, templateLanguage: input.language, defaultCountryCode: input.country
+    });
+    if (result.ok) return result;
+  } catch { /* Provider responses and codes must stay private. */ }
+  return { ok: false, error: 'Setup incomplete. Check your number, PIN, permissions and approved template in Meta before retrying. Registration may already have completed.' };
+}
+
+async function persistWhatsApp(c: { org: string; db: Db }, f: WhatsAppForm): Promise<HubResult> {
   const missing = missingFor('whatsapp'); if (missing.length) return { ok: false, error: `WhatsApp is not configured on this deployment: ${missing.join(', ')}.` };
   if (f.provider !== 'meta_cloud' && f.provider !== 'interakt') return { ok: false, error: 'Choose Meta Cloud API or Interakt.' };
   const key = keyringFromEnv(process.env);
-  let conn = (await c.db.from('integration_connections').select('id').eq('organization_id', c.org).eq('provider', 'whatsapp').maybeSingle()).data?.id as string | undefined;
-  if (!conn) { const r = await c.db.rpc('integration_create_connection', { p_org: c.org, p_provider: 'whatsapp', p_name: 'WhatsApp', p_config: {} }); if (r.error) return { ok: false, error: msg(r.error) }; conn = (r.data as { id: string }).id; }
-  const cfg: Record<string, string> = { provider: f.provider, template_name: f.templateName.trim(), template_language: f.templateLanguage.trim() };
-  if (f.defaultCountryCode?.trim()) cfg.default_country_code = f.defaultCountryCode.trim();
-  if (f.provider === 'meta_cloud') cfg.phone_number_id = (f.phoneNumberId ?? '').trim();
-  const sc = await c.db.rpc('integration_set_config', { p_org: c.org, p_conn: conn, p_config: cfg }); if (sc.error) return { ok: false, error: msg(sc.error) };
-  const secret = f.provider === 'meta_cloud' ? { access_token: (f.accessToken ?? '').trim(), phone_number_id: cfg.phone_number_id } : { api_key: (f.apiKey ?? '').trim() };
-  if (!Object.values(secret).every(Boolean)) return { ok: false, error: f.provider === 'meta_cloud' ? 'Enter the permanent access token and the phone number id.' : 'Enter the Interakt API key.' };
-  const st = await c.db.rpc('integration_store_credentials', { p_org: c.org, p_conn: conn, p_ciphertext: encryptJson(secret, key), p_expires_at: null, p_key_version: key.version });
-  if (st.error) return { ok: false, error: msg(st.error) };
-  const setStatus = (status: string, error: string | null) => c.db.rpc('integration_set_status', { p_org: c.org, p_conn: conn, p_status: status, p_error: error });
-  if (f.provider === 'interakt') {
-    if (!f.confirmUnverified) { await setStatus('setup_required', 'Saved, not enabled: Interakt credentials cannot be verified without sending a message.'); return done('Saved. Tick the confirmation to enable sending (Interakt keys cannot be verified automatically).'); }
-    await setStatus('connected', null); return done('Interakt enabled. The first send is the first real test of the key.');
+  const meta = f.provider === 'meta_cloud';
+  const phone = f.phoneNumberId?.trim() ?? '';
+  const secret = meta ? { access_token: f.accessToken?.trim(), phone_number_id: phone } : { api_key: f.apiKey?.trim() };
+  if (!Object.values(secret).every(Boolean) || (meta && !/^\d{5,30}$/.test(phone)))
+    return { ok: false, error: meta ? 'Enter an access token and a valid phone number ID.' : 'Enter the Interakt API key.' };
+  let display = 'Interakt';
+  if (meta) {
+    try { display = (await messagingAdapter('meta_cloud', fetch).verify(secret)).displayName; }
+    catch { return { ok: false, error: 'Could not verify the number. Check your Meta credentials and try again.' }; }
   }
-  try {
-    const info = await messagingAdapter('meta_cloud', fetch).verify(secret);
-    const up = await c.db.rpc('integration_upsert_assets', { p_org: c.org, p_conn: conn, p_assets: [{ kind: 'phone_number', external_id: cfg.phone_number_id, name: info.displayName }] }); if (up.error) throw new Error(msg(up.error));
-    const asset = (await c.db.from('integration_assets').select('id').eq('connection_id', conn).eq('external_id', cfg.phone_number_id!).single()).data;
-    const sel = await c.db.rpc('integration_select_asset', { p_org: c.org, p_conn: conn, p_asset: asset?.id, p_selected: true }); if (sel.error) throw new Error(msg(sel.error));
-    await setStatus('connected', null); return done(`Verified: ${info.displayName}. Messages are sent only from automations and only with your approved template.`);
-  } catch (e) {
-    const m = e instanceof ProviderError ? (e.kind === 'auth' ? `Invalid credentials: ${e.message}` : e.message) : (e as Error).message;
-    await setStatus('error', m); revalidatePath('/builder/connections'); return { ok: false, error: m };
-  }
+  const enable = meta || f.confirmUnverified === true;
+  const result = await c.db.rpc('integration_connect_whatsapp', {
+    p_org: c.org, p_ciphertext: encryptJson(secret, key), p_version: key.version, p_display: display, p_enable: enable,
+    p_config: {
+      provider: f.provider, template_name: f.templateName.trim(), template_language: f.templateLanguage.trim(),
+      ...(meta && { phone_number_id: phone }),
+      ...(f.defaultCountryCode?.trim() && { default_country_code: f.defaultCountryCode.trim() })
+    }
+  });
+  if (result.error) return { ok: false, error: msg(result.error) };
+  if (!enable) return done('Saved. Confirm the Interakt key to enable sending.');
+  return done(meta ? `Verified: ${display}.` : 'Interakt enabled. The first send will test the key.');
 }

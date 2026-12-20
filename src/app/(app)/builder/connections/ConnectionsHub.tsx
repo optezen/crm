@@ -73,10 +73,11 @@ function HostedFormPanel({ c, siteUrl, missing }: { c: ConnectionRow; siteUrl: s
     <strong>Hosted form (no code)</strong>
     <p className="muted">A ready-made contact form you can share as a link or paste into any website (Wix, Shopify, WordPress...). Visitors need no login. Spam is blocked with a security check, a hidden trap field and rate limits.</p>
     {missing.length > 0 && <p role="alert" className="err">Not available yet: the platform operator must set {missing.join(', ')}. See docs/WEBSITE_FORMS.md.</p>}
-    <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={on} disabled={pending || missing.length > 0} onChange={e => run(() => setHostedFormAction(c.id, e.target.checked))} /> Turn on the hosted form</label>
+    <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={on} disabled={pending || (!on && missing.length > 0)} onChange={e => run(() => setHostedFormAction(c.id, e.target.checked))} /> Turn on the hosted form</label>
     {on && missing.length === 0 && <>
       <div className="field"><label htmlFor={`hf-${c.id}`}>Link to share</label><div className="row"><input id={`hf-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={link} onFocus={e => e.currentTarget.select()} /><CopyButton value={link} label="form link" /></div></div>
       <div className="field"><label htmlFor={`hfe-${c.id}`}>Embed code (paste into your page)</label><div className="row"><input id={`hfe-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={embed} onFocus={e => e.currentTarget.select()} /><CopyButton value={embed} label="embed code" /></div></div>
+      <a target="_blank" rel="noopener noreferrer" href={link}>Open form in a new tab</a>
       <p className="muted">Leads from this form appear in Leads like any other. Turning it off, or disconnecting this connection, makes the link stop working immediately.</p></>}
     <Msg />
   </div>;
@@ -137,13 +138,14 @@ function MetaCard({ data, missing }: { data: HubData; missing: string[] }) {
     </div></Card>;
 }
 
-function WhatsAppCard({ data, missing }: { data: HubData; missing: string[] }) {
+function WhatsAppCard({ data, missing, signupEnabled }: { signupEnabled: boolean; data: HubData; missing: string[] }) {
   const { run, pending, Msg } = useRun(); const c = data.connections.find(x => x.provider === 'whatsapp'); const cfg = (c?.config ?? {}) as Record<string, string>;
   const [f, setF] = useState({ provider: cfg.provider ?? 'meta_cloud', accessToken: '', phoneNumberId: cfg.phone_number_id ?? '', apiKey: '', templateName: cfg.template_name ?? '', templateLanguage: cfg.template_language ?? 'en', defaultCountryCode: cfg.default_country_code ?? '', confirm: false });
   return <Card title="WhatsApp" description={PROVIDER_INFO.whatsapp.blurb}>
     <div className="stack">
       <div className="row"><Status s={c?.status ?? 'not_connected'} />{c && <Health c={c} />}</div>
       {missing.length > 0 ? <p className="muted"><strong>Setup required on this deployment:</strong> set {missing.join(', ')}. Saving credentials is disabled until then.</p> : <>
+        {signupEnabled && <div><a className="btn primary" href="/builder/connections/whatsapp">Connect with Meta</a> <span className="muted">Or enter credentials below.</span></div>}
         <div className="form-grid">
           <div className="field"><label htmlFor="wa-p">Provider</label><select id="wa-p" className="input" value={f.provider} onChange={e => setF({ ...f, provider: e.target.value })}><option value="meta_cloud">Meta WhatsApp Cloud API</option><option value="interakt">Interakt</option></select></div>
           {f.provider === 'meta_cloud' ? <>
@@ -160,15 +162,56 @@ function WhatsAppCard({ data, missing }: { data: HubData; missing: string[] }) {
     </div></Card>;
 }
 
-export function ConnectionsHub({ data, siteUrl, hostedMissing, metaMissing, whatsappMissing, paymentsMissing, paymentsSecretSaved }: { data: HubData; siteUrl: string; hostedMissing: string[]; metaMissing: string[]; whatsappMissing: string[]; paymentsMissing: string[]; paymentsSecretSaved: boolean }) {
+export function ConnectionsHub({ signupEnabled, data, siteUrl, hostedMissing, metaMissing, whatsappMissing, paymentsMissing, paymentsSecretSaved }: { signupEnabled: boolean; data: HubData; siteUrl: string; hostedMissing: string[]; metaMissing: string[]; whatsappMissing: string[]; paymentsMissing: string[]; paymentsSecretSaved: boolean }) {
+  const [guide, setGuide] = useState('');
+  const form = data.connections.find(c => c.provider === 'website_forms' && c.config.hosted_form === true);
+  const guides = [
+    { id: 'website_forms', title: 'Website forms', missing: hostedMissing, steps: [
+      'Name your website and create a connection. Keep the webhook secret private.',
+      'Turn on Hosted form, then open the link and submit a unique test email.',
+      'Find the email in Leads. Copy the link or embed code into your website.'
+    ] },
+    { id: 'meta_lead_ads', title: 'Meta Lead Ads', missing: metaMissing, steps: [
+      'Sign in with an account that manages your Facebook Page and its lead forms.',
+      'Choose Receive leads next to each Page you want to connect.',
+      'Submit a test lead in Meta and confirm the email appears in Leads.'
+    ] },
+    { id: 'whatsapp', title: 'WhatsApp', missing: whatsappMissing, steps: [
+      signupEnabled ? 'Choose Connect with Meta for guided signup, or use manual credentials.' : 'Select a provider and enter the credentials for your business number.',
+      'Choose an approved template and language. Review queued messages before connecting.',
+      'Use a consenting test contact and confirm delivery before enabling customer workflows.'
+    ] },
+    { id: 'payments', title: 'Razorpay', missing: paymentsMissing, steps: [
+      'Create a payments connection and copy its webhook URL into Razorpay test mode.',
+      'Save the same webhook secret on both sides and send a test payment for an issued invoice.',
+      'Check for a signed event below before activating payments.'
+    ] }
+  ];
+  const selected = guides.find(g => g.id === guide);
+  const connected = data.connections.find(c => c.provider === guide && c.status === 'connected');
   return <div className="stack">
-    <WebsiteForms data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} />
-    <MetaCard data={data} missing={metaMissing} />
-    <WhatsAppCard data={data} missing={whatsappMissing} />
-    <Contract id="google_ads" extra="Planned adapter: Google Ads lead form extensions via offline OAuth." />
-    <Contract id="telephony" extra="Planned adapter: call events (answered, missed, recording link) from a telephony provider." />
-    <PaymentsConnection connection={data.connections.find(c => c.provider === 'payments') ?? null} siteUrl={siteUrl} secretSaved={paymentsSecretSaved} missing={paymentsMissing}
-      actions={{ create: createPaymentsConnectionAction, saveSecret: savePaymentsSecretAction, activate: activatePaymentsAction, disconnect: disconnectAction }} />
+    <Card title="Set up a connection" description="Choose a service for step-by-step instructions.">
+      <div className="stack">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          {[{ id: '', title: 'All services' }, ...guides].map(g => <button key={g.id} type="button" aria-pressed={guide === g.id}
+            className={guide === g.id ? 'btn primary' : 'btn'} onClick={() => setGuide(g.id)}>{g.title}</button>)}
+        </div>
+        {selected && <div aria-live="polite">
+          <strong>{selected.title} setup</strong>
+          {selected.missing.length > 0 && <p className="err">Ask your platform administrator to enable {guide === 'website_forms' ? 'hosted forms' : selected.title} before continuing.</p>}
+          <ol>{selected.steps.map(step => <li key={step}>{step}</li>)}</ol>
+          {guide === 'website_forms' && form && !selected.missing.length && <p>Hosted form enabled for {form.name}. Leads created in the last 24 hours across this connection: {data.counts[form.id]?.created ?? 0}.</p>}
+          {guide !== 'website_forms' && connected && <div>Connected <Health c={connected} counts={data.counts[connected.id]} /></div>}
+        </div>}
+      </div>
+    </Card>
+    <div hidden={!!guide && guide !== 'website_forms'}><WebsiteForms data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} /></div>
+    <div hidden={!!guide && guide !== 'meta_lead_ads'}><MetaCard data={data} missing={metaMissing} /></div>
+    <div hidden={!!guide && guide !== 'whatsapp'}><WhatsAppCard signupEnabled={signupEnabled} data={data} missing={whatsappMissing} /></div>
+    {!guide && <Contract id="google_ads" extra="Planned adapter: Google Ads lead form extensions via offline OAuth." />}
+    {!guide && <Contract id="telephony" extra="Planned adapter: call events (answered, missed, recording link) from a telephony provider." />}
+    <div hidden={!!guide && guide !== 'payments'}><PaymentsConnection connection={data.connections.find(c => c.provider === 'payments') ?? null} siteUrl={siteUrl} secretSaved={paymentsSecretSaved} missing={paymentsMissing}
+      actions={{ create: createPaymentsConnectionAction, saveSecret: savePaymentsSecretAction, activate: activatePaymentsAction, disconnect: disconnectAction }} /></div>
     {data.errors.length > 0 && <Card title="Recent errors" description="Across all connections."><ul>{data.errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} /> · {e.source} · {e.code}: {e.message}</li>)}</ul></Card>}
   </div>;
 }

@@ -35,7 +35,7 @@ hash once: `select public.integration_set_gateway_secret('<same value>');`),
 
 Run `npm run typecheck`, `npm test` and `npm run test:provisioning` locally. Get approval before accessing a hosted database. Follow [the release checklist](RELEASE.md) and [staging inputs](STAGING_OWNER_INPUTS.md).
 
-1. Verify the staging project and backup. For databases managed by the repository script, use `npm run db:plan -- --env-file .env.staging.operator --confirm-ref <staging-ref>`. Even planning can initialize the migration ledger. Review the plan before repeating with `--apply` through 0040. Validate with `npm run db:validate -- --env-file .env.staging.operator --confirm-ref <staging-ref>`.
+1. Verify the staging project and backup. For databases managed by the repository script, use `npm run db:plan -- --env-file .env.staging.operator --confirm-ref <staging-ref>`. Planning is read-only. Stop on any ledger or checksum conflict. Review the plan before repeating with `--apply` through 0041. Validate with `npm run db:validate -- --env-file .env.staging.operator --confirm-ref <staging-ref>`.
 2. Cloudflare Turnstile widget → site + secret keys.
 3. `openssl rand -hex 24` → `INTEGRATION_GATEWAY_SECRET`; register hash in DB:
    `select public.integration_set_gateway_secret('<same value>');`
@@ -45,6 +45,10 @@ Run `npm run typecheck`, `npm test` and `npm run test:provisioning` locally. Get
 
 ## 4. WhatsApp and onboarding
 
-WhatsApp Embedded Signup is proposed follow-up work. Review [integrations](INTEGRATIONS.md) and the existing Connections UI first. Confirm the Meta test app, test number and approved template before testing. Setup wizards and a tenant guide remain follow-up items.
+The Connections page includes guided setup for four services. See the [tenant guide](CONNECTIONS_GUIDE.md). WhatsApp Embedded Signup and manual credentials both use migration 0041 to save the sender, settings and encrypted credentials atomically. Local tests use mocked Meta responses. Test with a sandbox account before enabling signup for customers.
+
+Configure the web deployment with `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `META_WHATSAPP_CONFIG_ID` (Facebook Login for Business), the site URL and integration keys. Configure the WhatsApp webhook at `/api/webhooks/whatsapp` and subscribe to messages. Verify the app domain, permissions and login configuration. Test registration, reconnect, cancellation, webhook delivery and one approved template with a consenting test contact.
+
+Run preflight against the web, workers and test env files. Local checks found no worker token, Meta or AI configuration. Hosted deployment status remains unverified.
 
 Read [AGENTS.md](../AGENTS.md), [website forms](WEBSITE_FORMS.md) and [pilot readiness](PILOT_READINESS.md) before changing the integration.

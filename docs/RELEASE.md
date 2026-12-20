@@ -3,7 +3,7 @@
 Applies to a controlled pilot on a **separate staging project first**, then production. Nothing here is run automatically. Do not apply migrations to, or deploy against, the existing production-labelled Supabase project without explicit approval.
 
 ## 1. What is being released
-Branch `main`. Migrations `0001` → `0040`, contiguous and in order. `0001_foundation_DRAFT.sql` keeps its historical name: **do not rename it** (a renamed file looks like a new migration to the Supabase history table).
+Branch `main`. Migrations `0001` → `0041`, contiguous and in order. `0001_foundation_DRAFT.sql` keeps its historical name: **do not rename it** (a renamed file looks like a new migration to the Supabase history table).
 
 | # | Purpose | Compatibility note |
 |---|---|---|
@@ -26,8 +26,9 @@ Branch `main`. Migrations `0001` → `0040`, contiguous and in order. `0001_foun
 | 0028–0030 | blueprints, schedules, branches, macros and cadences | Check that 0028 is blueprints before upgrading an existing database. |
 | 0031–0039 | accounts, deals, conversion and stage transition rules | Verify lifecycle and pipeline workflows on staging. |
 | 0040 | hosted lead form: public `/f/<id>` page + Turnstile-gated submission (`integration_public_form_info`, `integration_ingest_public_form`) | additive; replaces `integration_set_config`/`integration_disconnect` via `CREATE OR REPLACE`; web app needs `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTEGRATION_GATEWAY_SECRET`, `NEXT_PUBLIC_SITE_URL` or the form fails closed (503) |
+| 0041 | WhatsApp setup and sender replacement | Apply before deploying the new Connections page. Existing connections remain unchanged until saved. |
 
-**Application versions:** the web app and workers of this release require migrations through `0040` (the hosted-form code degrades safely without 0040 applied, but the toggle is inert). The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
+**Application versions:** the web app and workers of this release require migrations through `0041` (the hosted-form code degrades safely without 0040 applied, but the toggle is inert). The previous web version works against `0026` except for the 0017 caveat above (only relevant if you skip releases). Deploy order: **migrations → web app → workers**.
 
 ## 2. Pre-release checklist (all must be true)
 - [ ] `git status` clean on the release commit; `git log` reviewed; branch not yet merged to `main`.

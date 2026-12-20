@@ -7,6 +7,7 @@ import { Notice } from '../../../components/ui/Notice';
 import { LocalTime } from '../../../components/ui/LocalTime';
 import { PrefsForm, ReadToggle } from '../../../components/ux/PrefsForm';
 import { setReadAction } from './actions';
+import { PageHeader } from '../../../components/ui/PageHeader';
 
 /** One inbox for task and lead assignments, overdue follow-ups and automation messages. In-app only: no email, push or WhatsApp delivery is claimed or performed here. */
 export default async function Notifications({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
@@ -17,13 +18,15 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
   if (list.error) return <Notice title="Notifications could not be loaded">Please try again.</Notice>;
   const all = (list.data ?? []).filter(n => (n.category === 'automation' ? prefs.automation : true)); const unread = all.filter(n => !n.read_at).length; const shown = only ? all.filter(n => !n.read_at) : all;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optezen</span><h1>Notifications</h1><p className="muted">Assignments, overdue follow-ups and automation messages, visible only to you.</p></div>
-      {unread > 0 && <form action={async () => { 'use server'; await setReadAction(null, true); }}><button className="btn">Mark all as read</button></form>}</div>
-    <nav className="seg" aria-label="Filter"><Link href="/notifications" aria-current={!only ? 'page' : undefined}>All</Link><Link href="/notifications?filter=unread" aria-current={only ? 'page' : undefined}>Unread ({unread})</Link></nav>
+    <PageHeader title="Notifications" actions={<>
+      <nav className="seg" aria-label="Filter"><Link href="/notifications" aria-current={!only ? 'page' : undefined}>All</Link><Link href="/notifications?filter=unread" aria-current={only ? 'page' : undefined}>Unread ({unread})</Link></nav>
+      {unread > 0 && <form action={async () => { 'use server'; await setReadAction(null, true); }}><button className="btn">Mark all as read</button></form>}</>} />
+    <div className="split">
     <Card title="">
-      {shown.length === 0 ? <p className="muted">{only ? 'You are all caught up.' : 'Nothing yet. You will see new assignments and overdue follow-ups here.'}</p>
-        : <ul className="plain stack" style={{ gap: 0 }}>{shown.map(n => <li key={n.id} className="task"><div className="row" style={{ justifyContent: 'space-between' }}><span className="row" style={{ gap: 8 }}>{n.link ? <Link href={n.link}><strong>{n.title}</strong></Link> : <strong>{n.title}</strong>}{!n.read_at && <span className="badge">New</span>}<span className="tag">{categoryLabel[n.category] ?? n.category}</span></span><ReadToggle id={n.id} read={!!n.read_at} /></div>{n.body && <div className="muted">{n.body}</div>}<div className="muted" style={{ fontSize: 12 }}><LocalTime iso={n.created_at} /></div></li>)}</ul>}
+      {shown.length === 0 ? <p className="muted">{only ? 'No unread notifications.' : 'No notifications yet. Assignments and overdue follow-ups appear here.'}</p>
+        : <ul className="list">{shown.map(n => <li key={n.id} className="row between" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}><div className="grow"><div className="row">{n.link ? <Link href={n.link}><strong>{n.title}</strong></Link> : <strong>{n.title}</strong>}{!n.read_at && <span className="badge accent">New</span>}</div>{n.body && <div className="muted">{n.body}</div>}<div className="muted small">{categoryLabel[n.category] ?? n.category}, <LocalTime iso={n.created_at} /></div></div><ReadToggle id={n.id} read={!!n.read_at} /></li>)}</ul>}
     </Card>
-    <Card title="What should notify me?" description="Per person. Muting a type stops new notifications of that type."><PrefsForm prefs={prefs} /></Card>
+    <Card title="Notify me about" description="In-app only. This applies to you, not your team."><PrefsForm prefs={prefs} /></Card>
+    </div>
   </div>;
 }

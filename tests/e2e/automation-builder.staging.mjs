@@ -98,8 +98,8 @@ test('[staging] preview on the real page makes no write: no POST/server action, 
 
 test('[staging] publish lifecycle through the new dialog: publish keeps it disabled; the published version equals the draft; nothing runs', opt, async () => {
   const { ctx, p } = await page('owner'); await p.goto(`${APP_URL}/automations/${wfId}`); await p.locator('.wf-node').first().waitFor();
-  await p.getByRole('button', { name: 'Publish', exact: true }).click(); const dlg = p.getByRole('dialog', { name: 'Publish this automation' }); await dlg.waitFor(); assert.ok(await dlg.getByRole('button', { name: 'Publish and enable' }).isEnabled());
-  await shot(p, 'publish-dialog'); await dlg.getByRole('button', { name: 'Publish (keep disabled)' }).click(); await p.getByText('Published (not enabled).').first().waitFor();
+  await p.getByRole('button', { name: 'Publish', exact: true }).click(); const dlg = p.getByRole('dialog', { name: 'Publish this automation' }); await dlg.waitFor(); assert.ok(await dlg.getByRole('button', { name: 'Publish and turn on' }).isEnabled());
+  await shot(p, 'publish-dialog'); await dlg.getByRole('button', { name: 'Publish without turning on' }).click(); await p.getByText('Published (not enabled).').first().waitFor();
   const a = admin(); const { data: wf } = await a.from('automation_workflows').select('enabled, published_version').eq('id', wfId).single(); assert.deepEqual([wf.enabled, wf.published_version], [false, 1]);
   const { data: v } = await a.from('automation_workflow_versions').select('status, definition').eq('workflow_id', wfId).eq('status', 'published'); assert.equal(v.length, 1); assert.deepEqual(v[0].definition, EXPECTED);
   await p.reload(); await p.locator('.wf-node').first().waitFor(); assert.match(await p.locator('.save-state').innerText(), /Version 1 \(disabled\)/); await ctx.close();
@@ -107,7 +107,7 @@ test('[staging] publish lifecycle through the new dialog: publish keeps it disab
 
 test('[staging] another workspace cannot open this automation; the AI panel is honest about whether it is configured', opt, async () => {
   const out = await page('outsider'); await out.p.goto(`${APP_URL}/automations/${wfId}`); await out.p.waitForTimeout(800); assert.equal(await out.p.locator('.wf-node').count(), 0); assert.equal(await out.p.getByText('E2E website leads').count(), 0, 'no name, no canvas'); await out.ctx.close();
-  const { ctx, p } = await page('owner'); await p.goto(`${APP_URL}/automations/new`); await p.locator('.wf-node').first().waitFor(); await p.getByRole('button', { name: 'Ask Optezen AI' }).click(); const panel = p.locator('#wfs-right');
+  const { ctx, p } = await page('owner'); await p.goto(`${APP_URL}/automations/new`); await p.locator('.wf-node').first().waitFor(); await p.getByRole('button', { name: 'Assistant' }).click(); const panel = p.locator('#wfs-right');
   const notSet = await panel.getByText('Optezen AI is not set up on this deployment.').isVisible().catch(() => false); const form = await panel.getByLabel('What should this automation do?').isVisible().catch(() => false);
   assert.ok(notSet !== form, 'exactly one state is shown: not configured, or the drafting form'); console.log(`  AI on this deployment: ${form ? 'configured (not called by this test)' : 'not configured'}`); await shot(p, 'ai-panel'); await ctx.close();
 });

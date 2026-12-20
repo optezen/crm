@@ -1,4 +1,4 @@
 import type { ReactNode } from 'react';
-export function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return <section className="card"><header><h2>{title}</h2>{description && <p>{description}</p>}</header>{children}</section>;
+export function Card({ title, description, action, children }: { title: string; description?: string; action?: ReactNode; children: ReactNode }) {
+  return <section className="card">{title && <header className={action ? 'row between' : undefined}><div><h2>{title}</h2>{description && <p>{description}</p>}</div>{action}</header>}{children}</section>;
 }

@@ -11,7 +11,7 @@ export function FieldInput({ field, value, disabled, idPrefix = '' }: { field: F
   return <div className="field"><label htmlFor={id}>{label}{field.required && <span aria-hidden> *</span>}</label>
     {field.kind === 'choice'
       ? <select {...common} className="input" defaultValue={typeof value === 'string' ? value : ''}>
-          <option value="">{required ? 'Choose…' : '—'}</option>
+          <option value="">{required ? 'Choose…' : 'None'}</option>
           {value !== undefined && typeof value === 'string' && !(field.options ?? []).includes(value) && <option value={value}>{value} (no longer listed)</option>}
           {(field.options ?? []).map(o => <option key={o}>{o}</option>)}</select>
       : <input {...common} className="input" defaultValue={value === undefined ? '' : String(value)}

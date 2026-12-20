@@ -1,9 +1,9 @@
 import type { OperationsConfig, OpsModuleKey, Role, WorkspaceConfig } from '../workspace/types.ts';
 
 export const OPS_MODULES: { key: OpsModuleKey; label: string; href: string; blurb: string }[] = [
-  { key: 'appointments', label: 'Appointments', href: '/work/appointments', blurb: 'Appointment types, staff hours, a booking calendar and conflict-free scheduling.' },
-  { key: 'inventory', label: 'Inventory', href: '/work/inventory', blurb: 'Products, locations, stock receipts, adjustments, transfers and consumption with an immutable ledger.' },
-  { key: 'billing', label: 'Billing', href: '/work/billing', blurb: 'Invoices with taxes and discounts, manual payments, credit notes and refunds.' },
+  { key: 'appointments', label: 'Appointments', href: '/work/appointments', blurb: 'Book appointments with staff.' },
+  { key: 'inventory', label: 'Inventory', href: '/work/inventory', blurb: 'Track products and stock by location.' },
+  { key: 'billing', label: 'Billing', href: '/work/billing', blurb: 'Issue invoices and record payments.' },
 ];
 export const OPS_DEFAULTS: Required<{ [K in OpsModuleKey]: NonNullable<OperationsConfig[K]> }> = {
   appointments: { enabled: true, timezone: 'UTC', enforce_working_hours: true },

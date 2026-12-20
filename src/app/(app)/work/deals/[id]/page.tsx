@@ -3,11 +3,12 @@ import { notFound } from 'next/navigation';
 import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { supabaseServer } from '../../../../../lib/supabase/server';
 import { Card } from '../../../../../components/ui/Card';
+import { PageHeader } from '../../../../../components/ui/PageHeader';
+import { day, money } from '../../../../../lib/crm/money';
 import { Field } from '../../../../../components/ui/Field';
 import { updateDealFormAction } from '../actions';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const money = (amount: number, currency: string) => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 
 export default async function DealDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string; saveError?: string }> }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
@@ -29,18 +30,15 @@ export default async function DealDetail({ params, searchParams }: { params: Pro
   const linkedAccount = deal.account_id && accounts?.find(a => a.id === deal.account_id);
 
   return <div className="stack">
-    <div><Link href="/work/deals" className="crumb">← Deals</Link></div>
-    <div className="top"><div><span className="eyebrow">Work Mode · Deal</span><h1>{deal.title}</h1>
-      <p className="muted">{deal.stage} · {deal.win_probability}% probability{deal.expected_close_date ? ` · expected ${deal.expected_close_date}` : ''}</p></div>
-      <Link href="/work/deals" className="btn">Open pipeline</Link></div>
-
-    <div className="grid cols-3">
-      <Card title="Deal value"><strong>{money(Number(deal.amount), deal.currency)}</strong></Card>
-      <Card title="Weighted forecast"><strong>{money(Number(deal.amount) * deal.win_probability / 100, deal.currency)}</strong></Card>
-      <Card title="Pipeline stage"><strong>{deal.stage}</strong>{deal.stage === 'Closed Lost' && deal.lost_reason && <p className="muted">Lost: {deal.lost_reason}</p>}</Card>
+    <PageHeader title={deal.title} back={{ href: '/work/deals', label: 'Deals' }} badge={<span className={`badge ${deal.stage === 'Closed Won' ? 'ok' : deal.stage === 'Closed Lost' ? 'late' : 'accent'}`}>{deal.stage}</span>} />
+    <div className="figures">
+      <div><span className="fl">Amount</span><span className="fv">{money(Number(deal.amount), deal.currency)}</span></div>
+      <div><span className="fl">Weighted forecast</span><span className="fv">{money(Number(deal.amount) * deal.win_probability / 100, deal.currency)}</span><span className="fs">{deal.win_probability}% win probability</span></div>
+      <div><span className="fl">Expected close</span><span className="fv">{day(deal.expected_close_date)}</span></div>
     </div>
-
-    <Card title="Deal details" description={editable ? 'Update the value, expected close date, and linked company.' : 'Only the deal creator and workspace managers can edit these details.'}>
+    {deal.stage === 'Closed Lost' && deal.lost_reason && <p className="notice"><strong>Reason lost</strong>{deal.lost_reason}</p>}
+    <div className="rec">
+    <Card title="Deal details" description={editable ? undefined : 'Only the deal creator and managers can edit this.'}>
       {query.saved === '1' && <p className="ok" role="status">Deal saved.</p>}
       {query.saveError && <p className="err" role="alert">{query.saveError === '1' ? 'Could not save the deal. Check the details and your workspace access, then try again.' : query.saveError}</p>}
       {editable ? <form action={updateDealFormAction} className="stack">
@@ -63,16 +61,16 @@ export default async function DealDetail({ params, searchParams }: { params: Pro
         <div><button className="btn primary" type="submit">Save deal</button></div>
       </form> : <dl className="kv">
         <dt>Amount</dt><dd>{money(Number(deal.amount), deal.currency)}</dd>
-        <dt>Expected close</dt><dd>{deal.expected_close_date ?? '—'}</dd>
-        <dt>Account</dt><dd>{linkedAccount ? <Link href={`/work/accounts/${linkedAccount.id}`}>{linkedAccount.name}</Link> : deal.account_id ? 'Linked account' : '—'}</dd>
+        <dt>Expected close</dt><dd>{day(deal.expected_close_date)}</dd>
+        <dt>Account</dt><dd>{linkedAccount ? <Link href={`/work/accounts/${linkedAccount.id}`}>{linkedAccount.name}</Link> : deal.account_id ? 'Linked account' : 'None'}</dd>
       </dl>}
       {accountsError && editable && <p className="muted">Account selection is temporarily unavailable.</p>}
     </Card>
 
-    {deal.account_id && <Card title="Linked account">
-      {linkedAccount ? <Link href={`/work/accounts/${linkedAccount.id}`}>{linkedAccount.name}</Link> : <p className="muted">This deal is linked to an account in this workspace.</p>}
-    </Card>}
-    {deal.lead_id && <Card title="Converted from a lead"><p className="muted">Lead conversion is recorded in the lead history.</p>
-      {visibleLead ? <Link href={`/work/leads/${visibleLead.id}`}>Open {visibleLead.full_name}</Link> : <p className="muted">The linked lead is outside your current record visibility.</p>}</Card>}
+    <Card title="Related records"><dl className="kv">
+      <dt>Account</dt><dd>{linkedAccount ? <Link href={`/work/accounts/${linkedAccount.id}`}>{linkedAccount.name}</Link> : deal.account_id ? 'Linked, not visible to you' : 'None'}</dd>
+      <dt>Lead</dt><dd>{visibleLead ? <Link href={`/work/leads/${visibleLead.id}`}>{visibleLead.full_name}</Link> : deal.lead_id ? 'Linked, not visible to you' : 'None'}</dd>
+    </dl></Card>
+    </div>
   </div>;
 }

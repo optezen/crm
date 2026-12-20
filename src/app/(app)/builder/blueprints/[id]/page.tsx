@@ -3,6 +3,7 @@ import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { getBlueprint } from '../../../../../lib/blueprints/service';
 import { DEFAULT_LEAD_BLUEPRINT } from '../../../../../lib/blueprints/types';
 import { BlueprintStudio } from '../../../../../components/studio/BlueprintStudio';
+import { Icon } from '../../../../../components/ui/Icon';
 
 export default async function BlueprintDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +28,7 @@ export default async function BlueprintDetailPage({ params }: { params: Promise<
           after: {},
         }))
       : DEFAULT_LEAD_BLUEPRINT.transitions,
+    slas: DEFAULT_LEAD_BLUEPRINT.slas?.filter(x => pipelineStages.length < 2 || pipelineStages.includes(x.state)),
   };
 
   const leadFields = [
@@ -36,13 +38,10 @@ export default async function BlueprintDetailPage({ params }: { params: Promise<
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <nav className="wfs-crumb" aria-label="Blueprint navigation">
-        <Link href="/builder/blueprints">← All blueprints</Link>
-        <span className="muted">Optezen Blueprint Studio</span>
-      </nav>
+      <Link className="crumb" href="/builder/blueprints"><Icon name="back" size={14} />Blueprints</Link>
       <BlueprintStudio
         initialId={existing?.blueprint.id ?? null}
-        initialName={existing?.blueprint.name ?? 'Sales Process Blueprint'}
+        initialName={existing?.blueprint.name ?? 'Sales process'}
         initialModuleKey={existing?.blueprint.module_key ?? 'leads'}
         initialStageField={existing?.blueprint.stage_field ?? 'stage'}
         initialEnabled={existing?.blueprint.enabled ?? false}

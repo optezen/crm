@@ -15,9 +15,9 @@ export default async function LeadBoard() {
     stageCounts(c), listMembers(c)]);
   if (rows.error) return <Notice title="The board could not load">Something went wrong. Please try again.</Notice>;
   const who = new Map((members.ok ? members.value : []).map(m => [m.userId, m.email.split('@')[0]!]));
-  const cards: BoardCard[] = rows.data.map(r => ({ id: r.id, stage: r.stage, title: r.full_name, meta: `${String(r.source).replace('_', ' ')}${r.assigned_to ? ` · ${who.get(r.assigned_to) ?? 'a colleague'}` : ' · unassigned'}${r.open_tasks ? ` · ${r.open_tasks} open task(s)` : ''}`, summary: r.summary, href: `/work/leads/${r.id}` }));
-  return <div className="stack lt-page">
-    <ModuleBar title="Leads" meta="Drag a card to a stage, or use the Move menu on the card." view="board" actions={<Link className="btn primary" href="/work/leads/new">Create Lead</Link>} />
+  const cards: BoardCard[] = rows.data.map(r => ({ id: r.id, stage: r.stage, title: r.full_name, meta: `${String(r.source).replace('_', ' ')}${r.assigned_to ? `, ${who.get(r.assigned_to) ?? 'a colleague'}` : ', unassigned'}${r.open_tasks ? `, ${r.open_tasks} open ${r.open_tasks === 1 ? 'task' : 'tasks'}` : ''}`, summary: r.summary, href: `/work/leads/${r.id}` }));
+  return <div className="stack">
+    <ModuleBar title="Leads" view="board" actions={<Link className="btn primary" href="/work/leads/new">New lead</Link>} />
     <KanbanBoard stages={s.config.pipeline.stages} settings={s.config.pipeline.stageSettings ?? {}} cards={cards} totals={counts.ok ? counts.value : {}} move={moveLeadAction} />
   </div>;
 }

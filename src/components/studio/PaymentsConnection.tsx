@@ -15,24 +15,24 @@ export function PaymentsConnection({ connection, siteUrl, secretSaved, missing, 
   const run = (fn: () => Promise<R>, after?: () => void) => start(async () => { const r = await fn(); setMsg({ ok: r.ok, text: r.ok ? r.message : r.error }); if (r.ok) { after?.(); router.refresh(); } });
   const c = connection && connection.status !== 'not_connected' ? connection : null; const url = c?.publicId ? `${siteUrl}/api/webhooks/payments/${c.publicId}` : '';
   const evidence = !!c?.lastEventAt;
-  return <Card title="Payments (Razorpay)" description="Record gateway payments against invoices from verified notifications. A payment is recorded only when its signature is valid and it matches an open invoice; manual payments stay separate.">
+  return <Card title="Razorpay payments" description="Record online payments against invoices automatically.">
     <div className="stack" style={{ gap: 12 }}>
-      <div className="row"><span className={`badge ${c?.status === 'connected' ? '' : c?.status === 'error' || c?.status === 'expired' ? 'late' : 'done'}`}>{c ? STATUS_LABEL[c.status] : 'Not connected'}</span>
+      <div className="row"><span className={`badge ${c?.status === 'connected' ? 'ok' : c?.status === 'error' || c?.status === 'expired' ? 'late' : ''}`}>{c ? STATUS_LABEL[c.status] : 'Not connected'}</span>
         {c && <span className="muted">Last verified notification: {c.lastEventAt ? <LocalTime iso={c.lastEventAt} /> : 'none yet'}</span>}</div>
       {c?.lastError && <p className="err" role="alert">Last problem: {c.lastError}</p>}
       {missing.length > 0 && <p role="alert" className="err">This deployment is missing: {missing.join(', ')}. Ask the person who runs the deployment to set them (docs/PROVIDERS.md).</p>}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'ok' : 'err'}>{msg.text}</p>}
       {!c ? <div><button type="button" className="btn primary" disabled={pending || missing.length > 0} onClick={() => run(actions.create)}>{pending ? 'Working…' : 'Connect Razorpay'}</button>
-        <p className="muted">Needs billing turned on in Builder → Business operations, and a Razorpay account with webhooks enabled.</p></div> : <ol className="stack" style={{ gap: 14, paddingLeft: 20 }}>
-        <li><strong>Add this webhook in Razorpay</strong> (Dashboard → Account &amp; Settings → Webhooks). Events: <code>payment.captured</code> (and optionally <code>payment.failed</code>, <code>refund.processed</code>).
+        <p className="muted small" style={{ marginTop: 8 }}>Turn on billing in Settings, Modules first.</p></div> : <ol className="numbered">
+        <li><strong>Add this webhook in Razorpay</strong> under Account and settings, Webhooks. Events: <code>payment.captured</code> (and optionally <code>payment.failed</code>, <code>refund.processed</code>).
           <div className="field" style={{ marginTop: 6 }}><label htmlFor="pay-url">Webhook URL</label><div className="row"><input id="pay-url" className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={url} onFocus={e => e.currentTarget.select()} /><CopyButton value={url} label="payments webhook URL" /></div></div></li>
-        <li><strong>Paste the webhook secret</strong> you chose in Razorpay. {secretSaved ? <span className="badge">Secret saved</span> : <span className="badge late">Not saved yet</span>}
+        <li><strong>Paste the webhook secret</strong> you chose in Razorpay. {secretSaved ? <span className="badge ok">Secret saved</span> : <span className="badge late">Not saved yet</span>}
           <div className="row" style={{ marginTop: 6 }}><div className="field" style={{ flex: 1, minWidth: 200 }}><label htmlFor="pay-secret">Webhook secret</label><input id="pay-secret" type="password" autoComplete="off" className="input" value={secret} onChange={e => setSecret(e.target.value)} placeholder={secretSaved ? 'Paste a new secret to replace it' : ''} /></div>
             <button type="button" className="btn" disabled={pending || secret.trim().length < 8} onClick={() => run(() => actions.saveSecret(c.id, secret), () => setSecret(''))}>Save secret</button></div>
           <span className="muted">Stored encrypted. It is never shown again.</span></li>
-        <li><strong>Send one test payment</strong> in Razorpay test mode with <code>invoice_id</code> set to an issued invoice’s id in the payment notes. When Optezen receives a correctly signed notification, the step below turns green.
+        <li><strong>Send one test payment</strong> in Razorpay test mode with <code>invoice_id</code> set to an issued invoice’s id in the payment notes. It is confirmed here when it arrives.
           <div role="status" className={evidence ? 'ok' : 'muted'}>{evidence ? <>Verified: a signed notification arrived <LocalTime iso={c.lastEventAt!} />.</> : 'Waiting for the first signed notification…'}</div></li>
-        <li><strong>Activate</strong>{c.status === 'connected' ? ' — active.' : ''} Payments are applied to invoices only while the connection is active; anything received earlier is held and can be retried from Operations.
+        <li><strong>Activate</strong>{c.status === 'connected' ? ' (active).' : '.'} Payments are applied to invoices only while the connection is active; earlier ones are held in Operations.
           <div className="row" style={{ marginTop: 6 }}>{c.status !== 'connected' && <button type="button" className="btn primary" disabled={pending || !evidence || !secretSaved} onClick={() => run(() => actions.activate(c.id))} aria-describedby="pay-activate-hint">Activate payments</button>}
             <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Disconnect the payment gateway? New notifications are no longer accepted; history is kept.')) run(() => actions.disconnect(c.id)); }}>Disconnect</button></div>
           {c.status !== 'connected' && <span id="pay-activate-hint" className="muted">{!secretSaved ? 'Save the secret first.' : !evidence ? 'Available after a verified notification arrives.' : 'Ready.'}</span>}</li>

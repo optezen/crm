@@ -2,15 +2,16 @@ import Link from 'next/link';
 import { getWorkspaceState } from '../../../lib/workspace/service';
 import { supabaseServer } from '../../../lib/supabase/server';
 import { listDashboards } from '../../../lib/analytics/service';
-import { Card } from '../../../components/ui/Card';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Icon } from '../../../components/ui/Icon';
 
 export default async function Dashboards() {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null;
   const all = await listDashboards(await supabaseServer(), s.organizationId); const mine = all.filter(d => d.visibility === 'personal'), shared = all.filter(d => d.visibility === 'organization');
-  const list = (l: typeof all) => l.length === 0 ? <p className="muted">None yet.</p> : l.map(d => <div className="task" key={d.id}><div className="row"><Link href={`/dashboards/${d.id}`}><strong>{d.name}</strong></Link>{d.owner_id === s.userId && <span className="tag">yours</span>}</div>{d.description && <span className="muted">{d.description}</span>}</div>);
+  const tabs = [['shared', 'Shared', shared], ['mine', 'Only me', mine]] as const;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Dashboards</h1><p className="muted">Build your own views from real workspace data. Every number is computed from your records when the page opens, under your permissions.</p></div><Link className="btn primary" href="/dashboards/new">New dashboard</Link></div>
-    <Card title="Shared with the organization">{list(shared)}</Card><Card title="Only you">{list(mine)}</Card>
-    <p className="muted">Prefer a ready-made view? <Link href="/reports">Open the report library</Link>, or ask Optezen AI to prepare a dashboard for you.</p>
+    <PageHeader title="Dashboards" actions={<Link className="btn primary" href="/dashboards/new">New dashboard</Link>} />
+    {all.length === 0 ? <div className="card empty-state"><strong>No dashboards yet</strong><p>Build one from your records, or open a ready-made report.</p><Link className="btn" href="/reports">Open reports</Link></div>
+      : tabs.filter(([, , l]) => l.length > 0).map(([k, title, l]) => <section key={k} className="stack" style={{ gap: 8 }}><h2>{title}</h2><div className="setlist">{l.map(d => <Link key={d.id} href={`/dashboards/${d.id}`}><Icon name="chart" /><span><strong>{d.name}</strong>{d.description && <small className="muted">{d.description}</small>}</span><span className="muted small">{d.visibility === 'organization' && d.owner_id === s.userId ? 'Shared by you' : ''}</span></Link>)}</div></section>)}
   </div>;
 }

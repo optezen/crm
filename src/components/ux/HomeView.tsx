@@ -1,195 +1,72 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { Home } from '../../lib/ux/service';
 import { Card } from '../ui/Card';
+import { Icon } from '../ui/Icon';
 import { LocalTime } from '../ui/LocalTime';
+import { PageHeader } from '../ui/PageHeader';
 import { TaskDone } from './TaskDone';
 
 const fmtDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const fmtTime = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
+const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-export type HomeProps = { d: Home; businessName: string; me: string | undefined; manager: boolean; builder: boolean; leadsOn: boolean; tz: string; apptOn: boolean; billingOn: boolean; custom: { key: string; label: string }[]; stages: string[]; counts: Record<string, number> | null };
+export type HomeProps = { d: Home; me: string | undefined; manager: boolean; builder: boolean; leadsOn: boolean; tz: string; apptOn: boolean; custom: { key: string; label: string }[]; stages: string[]; counts: Record<string, number> | null };
 
-/** CRM workspace home dashboard. */
-export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, apptOn, billingOn, custom, stages, counts }: HomeProps) {
+const Figure = ({ href, label, value, note, late }: { href: string; label: string; value: number; note: string; late?: boolean }) => <Link href={href}><span className="fl">{label}</span><span className={`fv${late ? ' danger-text' : ''}`}>{value}</span><span className="fs">{note}</span></Link>;
+const All = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href}>{children}</Link>;
+
+/** Home: what needs doing today on the left, what is happening on the right. */
+export function HomeView({ d, me, manager, builder, leadsOn, tz, apptOn, custom, stages, counts }: HomeProps) {
   const steps = builder ? [
     { done: d.leads_total > 0, label: 'Add your first lead', href: '/work/leads/new', show: leadsOn },
     { done: d.members > 1, label: 'Invite your team', href: '/team', show: true },
-    { done: custom.length > 0, label: 'Track what is special about your business (modules and fields)', href: '/builder/home', show: true },
+    { done: custom.length > 0, label: 'Set up the records your business tracks', href: '/builder/home', show: true },
   ].filter(x => x.show) : [];
   const todo = steps.filter(x => !x.done);
+  const most = Math.max(1, ...stages.map(st => counts?.[st] ?? 0));
 
-  return (
-    <div className="stack" style={{ gap: 20 }}>
-      {/* Executive Header */}
-      <div className="top dashboard-intro" style={{ alignItems: 'center' }}>
-        <div>
-          <span className="eyebrow">{businessName}</span>
-          <h1 style={{ margin: '4px 0 4px', fontSize: 28, letterSpacing: '-0.02em' }}>{me ? `Welcome back, ${me}` : 'Dashboard'}</h1>
-          <p className="muted" style={{ margin: 0 }}>
-            {d.open_tasks === 0 && d.my_leads === 0
-              ? 'Your workspace is clear and ready.'
-              : `${d.open_tasks} open follow-up${d.open_tasks === 1 ? '' : 's'}${d.overdue_tasks ? ` · ${d.overdue_tasks} overdue` : ''} · ${d.my_leads} lead${d.my_leads === 1 ? '' : 's'} assigned to you.`}
-          </p>
-        </div>
-        <nav className="quick" aria-label="Quick actions" style={{ margin: 0 }}>
-          {leadsOn && <Link className="btn primary" href="/work/leads/new">+ New Lead</Link>}
-          <Link className="btn" href="/work/deals">Deals Pipeline</Link>
-          {apptOn && <Link className="btn" href="/work/appointments/new">+ Book appointment</Link>}
-          {billingOn && <Link className="btn" href="/work/billing/new">+ New invoice</Link>}
-          {custom.map(m => <Link key={m.key} className="btn" href={`/work/${m.key}/new`}>+ {m.label}</Link>)}
-        </nav>
+  return <div className="stack">
+    <PageHeader title="Home" description={me ? `Signed in as ${me}` : undefined} actions={<nav className="row" aria-label="Quick actions">
+      {apptOn && <Link className="btn" href="/work/appointments/new">Book appointment</Link>}
+      {leadsOn && <Link className="btn primary" href="/work/leads/new">New lead</Link>}
+    </nav>} />
+
+    <div className="figures">
+      <Figure href="/tasks?view=overdue" label="Overdue follow-ups" value={d.overdue_tasks} note={d.overdue_tasks > 0 ? 'Past their due date' : 'Nothing overdue'} late={d.overdue_tasks > 0} />
+      <Figure href="/tasks" label="Open follow-ups" value={d.open_tasks} note="Assigned to you" />
+      {leadsOn && <Figure href="/work/leads?assignee=me" label="My leads" value={d.my_leads} note={`Out of ${d.leads_total}`} />}
+      {leadsOn && <Figure href="/work/leads?assignee=unassigned" label="Unassigned leads" value={d.unassigned_leads} note={d.unassigned_leads > 0 ? 'Waiting for an owner' : 'Every lead has an owner'} />}
+    </div>
+
+    {todo.length > 0 && <Card title="Finish setting up"><ul className="list">{todo.map(x => <li key={x.label} className="row between"><Link href={x.href}>{x.label}</Link><Icon name="next" size={16} /></li>)}</ul></Card>}
+
+    <div className="home">
+      <div className="stack">
+        <Card title="Follow-ups" action={<All href="/tasks">{d.open_tasks > d.tasks.length ? `View all ${d.open_tasks}` : 'View all'}</All>}>
+          {d.tasks.length === 0 ? <p className="muted">No open follow-ups. Add one from any lead.</p>
+            : <ul className="list">{d.tasks.map(t => <li key={t.id} className="task">
+              <div className="task-main"><Link href={`/work/leads/${t.lead_id}`}><strong>{t.title}</strong></Link><span className="muted">{t.lead ? `${t.lead}, ` : ''}<span className={t.overdue ? 'due late' : undefined}>{t.overdue ? 'Overdue' : 'due'} {fmtDate(t.due)}</span></span></div>
+              <TaskDone taskId={t.id} title={t.title} /></li>)}</ul>}
+        </Card>
+        {leadsOn && <Card title="My recent leads" action={<All href="/work/leads?assignee=me">View all</All>}>
+          {d.leads.length === 0 ? <p className="muted">No leads are assigned to you.{d.unassigned_leads > 0 && <> <Link href="/work/leads?assignee=unassigned">See {n(d.unassigned_leads, 'unassigned lead')}</Link></>}</p>
+            : <ul className="list">{d.leads.map(l => <li key={l.id} className="row between"><Link href={`/work/leads/${l.id}`}><strong>{l.name}</strong></Link><span className="badge">{l.stage}</span></li>)}</ul>}
+        </Card>}
       </div>
-
-      {/* 4-Card Executive KPI Strip */}
-      <div className="kpi-grid">
-        <Link href="/work/leads" className="kpi-card">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">Total Leads</span>
-            <span className="badge done">Active</span>
-          </div>
-          <div className="kpi-value">{d.leads_total}</div>
-          <span className="muted" style={{ fontSize: 12 }}>{d.unassigned_leads} unassigned in queue</span>
-        </Link>
-
-        <Link href="/work/leads" className="kpi-card">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">My Assigned Leads</span>
-            <span className="badge">Owned</span>
-          </div>
-          <div className="kpi-value">{d.my_leads}</div>
-          <span className="muted" style={{ fontSize: 12 }}>View board & follow-ups</span>
-        </Link>
-
-        <Link href="/tasks" className="kpi-card">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">Open Follow-ups</span>
-            <span className="badge">{d.open_tasks === 0 ? 'Clear' : 'Due'}</span>
-          </div>
-          <div className="kpi-value">{d.open_tasks}</div>
-          <span className="muted" style={{ fontSize: 12 }}>Tasks scheduled across leads</span>
-        </Link>
-
-        <Link href="/tasks" className="kpi-card">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <span className="kpi-label">Overdue Alerts</span>
-            <span className={`badge ${d.overdue_tasks > 0 ? 'late' : 'done'}`}>{d.overdue_tasks > 0 ? 'Action needed' : 'On track'}</span>
-          </div>
-          <div className={`kpi-value ${d.overdue_tasks > 0 ? 'danger-text' : 'success-text'}`}>{d.overdue_tasks}</div>
-          <span className="muted" style={{ fontSize: 12 }}>{d.unread} unread notification{d.unread === 1 ? '' : 's'}</span>
-        </Link>
-      </div>
-
-      {/* Visual Multi-Stage Active Sales Pipeline */}
-      {manager && counts && stages.length > 0 && (
-        <Card title="Active Sales Pipeline" description="Click any stage to filter leads in that stage.">
-          <div className="pipeline-summary">
-            {stages.map((st) => (
-                <Link
-                  key={st}
-                  href={`/work/leads?stage=${encodeURIComponent(st)}`}
-                  className={`pipeline-stage${(counts[st] ?? 0) > 0 ? ' has-leads' : ''}`}
-                >
-                  <div className="pipeline-stage-name">{st}</div>
-                  <div className="pipeline-stage-count">{counts[st] ?? 0}</div>
-                  <div className="pipeline-stage-caption">Leads</div>
-                </Link>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {todo.length > 0 && (
-        <Card title="Get started" description="Complete these quick steps to finish setting up your workspace.">
-          <ol className="stack" style={{ gap: 8, margin: 0, paddingLeft: 20 }}>
-            {steps.map(x => (
-              <li key={x.label} style={x.done ? { textDecoration: 'line-through', opacity: 0.55 } : undefined}>
-                {x.done ? x.label : <Link href={x.href} style={{ fontWeight: 600 }}>{x.label}</Link>}
-              </li>
-            ))}
-          </ol>
-        </Card>
-      )}
-
-      {/* Main 2-Column Workspace Grid */}
-      <div className="grid home-sections">
-        <Card title="My Follow-ups" description="Open tasks assigned to you, soonest first.">
-          {d.tasks.length === 0 ? (
-            <p className="muted">{leadsOn ? 'You are all caught up. New follow-ups from leads appear here.' : 'No tasks.'}</p>
-          ) : (
-            <ul className="plain stack" style={{ gap: 12 }}>
-              {d.tasks.map(t => (
-                <li key={t.id} style={{ paddingBottom: 10, borderBottom: '1px solid #f1effa' }}>
-                  <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span>
-                      <Link href={`/work/leads/${t.lead_id}`}><strong>{t.title}</strong></Link>
-                      {t.lead ? <span className="muted"> · {t.lead}</span> : null}
-                    </span>
-                    <span className={`badge ${t.overdue ? 'late' : ''}`}>{t.overdue ? 'Overdue ' : 'Due '}{fmtDate(t.due)}</span>
-                  </div>
-                  <TaskDone taskId={t.id} title={t.title} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {d.open_tasks > d.tasks.length && <p className="muted" style={{ marginBottom: 0 }}><Link href="/tasks">See all {d.open_tasks}</Link></p>}
-        </Card>
-
-        {leadsOn && (
-          <Card title="My Leads" description="Leads assigned to you, most recently updated first.">
-            {d.leads.length === 0 ? (
-              <p className="muted">
-                No leads are assigned to you yet.
-                {d.unassigned_leads > 0 ? <> There {d.unassigned_leads === 1 ? 'is' : 'are'} {d.unassigned_leads} unassigned lead{d.unassigned_leads === 1 ? '' : 's'}: <Link href="/work/leads?assignee=unassigned">take a look</Link>.</> : null}
-              </p>
-            ) : (
-              <ul className="plain stack" style={{ gap: 10 }}>
-                {d.leads.map(l => (
-                  <li key={l.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', paddingBottom: 8, borderBottom: '1px solid #f1effa' }}>
-                    <Link href={`/work/leads/${l.id}`}><strong>{l.name}</strong></Link>
-                    <span className="badge">{l.stage}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p style={{ marginBottom: 0, marginTop: 12 }}><Link href="/work/leads">All leads</Link> · <Link href="/work/leads/board">Kanban Board</Link></p>
-          </Card>
-        )}
-
-        {d.appointments_enabled && apptOn && (
-          <Card title="Today's Appointments" description={manager ? 'Everyone’s appointments today.' : 'Your appointments today.'}>
-            {d.appointments.length === 0 ? (
-              <p className="muted">No appointments today.</p>
-            ) : (
-              <ul className="plain stack" style={{ gap: 8 }}>
-                {d.appointments.map(a => (
-                  <li key={a.id} className="row" style={{ justifyContent: 'space-between' }}>
-                    <Link href={`/work/appointments/${a.id}`}><strong>{fmtTime(a.starts_at, tz)}</strong> {a.type}{a.contact ? ` · ${a.contact}` : ''}</Link>
-                    <span className="badge done">{a.status}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p style={{ marginBottom: 0 }}><Link href="/work/appointments">Open calendar</Link></p>
-          </Card>
-        )}
-
-        <Card title={`Real-Time Alerts${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app only · Assignments, overdue follow-ups and automations.">
-          {d.notifications.length === 0 ? (
-            <p className="muted">Nothing new right now.</p>
-          ) : (
-            <ul className="plain stack" style={{ gap: 10 }}>
-              {d.notifications.map(n => (
-                <li key={n.id} style={{ paddingBottom: 8, borderBottom: '1px solid #f1effa' }}>
-                  {n.link ? <Link href={n.link}><strong>{n.title}</strong></Link> : <strong>{n.title}</strong>}
-                  {n.body && <span className="muted"> · {n.body}</span>}
-                  <div className="muted" style={{ fontSize: 11, marginTop: 2 }}><LocalTime iso={n.created_at} /></div>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p style={{ marginBottom: 0, marginTop: 12 }}><Link href="/notifications">Open notification center</Link></p>
+      <div className="stack">
+        {d.appointments_enabled && apptOn && <Card title="Appointments today" action={<All href="/work/appointments">Open calendar</All>}>
+          {d.appointments.length === 0 ? <p className="muted">No appointments today.</p>
+            : <ul className="list">{d.appointments.map(a => <li key={a.id} className="row between"><Link href={`/work/appointments/${a.id}`}><strong className="num">{fmtTime(a.starts_at, tz)}</strong> {a.type}{a.contact ? ` with ${a.contact}` : ''}</Link><span className="badge">{a.status}</span></li>)}</ul>}
+        </Card>}
+        {manager && counts && stages.length > 0 && <Card title="Leads by stage" action={<All href="/work/leads/board">Open board</All>}>
+          <div className="stages">{stages.map(st => { const c = counts[st] ?? 0; return <Link key={st} href={`/work/leads?stage=${encodeURIComponent(st)}`}><span>{st}</span><span className="track"><span className="bar" style={{ width: `${(c / most) * 100}%` }} /></span><span className="n">{c}</span></Link>; })}</div>
+        </Card>}
+        <Card title={d.unread ? `Notifications (${d.unread} new)` : 'Notifications'} description="In-app only" action={<All href="/notifications">View all</All>}>
+          {d.notifications.length === 0 ? <p className="muted">No new notifications.</p>
+            : <ul className="list">{d.notifications.map(x => <li key={x.id}>{x.link ? <Link href={x.link}><strong>{x.title}</strong></Link> : <strong>{x.title}</strong>}<div className="muted small">{x.body && `${x.body}, `}<LocalTime iso={x.created_at} /></div></li>)}</ul>}
         </Card>
       </div>
     </div>
-  );
+  </div>;
 }

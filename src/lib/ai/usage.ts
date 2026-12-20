@@ -5,5 +5,5 @@ export function estimateCost(inputTokens: number, outputTokens: number, prices: 
   const v = (inputTokens / 1e6) * (prices.input_per_mtok ?? 0) + (outputTokens / 1e6) * (prices.output_per_mtok ?? 0);
   return Math.round(v * 10000) / 10000;
 }
-export const fmtCost = (v: number | null, cur: string) => (v === null ? '—' : `${cur} ${v.toFixed(v < 1 ? 4 : 2)}`);
+export const fmtCost = (v: number | null, cur: string) => (v === null ? 'not set' : `${cur} ${v.toFixed(v < 1 ? 4 : 2)}`);
 export const pct = (used: number, limit: number | null) => (limit ? Math.min(100, Math.round((used / limit) * 100)) : null);

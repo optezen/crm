@@ -113,13 +113,13 @@ test('[browser][desktop] preview with a wait and an external message: waits are 
 });
 
 test('[browser][desktop] Optezen AI panel: honest when not set up; when set up, a drafted automation opens on the canvas for editing (network mocked)', async () => {
-  let r = await open(); await r.page.getByRole('button', { name: 'Ask Optezen AI' }).click(); assert.ok(await r.page.getByText('Optezen AI is not set up on this deployment.').isVisible()); assert.equal(await r.page.getByRole('button', { name: 'Draft with Optezen AI' }).count(), 0); await r.close();
+  let r = await open(); await r.page.getByRole('button', { name: 'Assistant' }).click(); assert.ok(await r.page.getByText('The assistant is not set up.').isVisible()); assert.equal(await r.page.getByRole('button', { name: 'Draft', exact: true }).count(), 0); await r.close();
   r = await open('?ai=1'); const { page } = r; const bodies = [];
   await page.route('**/api/ai/stream', async route => { bodies.push(JSON.parse(route.request().postData())); const ev = [{ type: 'start', conversationId: '11111111-1111-4111-8111-111111111111' }, { type: 'text', text: 'Here is a draft.' },
     { type: 'done', conversationId: '11111111-1111-4111-8111-111111111111', text: 'Here is a draft you can edit.', replayed: false, plans: [], proposals: [{ id: '22222222-2222-4222-8222-222222222222', kind: 'workflow', title: 'Call new website leads', status: 'pending', payload: { summary: 'Assigns the lead and creates a call task.', preview: ['When a lead is created', '1. Assign in rotation'] } }] }];
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: ev.map(e => `data: ${JSON.stringify(e)}\n\n`).join('') }); });
-  await page.getByRole('button', { name: 'Ask Optezen AI' }).click(); const p = page.locator('#wfs-right'); assert.ok(await p.getByRole('button', { name: 'Draft with Optezen AI' }).isDisabled());
-  await p.getByLabel('What should this automation do?').fill('When a website lead arrives, call them tomorrow'); await p.getByRole('button', { name: 'Draft with Optezen AI' }).click();
+  await page.getByRole('button', { name: 'Assistant' }).click(); const p = page.locator('#wfs-right'); assert.ok(await p.getByRole('button', { name: 'Draft', exact: true }).isDisabled());
+  await p.getByLabel('What should this automation do?').fill('When a website lead arrives, call them tomorrow'); await p.getByRole('button', { name: 'Draft', exact: true }).click();
   const prop = p.getByRole('group', { name: 'Proposed automation: Call new website leads' }); await prop.waitFor(); assert.equal(bodies[0].message, 'Create an automation: When a website lead arrives, call them tomorrow'); assert.equal(bodies[0].conversationId, null);
   assert.match(await prop.innerText(), /Assigns the lead and creates a call task/); assert.equal(await prop.getByRole('link', { name: 'Open on the canvas to edit' }).getAttribute('href'), '/automations/new?proposal=22222222-2222-4222-8222-222222222222');
   assert.match(await prop.innerText(), /Opening this replaces what is on the canvas now/, 'warns that unsaved work would be replaced'); await r.close();
@@ -131,7 +131,7 @@ test('[browser][phone 390x844] fits without sideways scrolling, readable, the ca
   assert.ok(c.height >= 330, `canvas is ${Math.round(c.height)}px tall in normal mode`); assert.ok(inside(await box(nodes(page).first()), c), 'the first step fits the screen width');
   for (const name of ['Steps', 'Save draft', 'Full screen', 'Fit to view']) assert.ok((await box(page.getByRole('button', { name, exact: true }))).height >= 44, `${name} is at least 44px tall`);
   const more = page.locator('.wfs-more summary'); assert.ok((await box(more)).height >= 44, 'More is at least 44px tall');
-  await more.tap(); for (const name of ['Preview', 'Ask Optezen AI', 'Publish', 'Undo']) assert.ok((await box(page.getByRole('button', { name, exact: true }))).height >= 44, `${name} (More menu) is at least 44px tall`);
+  await more.tap(); for (const name of ['Preview', 'Assistant', 'Publish', 'Undo']) assert.ok((await box(page.getByRole('button', { name, exact: true }))).height >= 44, `${name} (More menu) is at least 44px tall`);
   await more.tap();
   await nodes(page).first().tap(); const right = page.locator('#wfs-right'); assert.ok(await right.isVisible()); const rb = await box(right); assert.ok(rb.x >= 0 && rb.x + rb.width <= PHONE.width && rb.y >= 0 && rb.y + rb.height <= PHONE.height, 'the details sheet stays on screen');
   assert.ok((await noScroll()) <= 0); await right.getByRole('button', { name: 'Close' }).tap(); assert.ok(!(await right.isVisible()));
@@ -145,7 +145,7 @@ test('[browser][accessibility] no serious axe violations: desktop with details o
   let r = await open(); await nodes(r.page).nth(2).click(); await r.page.getByRole('button', { name: 'Steps', exact: true }).click(); assert.deepEqual(await axe(r.page), [], 'desktop: library + details open'); await r.close();
   r = await open(); await r.page.getByRole('button', { name: 'Preview', exact: true }).click(); await r.page.locator('#wfs-right').getByRole('button', { name: 'Run preview' }).click(); assert.deepEqual(await axe(r.page), [], 'desktop: preview result'); await r.close();
   r = await open('?v=blank'); await r.page.getByRole('button', { name: /Go to step 2/ }).click(); assert.deepEqual(await axe(r.page), [], 'desktop: validation errors'); await r.close();
-  r = await open('?ai=1'); await r.page.getByRole('button', { name: 'Ask Optezen AI' }).click(); assert.deepEqual(await axe(r.page), [], 'desktop: AI panel'); await r.close();
+  r = await open('?ai=1'); await r.page.getByRole('button', { name: 'Assistant' }).click(); assert.deepEqual(await axe(r.page), [], 'desktop: AI panel'); await r.close();
   r = await open('?v=long', PHONE, { touch: true }); await nodes(r.page).first().tap(); assert.deepEqual(await axe(r.page), [], 'phone: details sheet'); await r.close();
 });
 

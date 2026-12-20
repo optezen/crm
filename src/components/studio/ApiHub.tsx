@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { Card } from '../ui/Card';
 import { createApiKeyAction, revokeApiKeyAction, toggleWebhookAction } from '../../app/(app)/builder/api/actions';
 
 export function ApiHub({
   keys,
   webhooks,
+  addWebhook,
 }: {
+  addWebhook: ReactNode;
   keys: { id: string; name: string; key_prefix: string; active: boolean; created_at: string }[];
   webhooks: { id: string; name: string; target_url: string; events: string[]; active: boolean }[];
 }) {
@@ -30,81 +33,18 @@ export function ApiHub({
     });
   }
 
-  return (
-    <div className="stack" style={{ gap: 16 }}>
-      <div className="card stack">
-        <h2 style={{ margin: 0, fontSize: 16 }}>API Keys</h2>
-        <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-          Generate hashed API keys for external integrations. The full secret is shown once on creation.
-        </p>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <input
-            className="input"
-            value={keyName}
-            onChange={(e) => setKeyName(e.target.value)}
-            placeholder="Key name (e.g. Zapier Production)"
-            style={{ flex: 1, minWidth: 220 }}
-          />
-          <button type="button" className="btn primary" disabled={isPending || !keyName.trim()} onClick={handleCreateKey}>
-            + Generate API Key
-          </button>
-        </div>
-        {err && <div className="notice" role="alert">{err}</div>}
-        {revealed && (
-          <div className="notice" role="status">
-            <strong>Copy your API key now (shown once):</strong>
-            <div style={{ marginTop: 6, wordBreak: 'break-all', fontFamily: 'monospace', fontSize: 13 }}>{revealed}</div>
-          </div>
-        )}
-        {keys.length > 0 && (
-          <div className="stack" style={{ gap: 8 }}>
-            {keys.map((k) => (
-              <div key={k.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-                <div>
-                  <strong>{k.name}</strong> · <code>{k.key_prefix}…</code>
-                </div>
-                <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                  <span className={`badge ${k.active ? 'done' : 'late'}`}>{k.active ? 'Active' : 'Revoked'}</span>
-                  {k.active && (
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={isPending}
-                      onClick={() => startTransition(async () => { await revokeApiKeyAction(k.id); router.refresh(); })}
-                    >
-                      Revoke
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="card stack">
-        <h2 style={{ margin: 0, fontSize: 16 }}>Outgoing Webhooks ({webhooks.length})</h2>
-        {webhooks.length === 0 ? (
-          <p className="muted" style={{ margin: 0, fontSize: 13 }}>No webhooks registered yet. Add an HTTPS endpoint below.</p>
-        ) : (
-          webhooks.map((w) => (
-            <div key={w.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-              <div>
-                <strong>{w.name}</strong>
-                <div className="muted" style={{ fontSize: 12 }}>{w.target_url} · {w.events.join(', ')}</div>
-              </div>
-              <button
-                type="button"
-                className="btn"
-                disabled={isPending}
-                onClick={() => startTransition(async () => { await toggleWebhookAction(w.id, !w.active); router.refresh(); })}
-              >
-                {w.active ? 'Pause' : 'Enable'}
-              </button>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-  );
+  return <div className="stack">
+    <Card title="API keys" description="The full key is shown once, when you create it.">
+      <form className="inline" onSubmit={e => { e.preventDefault(); handleCreateKey(); }}><div className="field"><label htmlFor="key-name">New key name</label><input id="key-name" className="input" value={keyName} onChange={e => setKeyName(e.target.value)} /></div>
+        <button className="btn" disabled={isPending || !keyName.trim()}>Create key</button></form>
+      {err && <p className="err" role="alert">{err}</p>}
+      {revealed && <div className="notice" role="status"><strong>Copy this key now. It will not be shown again.</strong><code style={{ overflowWrap: 'anywhere' }}>{revealed}</code></div>}
+      {keys.map(k => <div key={k.id} className="listrow"><div className="row"><strong>{k.name}</strong><code className="muted">{k.key_prefix}…</code><span className={`badge ${k.active ? 'ok' : ''}`}>{k.active ? 'Active' : 'Revoked'}</span></div>
+        {k.active && <button type="button" className="btn sm" disabled={isPending} onClick={() => startTransition(async () => { await revokeApiKeyAction(k.id); router.refresh(); })}>Revoke</button>}</div>)}
+    </Card>
+    <Card title="Webhooks" description="Optezen sends events to these addresses." action={addWebhook}>
+      {webhooks.length === 0 ? <p className="muted">No webhooks yet.</p> : webhooks.map(w => <div key={w.id} className="listrow"><div style={{ minWidth: 0 }}><div className="row"><strong>{w.name}</strong><span className={`badge ${w.active ? 'ok' : ''}`}>{w.active ? 'Active' : 'Paused'}</span></div><div className="muted small" style={{ overflowWrap: 'anywhere' }}>{w.target_url}</div><div className="muted small">Events: {w.events.join(', ')}</div></div>
+        <button type="button" className="btn sm" disabled={isPending} onClick={() => startTransition(async () => { await toggleWebhookAction(w.id, !w.active); router.refresh(); })}>{w.active ? 'Pause' : 'Turn on'}</button></div>)}
+    </Card>
+  </div>;
 }

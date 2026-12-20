@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { applyProposalAction, deleteConversationAction, listConversationsAction, loadConversationAction, type ConversationRow, type ProposalView, type StoredMessage } from '../app/(app)/assistant/actions';
+import { Icon } from './ui/Icon';
 import { PlanCard } from './PlanCard';
 import { useVoice, voiceSupported } from './useVoice';
 import { emptyTurn, readTurn, type UiTurn } from '../lib/ai/clientStream';
@@ -18,7 +19,7 @@ function Proposal({ p, onChange }: { p: ProposalView; onChange: (p: ProposalView
   const act = (step: Parameters<typeof applyProposalAction>[1], confirmText?: string) => { if (confirmText && !confirm(confirmText)) return; start(async () => { const r = await applyProposalAction(p.id, step); setNote({ ok: r.ok, text: (r.ok ? r.message : r.error) ?? '' }); if (r.ok && r.status) { onChange({ ...p, status: r.status }); router.refresh(); } }); };
   const lines = p.kind === 'operation' ? pay.preview ?? [] : p.kind === 'module_config' ? pay.diff ?? [] : p.kind === 'dashboard' ? ((pay.preview as unknown as { title: string; type: string; definition: string }[] | undefined) ?? []).map(w => `${w.title} (${w.type}): ${w.definition}`) : (pay.preview as string[] | undefined) ?? [];
   return <div className="ai-proposal" role="group" aria-label={`Proposal: ${p.title}`}>
-    <div className="row"><strong>{p.kind === 'module_config' ? 'Workspace change' : p.kind === 'dashboard' ? 'Dashboard' : p.kind === 'operation' ? 'Change to confirm' : 'Automation'}: {p.title}</strong><span className={`badge ${p.status === 'rejected' ? 'done' : p.status === 'pending' ? 'late' : ''}`}>{STATUS[p.status] ?? p.status}</span></div>
+    <div className="row"><strong>{p.kind === 'module_config' ? 'Workspace change' : p.kind === 'dashboard' ? 'Dashboard' : p.kind === 'operation' ? 'Change to confirm' : 'Automation'}: {p.title}</strong><span className={`badge ${p.status === 'rejected' ? '' : p.status === 'pending' ? 'warn' : 'ok'}`}>{STATUS[p.status] ?? p.status}</span></div>
     {pay.summary && <p className="muted">{pay.summary}</p>}
     <ul>{lines.map(l => <li key={l}>{l}</li>)}</ul>
     {(pay.warnings ?? []).map(w => <p key={w} className="ai-warn">{w}</p>)}
@@ -26,8 +27,8 @@ function Proposal({ p, onChange }: { p: ProposalView; onChange: (p: ProposalView
       <button type="button" className="btn primary" disabled={pending} onClick={() => act(p.kind === 'dashboard' ? 'save_dashboard' : p.kind === 'operation' ? 'confirm' : 'save_draft', p.kind === 'operation' ? 'Apply this change now? It runs with your own permissions.' : undefined)}>{p.kind === 'dashboard' ? 'Approve: create dashboard' : p.kind === 'operation' ? 'Confirm' : 'Approve: save as draft'}</button>
       <button type="button" className="btn" disabled={pending} onClick={() => act('reject')}>Dismiss</button></div>}
     {p.status === 'draft_saved' && (p.kind === 'module_config'
-      ? <div className="row"><button type="button" className="btn primary" disabled={pending} onClick={() => act('publish', 'Publish this configuration now? It becomes live for everyone. You can roll back from the Builder history.')}>Publish now</button><a className="btn" href="/builder">Review in Builder</a><button type="button" className="btn" disabled={pending} onClick={() => act('reject')}>Dismiss</button></div>
-      : <div className="row"><button type="button" className="btn primary" disabled={pending} onClick={() => act('publish_enable', 'Publish and ENABLE this automation? It will run for new events as soon as the worker processes them.')}>Publish and enable</button><button type="button" className="btn" disabled={pending} onClick={() => act('publish_disabled')}>Publish, keep disabled</button><a className="btn" href="/automations">Open Automations</a></div>)}
+      ? <div className="row"><button type="button" className="btn primary" disabled={pending} onClick={() => act('publish', 'Publish this configuration now? It becomes live for everyone. You can roll back from Settings, Modules.')}>Publish now</button><a className="btn" href="/builder">Review in Settings</a><button type="button" className="btn" disabled={pending} onClick={() => act('reject')}>Dismiss</button></div>
+      : <div className="row"><button type="button" className="btn primary" disabled={pending} onClick={() => act('publish_enable', 'Publish this automation and turn it on? It runs for new events from now on.')}>Publish and turn on</button><button type="button" className="btn" disabled={pending} onClick={() => act('publish_disabled')}>Publish without turning on</button><a className="btn" href="/automations">Open Automations</a></div>)}
     {p.kind !== 'operation' && ((p.kind === 'workflow' && ['pending', 'draft_saved'].includes(p.status)) || (p.kind === 'dashboard' && p.status === 'pending') || (p.kind === 'module_config' && p.status === 'draft_saved')) &&
       <div className="row"><Link className="btn" href={p.kind === 'workflow' ? `/automations/new?proposal=${p.id}` : p.kind === 'dashboard' ? `/dashboards/new?proposal=${p.id}` : '/builder/forms'}>{p.kind === 'workflow' ? 'Review and edit on the canvas' : p.kind === 'dashboard' ? 'Review and edit in the dashboard editor' : 'Open in the form builder'}</Link></div>}
     {note && <p role={note.ok ? 'status' : 'alert'} className={note.ok ? 'ok' : 'err'}>{note.text}</p>}
@@ -70,35 +71,34 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const examples = admin ? ['Which leads are unassigned?', 'What tasks are overdue?', 'Create a Vehicles module with Registration Number and Status', 'When a website lead arrives, assign it round-robin and create a call task for tomorrow'] : ['Which leads are assigned to me?', 'What are my pending tasks?', 'List my team'];
 
   return <>
-    <button type="button" className="btn ai-launch" onClick={() => setOpen(true)} aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}>Ask Optezen</button>
-    {open && <aside className="ai-panel" role="dialog" aria-label="Optezen AI assistant">
-      <header className="ai-head"><div><strong>Optezen AI</strong><span className="muted" style={{ display: 'block', fontSize: 12 }}>Answers come from your workspace data. Changes need your approval.</span></div>
-        <div className="row"><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>
-          {convId && <button type="button" className="btn" aria-label="Delete this conversation" onClick={async () => { if (confirm('Delete this conversation?')) { await deleteConversationAction(convId); newChat(); setHistory(await listConversationsAction()); } }}>Delete</button>}
-          <button type="button" className="btn" aria-label="Close assistant" onClick={() => setOpen(false)}>✕</button></div></header>
+    <button type="button" className="btn quiet" onClick={() => setOpen(true)} title="Assistant (Ctrl + /)" aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}><Icon name="assistant" /><span className="lbl">Assistant</span></button>
+    {open && <aside className="ai-panel" role="dialog" aria-label="Assistant">
+      <header className="ai-head"><h2>Assistant</h2><button type="button" className="btn quiet icon-only" aria-label="Close assistant" onClick={() => setOpen(false)}><Icon name="close" /></button>
+        <div className="row" style={{ flexBasis: '100%', flexWrap: 'nowrap' }}><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>
+          {convId && <button type="button" className="btn" aria-label="Delete this conversation" onClick={async () => { if (confirm('Delete this conversation?')) { await deleteConversationAction(convId); newChat(); setHistory(await listConversationsAction()); } }}>Delete</button>}</div></header>
       <div className="ai-body" aria-live="polite">
-        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY), so the assistant is switched off. The rest of Optezen works normally.</div>}
-        {available && msgs.length === 0 && !busy && <div className="stack"><p className="muted">Ask about your leads, tasks, team, modules, records, connections and automations. Try:</p>
+        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY), so the assistant is off.</div>}
+        {available && msgs.length === 0 && !busy && <div className="stack"><p className="muted">Ask about your workspace, or describe a change you want. For example:</p>
           {examples.map(x => <button key={x} type="button" className="btn ai-example" onClick={() => send(x)}>{x}</button>)}
-          <p className="muted" style={{ fontSize: 12 }}>I only see what your role allows, and I never publish anything without your explicit approval.</p></div>}
+          <p className="muted small">The assistant sees only what your role allows. Nothing changes until you approve it.</p></div>}
         {msgs.map((m, i) => <div key={m.id} className={`ai-msg ${m.role}`}><div className="ai-bubble">{m.text}</div>{(m.plans ?? []).map(pl => <PlanCard key={pl.plan.id} initial={pl} />)}{m.proposals.map(p => <Proposal key={p.id} p={p} onChange={np => patch(i, np)} />)}</div>)}
         {busy && <div className="ai-msg assistant" role="status" aria-live="polite"><div className="ai-bubble">{live?.text || <span className="muted">{live?.tools.length ? '' : 'Thinking…'}</span>}
-          {live?.tools.map((t, i) => <div key={i} className="muted" style={{ fontSize: 12 }}>{t.state === 'running' ? '⏳' : t.state === 'done' ? '✓' : '⚠'} {t.label}{t.state === 'running' ? '…' : ''}</div>)}</div></div>}
+          {live?.tools.map((t, i) => <div key={i} className="muted small">{t.label}{t.state === 'running' ? '…' : t.state === 'done' ? ': done' : ': failed'}</div>)}</div></div>}
         {err && <div className="notice" role="alert"><strong>{err.code === 'cancelled' ? 'Cancelled' : err.code === 'interrupted' ? 'Connection interrupted' : err.code === 'budget' ? 'Usage limit reached' : err.code === 'not_configured' ? 'AI is not configured' : 'The assistant could not answer'}</strong>{err.message}
           {last && !['budget', 'not_configured', 'invalid_message', 'not_found', 'cancelled'].includes(err.code) && <div style={{ marginTop: 8 }}><button type="button" className="btn" disabled={busy} onClick={() => send(last, true)}>Try again</button></div>}</div>}
         <div ref={end} />
       </div>
       <form className="ai-compose" onSubmit={e => { e.preventDefault(); send(text); }}>
         <label className="sr-only" htmlFor="ai-input">Message</label>
-        {mic.state === 'recording' && <div className="row" role="status" style={{ gap: 8 }}><span aria-hidden style={{ color: '#b42318' }}>●</span> Recording… {mic.seconds}s of {mic.maxSeconds}s
+        {mic.state === 'recording' && <div className="row" role="status" style={{ gap: 8 }}>Recording… {mic.seconds}s of {mic.maxSeconds}s
           <button type="button" className="btn primary" onClick={mic.stop}>Stop and transcribe</button><button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
         {(mic.state === 'requesting' || mic.state === 'transcribing') && <div className="row" role="status" style={{ gap: 8 }}>{mic.state === 'requesting' ? 'Waiting for microphone permission…' : 'Transcribing…'}<button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
         {mic.error && <p className="err" role="alert">{mic.error} <button type="button" className="btn" onClick={mic.clearError}>Dismiss</button></p>}
-        <textarea id="ai-input" ref={box} className="input" rows={2} maxLength={4000} placeholder={available ? 'Type or speak what you want. Review the text before sending.' : 'AI is not configured'} disabled={!available || busy} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+        <textarea id="ai-input" ref={box} className="input" rows={2} maxLength={4000} placeholder={available ? 'Ask a question or describe a change' : 'AI is not configured'} disabled={!available || busy} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="row" style={{ gap: 8 }}>
-          {canVoice && <button type="button" className="btn" aria-label="Speak your request" disabled={!available || busy || mic.state !== 'idle'} onClick={mic.start}>🎤 Speak</button>}
+          {canVoice && <button type="button" className="btn" aria-label="Speak your request" disabled={!available || busy || mic.state !== 'idle'} onClick={mic.start}><Icon name="mic" size={16} />Speak</button>}
           {busy ? <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>Cancel</button> : <button className="btn primary" disabled={!available || !text.trim() || mic.state !== 'idle'}>Send</button>}</div>
-        {canVoice && <p className="muted" style={{ fontSize: 11, margin: 0 }}>Voice: your recording is sent to the transcription provider and is not saved by Optezen. You can edit the text before sending.</p>}
+        {canVoice && <p className="muted small">Recordings go to the transcription provider and are not saved by Optezen.</p>}
       </form>
     </aside>}
   </>;

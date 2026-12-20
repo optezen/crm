@@ -52,7 +52,7 @@ export interface ScheduledWorkflowRecord {
 export const DEFAULT_SCHEDULE_BRANCHES: WorkflowBranch[] = [
   {
     id: 'branch_hot',
-    label: 'IF Lead is New & Website',
+    label: 'New website leads',
     match_op: 'and',
     conditions: [
       { field: 'stage', op: 'eq', value: 'New' },
@@ -65,7 +65,7 @@ export const DEFAULT_SCHEDULE_BRANCHES: WorkflowBranch[] = [
   },
   {
     id: 'branch_else',
-    label: 'ELSE (All other matching records)',
+    label: 'Everything else',
     is_else: true,
     conditions: [],
     actions: [

@@ -3,10 +3,10 @@ import { notFound } from 'next/navigation';
 import { getCrmContext, leadsModuleActive } from '../../../../lib/crm/context';
 import { isManager, listLeads, listMembers, stageCounts } from '../../../../lib/crm/service';
 import { localDay, parseListParams } from '../../../../lib/crm/validate';
-import { LEAD_SOURCES, PAGE_SIZE, SOURCE_LABEL } from '../../../../lib/crm/types';
+import { PAGE_SIZE, SOURCE_LABEL } from '../../../../lib/crm/types';
 import { LeadsTable } from '../../../../components/crm/LeadsTable';
+import { LeadFilterBar } from '../../../../components/crm/LeadFilterBar';
 import { ModuleBar } from '../../../../components/crm/ModuleBar';
-import { Icon } from '../../../../components/ui/Icon';
 import { Menu } from '../../../../components/ui/Menu';
 import { Notice } from '../../../../components/ui/Notice';
 
@@ -34,10 +34,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   const sum = Object.values(counts.ok ? counts.value : {}).reduce((a, b) => a + b, 0);
   const sortHref = (k: 'name' | 'updated') => qs({ sort: k, dir: params.sort === k && params.dir === 'asc' ? null : params.dir === 'desc' && params.sort === k ? 'asc' : k === 'name' ? 'asc' : null, page: null });
   const exportHref = `/work/leads/export${qs({}).slice('/work/leads'.length)}`;
-  const advanced = [params.email, params.phone, params.followup, params.createdFrom, params.createdTo, params.updatedFrom, params.updatedTo].filter(Boolean).length;
   const sorted = SORTS.find(([, k, d]) => (params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc')) ?? SORTS[0]!;
-  const pick = (name: string, label: string, value: string | null | undefined, options: [string, string][]) => <div className="field"><label htmlFor={`f-${name}`}>{label}</label><select id={`f-${name}`} name={name} className="input" defaultValue={value ?? ''}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>;
-  const range = (title: string, from: string, to: string, a?: string | null, b?: string | null) => <fieldset><legend>{title}</legend><div className="inline" style={{ flexWrap: 'nowrap' }}><div className="field"><label htmlFor={`f-${from}`}>From</label><input id={`f-${from}`} className="input" type="date" name={from} defaultValue={a ?? ''} /></div><div className="field"><label htmlFor={`f-${to}`}>To</label><input id={`f-${to}`} className="input" type="date" name={to} defaultValue={b ?? ''} /></div></div></fieldset>;
   return <div className="stack">
     <ModuleBar title="Leads" meta={`${total} ${filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}`} view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link>{manager && <a className="btn" href={exportHref}>Export</a>}<Link className="btn primary" href="/work/leads/new">New lead</Link></>} />
 
@@ -48,27 +45,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
       {ctx.stages.map(s => <Link key={s} href={qs({ stage: s, page: null })} aria-current={params.stage === s ? 'page' : undefined}>{s}{counts.ok && <span>{counts.value[s] ?? 0}</span>}</Link>)}
     </nav>
 
-      <form method="get" className="toolbar" role="search" aria-label="Filter leads">
-        {params.stage && <input type="hidden" name="stage" value={params.stage} />}
-        {params.sort && params.sort !== 'created' && <input type="hidden" name="sort" value={params.sort} />}
-        {params.dir === 'asc' && <input type="hidden" name="dir" value="asc" />}
-        <input name="q" type="search" className="input" aria-label="Search leads" defaultValue={params.q} placeholder="Name, phone or email" />
-        <select name="assignee" className="input" aria-label="Owner" defaultValue={params.assignee ?? ''}>
-          <option value="">Any owner</option><option value="me">Me</option><option value="unassigned">Unassigned</option>
-          {members.filter(m => m.userId !== ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.email}</option>)}</select>
-        <select name="source" className="input" aria-label="Source" defaultValue={params.source ?? ''}><option value="">Any source</option>{LEAD_SOURCES.map(s => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</select>
-        <Menu align="left" panel summary={<><Icon name="filter" size={16} />More filters{advanced > 0 && ` (${advanced})`}</>}>
-          {pick('followup', 'Follow-ups', params.followup, [['', 'Any'], ['open', 'Has an open follow-up'], ['none', 'No open follow-up']])}
-          {pick('email', 'Email', params.email, [['', 'Any'], ['present', 'Has email'], ['missing', 'No visible email']])}
-          {pick('phone', 'Phone', params.phone, [['', 'Any'], ['present', 'Has phone'], ['missing', 'No visible phone']])}
-          {range('Created', 'createdFrom', 'createdTo', params.createdFrom, params.createdTo)}
-          {range('Modified', 'updatedFrom', 'updatedTo', params.updatedFrom, params.updatedTo)}
-          <span className="hint">Dates use the {ctx.timeZone} time zone.</span>
-          <button type="submit" className="btn primary">Apply filters</button>
-        </Menu>
-        <button type="submit" className="btn">Apply</button>
-        {filtered && <Link className="btn quiet" href="/work/leads">Clear</Link>}
-      </form>
+    <LeadFilterBar params={params} members={members} currentUserId={ctx.userId} timeZone={ctx.timeZone ?? 'UTC'} filtered={filtered} />
 
     {rows.length === 0
       ? <div className="empty-state card"><strong>{filtered ? 'No leads match these filters' : 'No leads yet'}</strong><p>{filtered ? 'Change the search or clear the filters.' : 'Add your first lead, or import a spreadsheet.'}</p>{filtered ? <Link className="btn" href="/work/leads">Clear filters</Link> : <Link className="btn primary" href="/work/leads/new">New lead</Link>}</div>

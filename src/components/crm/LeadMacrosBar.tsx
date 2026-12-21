@@ -13,9 +13,9 @@ export function LeadMacrosBar({ leadId }: { leadId: string }) {
     startTransition(async () => {
       const res = await runLeadMacroAction({ leadId, macroName: m.name });
       if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
-      setMsg({ ok: true, text: 'Note saved and follow-up added.' }); router.refresh();
+      setMsg({ ok: true, text: 'Note saved and to-do added.' }); router.refresh();
     });
   }
-  return <><Menu summary={isPending ? 'Saving…' : 'Log outcome'}><div className="menu-head">Adds a note and a follow-up</div>{LEAD_MACROS.map(m => <button key={m.name} type="button" disabled={isPending} onClick={e => { e.currentTarget.closest('details')!.open = false; trigger(m); }}>{m.label}</button>)}</Menu>
+  return <><Menu summary={isPending ? 'Saving…' : 'After a call'}><div className="menu-head">Adds a note and a to-do</div>{LEAD_MACROS.map(m => <button key={m.name} type="button" disabled={isPending} onClick={e => { e.currentTarget.closest('details')!.open = false; trigger(m); }}>{m.label}</button>)}</Menu>
     {msg && <span role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'ok' : 'err'}>{msg.text}</span>}</>;
 }

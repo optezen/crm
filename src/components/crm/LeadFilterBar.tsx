@@ -1,206 +1,71 @@
 'use client';
-
-import { useRef, useTransition } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '../ui/Icon';
-import { Menu } from '../ui/Menu';
 import { LEAD_SOURCES, SOURCE_LABEL, type LeadListParams } from '../../lib/crm/types';
+import { leadFilterCount } from '../../lib/crm/validate';
 
 type MemberOption = { userId: string; email: string };
+type Props = { params: LeadListParams; members: MemberOption[]; currentUserId: string; timeZone: string; stages: string[]; counts: Record<string, number> | null; children: ReactNode };
+type Ctx = { shown: boolean; toggle: () => void; n: number; q: string; formKey: string };
+const FilterCtx = createContext<Ctx | null>(null);
+const FORM = 'lead-filter-form';
 
-export function LeadFilterBar({
-  params,
-  members,
-  currentUserId,
-  timeZone,
-  filtered,
-}: {
-  params: LeadListParams;
-  members: MemberOption[];
-  currentUserId: string;
-  timeZone: string;
-  filtered: boolean;
-}) {
-  const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
-  const [isPending, startTransition] = useTransition();
+/** The Filters button and search box for the top of the list. They belong to the filter form, so a search keeps the ticked filters. */
+export function FilterTools() {
+  const c = useContext(FilterCtx); if (!c) return null;
+  return <>
+    <button type="button" className={`btn sm${c.shown ? ' on' : ''}`} onClick={c.toggle} aria-expanded={c.shown} aria-controls="lead-filters"><Icon name="filter" size={15} />Filters{c.n > 0 && <span className="count">{c.n}</span>}</button>
+    <span className="lt-search"><Icon name="search" size={15} /><input key={c.formKey} form={FORM} name="q" type="search" className="input" defaultValue={c.q} placeholder="Search name, phone or email" aria-label="Search leads" /></span>
+  </>;
+}
 
-  const advanced = [
-    params.email,
-    params.phone,
-    params.followup,
-    params.createdFrom,
-    params.createdTo,
-    params.updatedFrom,
-    params.updatedTo,
-  ].filter(Boolean).length;
+/** The lead list with a filter panel on its left, like a classic CRM. Ticking a box filters at once; typed boxes filter on Enter or Apply.
+ * The panel can be hidden (remembered in this browser); on a phone it starts hidden and opens from the Filters button. */
+export function LeadFilterBar({ params, members, currentUserId, timeZone, stages, counts, children }: Props) {
+  const router = useRouter(); const form = useRef<HTMLFormElement>(null); const [pending, start] = useTransition();
+  const [open, setOpen] = useState<'auto' | 'open' | 'closed'>('auto');
+  const [narrow, setNarrow] = useState(false); useEffect(() => { const m = matchMedia('(max-width: 860px)'); setNarrow(m.matches); const on = () => setNarrow(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
+  const shown = open === 'open' || (open === 'auto' && !narrow);
+  useEffect(() => { try { const v = localStorage.getItem('lead-filters'); if (v === 'closed' && matchMedia('(min-width: 861px)').matches) setOpen('closed'); } catch {} }, []);
+  const toggle = () => { const next = shown ? 'closed' : 'open'; setOpen(next); if (!narrow) try { localStorage.setItem('lead-filters', next); } catch {} };
+  const apply = () => { const f = form.current; if (!f) return; const u = new URLSearchParams(); for (const [k, v] of new FormData(f)) { const s = String(v).trim(); if (s) u.append(k, s); } const q = u.toString(); start(() => router.push(q ? `/work/leads?${q}` : '/work/leads')); };
+  const auto = { onChange: (e: React.ChangeEvent<HTMLElement>) => { if (!(e.target instanceof HTMLInputElement && ['search', 'text', 'date'].includes(e.target.type))) apply(); } };
+  const n = leadFilterCount(params), chosenStages = params.stages?.length ? params.stages : params.stage ? [params.stage] : [], chosenSources = params.sources?.length ? params.sources : params.source ? [params.source] : [];
+  /** One folding section; it starts open when it holds a chosen filter. */
+  const group = (title: string, active: number, body: ReactNode, first = false) => <details className="lf-group" open={first || active > 0}>
+    <summary><span>{title}</span>{active > 0 && <span className="count">{active}</span>}<Icon name="down" size={14} /></summary><div className="lf-opts">{body}</div></details>;
+  const radios = (name: string, title: string, value: string | null | undefined, options: [string, string][]) => group(title, value ? 1 : 0,
+    <fieldset><legend className="sr-only">{title}</legend>{options.map(([v, l]) => <label key={v} className="chk"><input type="radio" name={name} value={v} defaultChecked={(value ?? '') === v} />{l}</label>)}</fieldset>);
+  const range = (title: string, from: string, to: string, a?: string | null, b?: string | null) => group(title, (a ? 1 : 0) + (b ? 1 : 0), <div className="lf-dates">
+    <label>From<input className="input" type="date" name={from} defaultValue={a ?? ''} /></label><label>To<input className="input" type="date" name={to} defaultValue={b ?? ''} /></label></div>);
+  const key = JSON.stringify(params);
 
-  function applyFromForm() {
-    const form = formRef.current;
-    if (!form) return;
-    const fd = new FormData(form);
-    const u = new URLSearchParams();
-    for (const [k, v] of fd.entries()) {
-      const s = String(v).trim();
-      if (s) u.set(k, s);
-    }
-    const qs = u.toString();
-    startTransition(() => {
-      router.push(qs ? `/work/leads?${qs}` : '/work/leads');
-    });
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    applyFromForm();
-  }
-
-  const formKey = [
-    params.q,
-    params.stage,
-    params.source,
-    params.assignee,
-    params.email,
-    params.phone,
-    params.followup,
-    params.createdFrom,
-    params.createdTo,
-    params.updatedFrom,
-    params.updatedTo,
-    params.sort,
-    params.dir,
-  ].join('|');
-
-  const pick = (name: string, label: string, value: string | null | undefined, options: [string, string][]) => (
-    <div className="field">
-      <label htmlFor={`f-${name}`}>{label}</label>
-      <select id={`f-${name}`} name={name} className="input" defaultValue={value ?? ''}>
-        {options.map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </select>
+  return <FilterCtx.Provider value={{ shown, toggle, n, q: params.q ?? '', formKey: key }}>
+    <div className="lt-wrap" data-filters={open}>
+      <aside className="lt-filters" id="lead-filters" aria-label="Filters">
+        <form id={FORM} key={key} ref={form} method="get" action="/work/leads" role="search" aria-label="Filter leads" aria-busy={pending} onSubmit={e => { e.preventDefault(); apply(); }} {...auto}>
+          <div className="lf-head"><strong>Filter leads by</strong>{n > 0 && <Link className="small" href={`/work/leads${params.q ? `?q=${encodeURIComponent(params.q)}` : ''}`}>Clear all</Link>}</div>
+          {params.sort && params.sort !== 'created' && <input type="hidden" name="sort" value={params.sort} />}{params.dir === 'asc' && <input type="hidden" name="dir" value="asc" />}
+          {group('Stage', chosenStages.length, <fieldset><legend className="sr-only">Stage</legend>{stages.map(s => <label key={s} className="chk"><input type="checkbox" name="stage" value={s} defaultChecked={chosenStages.includes(s)} /><span className="grow">{s}</span>{counts && <span className="num">{counts[s] ?? 0}</span>}</label>)}</fieldset>, true)}
+          {radios('todo', 'Next to-do', params.todo, [['', 'Any time'], ['late', 'Late'], ['today', 'Today'], ['upcoming', 'Coming up']])}
+          {group('Owner', params.assignee ? 1 : 0, <><label className="sr-only" htmlFor="lf-owner">Owner</label><select id="lf-owner" name="assignee" className="input" defaultValue={params.assignee ?? ''}>
+            <option value="">Anyone</option><option value="me">Me</option><option value="unassigned">Nobody yet</option>{members.filter(m => m.userId !== currentUserId).map(m => <option key={m.userId} value={m.userId}>{m.email}</option>)}</select></>)}
+          {group('Source', chosenSources.length, <fieldset><legend className="sr-only">Source</legend>{LEAD_SOURCES.map(s => <label key={s} className="chk"><input type="checkbox" name="source" value={s} defaultChecked={chosenSources.includes(s)} />{SOURCE_LABEL[s]}</label>)}</fieldset>)}
+          {group('Tag', params.tag ? 1 : 0, <><label className="sr-only" htmlFor="lf-tag">Tag</label><input id="lf-tag" className="input" type="text" name="tag" defaultValue={params.tag ?? ''} maxLength={30} placeholder="For example VIP" /></>)}
+          {group('Campaign or ad', params.campaign ? 1 : 0, <><label className="sr-only" htmlFor="lf-camp">Campaign or ad</label><input id="lf-camp" className="input" type="text" name="campaign" defaultValue={params.campaign ?? ''} maxLength={80} placeholder="Part of the name" /></>)}
+          {radios('calls', 'Calls', params.calls, [['', 'Any'], ['never', 'Never called'], ['called', 'Called at least once']])}
+          {radios('followup', 'Has a to-do', params.followup, [['', 'Any'], ['open', 'Yes'], ['none', 'No']])}
+          {radios('converted', 'Became a deal', params.converted, [['', 'Any'], ['yes', 'Yes'], ['no', 'No']])}
+          {radios('phone', 'Phone number', params.phone, [['', 'Any'], ['present', 'Has one'], ['missing', 'None']])}
+          {radios('email', 'Email', params.email, [['', 'Any'], ['present', 'Has one'], ['missing', 'None']])}
+          {range('Date added', 'createdFrom', 'createdTo', params.createdFrom, params.createdTo)}
+          {range('Last changed', 'updatedFrom', 'updatedTo', params.updatedFrom, params.updatedTo)}
+          <div className="lf-foot"><button type="submit" className="btn primary sm" disabled={pending}>{pending ? 'Filtering' : 'Apply'}</button><span className="hint">Dates in {timeZone}</span></div>
+        </form>
+      </aside>
+      <div className="lt-main">{children}</div>
     </div>
-  );
-
-  const range = (title: string, from: string, to: string, a?: string | null, b?: string | null) => (
-    <fieldset>
-      <legend>{title}</legend>
-      <div className="inline" style={{ flexWrap: 'nowrap' }}>
-        <div className="field">
-          <label htmlFor={`f-${from}`}>From</label>
-          <input id={`f-${from}`} className="input" type="date" name={from} defaultValue={a ?? ''} />
-        </div>
-        <div className="field">
-          <label htmlFor={`f-${to}`}>To</label>
-          <input id={`f-${to}`} className="input" type="date" name={to} defaultValue={b ?? ''} />
-        </div>
-      </div>
-    </fieldset>
-  );
-
-  return (
-    <form
-      key={formKey}
-      ref={formRef}
-      method="get"
-      action="/work/leads"
-      onSubmit={handleSubmit}
-      className="toolbar"
-      role="search"
-      aria-label="Filter leads"
-      aria-busy={isPending}
-    >
-      {params.stage && <input type="hidden" name="stage" value={params.stage} />}
-      {params.sort && params.sort !== 'created' && <input type="hidden" name="sort" value={params.sort} />}
-      {params.dir === 'asc' && <input type="hidden" name="dir" value="asc" />}
-
-      <input
-        name="q"
-        type="search"
-        className="input"
-        aria-label="Search leads"
-        defaultValue={params.q}
-        placeholder="Name, phone or email"
-      />
-
-      <select
-        name="assignee"
-        className="input"
-        aria-label="Owner"
-        defaultValue={params.assignee ?? ''}
-        onChange={() => applyFromForm()}
-      >
-        <option value="">Any owner</option>
-        <option value="me">Me</option>
-        <option value="unassigned">Unassigned</option>
-        {members
-          .filter((m) => m.userId !== currentUserId)
-          .map((m) => (
-            <option key={m.userId} value={m.userId}>
-              {m.email}
-            </option>
-          ))}
-      </select>
-
-      <select
-        name="source"
-        className="input"
-        aria-label="Source"
-        defaultValue={params.source ?? ''}
-        onChange={() => applyFromForm()}
-      >
-        <option value="">Any source</option>
-        {LEAD_SOURCES.map((s) => (
-          <option key={s} value={s}>
-            {SOURCE_LABEL[s]}
-          </option>
-        ))}
-      </select>
-
-      <Menu
-        align="left"
-        panel
-        summary={
-          <>
-            <Icon name="filter" size={16} />
-            More filters{advanced > 0 && ` (${advanced})`}
-          </>
-        }
-      >
-        {pick('followup', 'Follow-ups', params.followup, [
-          ['', 'Any'],
-          ['open', 'Has an open follow-up'],
-          ['none', 'No open follow-up'],
-        ])}
-        {pick('email', 'Email', params.email, [
-          ['', 'Any'],
-          ['present', 'Has email'],
-          ['missing', 'No visible email'],
-        ])}
-        {pick('phone', 'Phone', params.phone, [
-          ['', 'Any'],
-          ['present', 'Has phone'],
-          ['missing', 'No visible phone'],
-        ])}
-        {range('Created', 'createdFrom', 'createdTo', params.createdFrom, params.createdTo)}
-        {range('Modified', 'updatedFrom', 'updatedTo', params.updatedFrom, params.updatedTo)}
-        <span className="hint">Dates use the {timeZone} time zone.</span>
-        <button type="submit" className="btn primary">
-          Apply filters
-        </button>
-      </Menu>
-
-      <button type="submit" className="btn" disabled={isPending}>
-        {isPending ? 'Filtering…' : 'Apply'}
-      </button>
-      {filtered && (
-        <Link className="btn quiet" href="/work/leads">
-          Clear
-        </Link>
-      )}
-    </form>
-  );
+  </FilterCtx.Provider>;
 }

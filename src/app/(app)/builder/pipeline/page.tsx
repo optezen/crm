@@ -17,7 +17,7 @@ export default async function PipelineStudioPage() {
   const published = ensureCore(s.config), draftCfg = draft.ok && draft.value ? ensureCore(draft.value) : null;
   const c: Record<string, number> = Object.fromEntries((counts.data ?? []).map(r => [r.stage as string, r.n as number]));
   return <div className="stack">
-    <PageHeader title="Pipeline" description="The stages a lead moves through." actions={<Link className="btn" href="/work/leads/board">Open board</Link>} />
+    <PageHeader title="Stages" description="The stages a lead moves through." actions={<Link className="btn" href="/work/leads/board">Open board</Link>} />
     <PipelineStudio key={`${meta.value.token}:${meta.value.published}`} published={published} draft={draftCfg} token={meta.value.token} publishedRev={meta.value.published} counts={c} />
   </div>;
 }

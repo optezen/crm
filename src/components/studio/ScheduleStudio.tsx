@@ -127,21 +127,21 @@ export function ScheduleStudio({
     }
   }
 
-  const ACTIONS: [BranchAction['type'], string][] = [['notify', 'Notify the team'], ['create_task', 'Create a follow-up'], ['assign_round_robin', 'Assign in rotation'], ['update_stage', 'Change stage'], ['request_whatsapp', 'Send WhatsApp']];
+  const ACTIONS: [BranchAction['type'], string][] = [['notify', 'Tell the team'], ['create_task', 'Add a to-do'], ['assign_round_robin', 'Share leads fairly'], ['update_stage', 'Change stage'], ['request_whatsapp', 'Send WhatsApp']];
   return <div className="stack" style={{ gap: 12 }}>
     <div className="studio-bar">
       <input className="input title-input" value={name} onChange={e => setName(e.target.value)} aria-label="Schedule name" />
-      <span className={`badge ${enabled ? 'ok' : ''}`}>{enabled ? 'Active' : schedId ? 'Paused' : 'Draft'}</span>
+      <span className={`badge ${enabled ? 'ok' : ''}`}>{enabled ? 'On' : schedId ? 'Paused' : 'Off'}</span>
       <span className="end row">
-        {schedId && <button type="button" className="btn" disabled={isPending} onClick={handleToggle}>{enabled ? 'Pause' : 'Activate'}</button>}
-        <button type="button" className="btn" disabled={isPending || !check.ok} onClick={() => handleSave(false)}>Save draft</button>
-        <button type="button" className="btn primary" disabled={isPending || !check.ok} onClick={() => handleSave(true)}>Save and activate</button>
+        {schedId && <button type="button" className="btn" disabled={isPending} onClick={handleToggle}>{enabled ? 'Pause it' : 'Turn on'}</button>}
+        <button type="button" className="btn" disabled={isPending || !check.ok} onClick={() => handleSave(false)}>Save for later</button>
+        <button type="button" className="btn primary" disabled={isPending || !check.ok} onClick={() => handleSave(true)}>Save and turn on</button>
       </span>
     </div>
     <p className="muted">{summarizeSchedule(kind, cron, branches)}</p>
     {errorMsg && <p className="err" role="alert">{errorMsg}</p>}
     {statusMsg && <p className="ok" role="status">{statusMsg}</p>}
-    {!check.ok && <div className="notice" role="alert"><strong>Fix before saving</strong><ul>{check.errors.map(e => <li key={e}>{e}</li>)}</ul></div>}
+    {!check.ok && <div className="notice" role="alert"><strong>Please fix this first</strong><ul>{check.errors.map(e => <li key={e}>{e}</li>)}</ul></div>}
 
     <div className="studio two">
       <div className="stack" style={{ gap: 12 }}>
@@ -162,21 +162,21 @@ export function ScheduleStudio({
       </div>
 
       <aside className="studio-pane" aria-label="Schedule details">
-        <div className="seg" role="group" aria-label="Details">{([['schedule', 'When'], ['simulate', 'Test'], ['ai', 'Assistant']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={panel === k} onClick={() => setPanel(k)}>{l}</button>)}</div>
+        <div className="seg" role="group" aria-label="Details">{([['schedule', 'When'], ['simulate', 'Try it'], ['ai', 'Ask AI']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={panel === k} onClick={() => setPanel(k)}>{l}</button>)}</div>
         {panel === 'schedule' && <>
-          <div className="field"><label htmlFor="sc-kind">Runs</label><select id="sc-kind" className="input" value={kind} onChange={e => setKind(e.target.value as ScheduleKind)}><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="hourly">Hourly</option><option value="date_field">Around a date field</option></select></div>
+          <div className="field"><label htmlFor="sc-kind">How often?</label><select id="sc-kind" className="input" value={kind} onChange={e => setKind(e.target.value as ScheduleKind)}><option value="daily">Every day</option><option value="weekly">Every week</option><option value="hourly">Every hour</option><option value="date_field">Around a date</option></select></div>
           {(kind === 'daily' || kind === 'weekly') && <div className="field"><label htmlFor="sc-time">Time</label><input id="sc-time" className="input" type="time" value={`${String(cron.hour ?? 9).padStart(2, '0')}:${String(cron.minute ?? 0).padStart(2, '0')}`} onChange={e => { const [h, m] = e.target.value.split(':').map(Number); if (e.target.value) setCron(c => ({ ...c, hour: h, minute: m })); }} /></div>}
-          {kind === 'date_field' && <><div className="field"><label htmlFor="sc-field">Date field key</label><input id="sc-field" className="input" value={cron.date_field ?? 'renewal_date'} onChange={e => setCron(c => ({ ...c, date_field: e.target.value }))} /></div>
+          {kind === 'date_field' && <><div className="field"><label htmlFor="sc-field">Which date?</label><input id="sc-field" className="input" value={cron.date_field ?? 'renewal_date'} onChange={e => setCron(c => ({ ...c, date_field: e.target.value }))} /></div>
             <div className="field"><label htmlFor="sc-off">Days from that date</label><input id="sc-off" className="input" type="number" value={cron.offset_days ?? -3} onChange={e => setCron(c => ({ ...c, offset_days: Number(e.target.value) }))} /><span className="hint">Use a negative number for days before.</span></div></>}
           <div className="field"><label htmlFor="sc-desc">Description</label><textarea id="sc-desc" className="input" rows={2} value={description} onChange={e => setDescription(e.target.value)} /></div></>}
         {panel === 'simulate' && <>
-          <p className="muted">See which rule applies to a sample lead.</p>
+          <p className="muted">Just pretend. See what would happen to a lead like this.</p>
           <div className="field"><label htmlFor="sc-st">Stage</label><input id="sc-st" className="input" value={simStage} onChange={e => setSimStage(e.target.value)} /></div>
           <div className="field"><label htmlFor="sc-src">Source</label><input id="sc-src" className="input" value={simSource} onChange={e => setSimSource(e.target.value)} /></div>
           <div className="notice" role="status"><strong>{sim.matched ? `Applies: ${sim.matched.label}` : 'No rule applies'}</strong>{sim.matched && <ul>{sim.matched.actions.map((x, i) => <li key={i}>{ACTIONS.find(([v]) => v === x.type)?.[1] ?? x.type}{x.title || x.stage ? `: ${x.title || x.stage}` : ''}</li>)}</ul>}</div></>}
         {panel === 'ai' && <>
-          <div className="field"><label htmlFor="sc-ai">Describe the schedule</label><textarea id="sc-ai" className="input" rows={4} placeholder="Every day at 9, create a follow-up for new website leads" value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} /></div>
-          <button type="button" className="btn primary" disabled={aiLoading || !aiPrompt.trim()} onClick={handleAiDraft}>{aiLoading ? 'Drafting…' : 'Draft'}</button></>}
+          <div className="field"><label htmlFor="sc-ai">What should happen, and when?</label><textarea id="sc-ai" className="input" rows={4} placeholder="Every day at 9, add a to-do for new website leads" value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} /></div>
+          <button type="button" className="btn primary" disabled={aiLoading || !aiPrompt.trim()} onClick={handleAiDraft}>{aiLoading ? 'Thinking…' : 'Make it for me'}</button></>}
       </aside>
     </div>
   </div>;

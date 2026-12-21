@@ -48,10 +48,19 @@ const PATHS = {
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 11a6 6 0 0012 0M12 17v4',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
 } as const;
 export type IconName = keyof typeof PATHS;
 
 export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {
-  return <svg className={className ? `icon ${className}` : 'icon'} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={name === 'grip' || name === 'sequence' ? 2.2 : 1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+  return <svg className={className ? `icon ${className}` : 'icon'} viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={name === 'more' ? 3.2 : 2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+}
+
+export type Tone = 'blue' | 'sky' | 'cyan' | 'navy' | 'aqua' | 'steel' | 'good' | 'bad' | 'wait' | 'plain';
+/** An icon on a bright square. Each area of the app has one colour, so people can find it by colour as well as by name. */
+export function Tile({ icon, tone = 'blue', size = 'md', className }: { icon: IconName; tone?: Tone; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  return <span aria-hidden="true" className={`tile ${tone === 'plain' ? 'plain' : `t-${tone}`}${size === 'md' ? '' : ` ${size}`}${className ? ` ${className}` : ''}`}><Icon name={icon} size={size === 'sm' ? 18 : size === 'lg' ? 28 : 23} /></span>;
 }

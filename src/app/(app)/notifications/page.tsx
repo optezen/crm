@@ -9,7 +9,7 @@ import { PrefsForm, ReadToggle } from '../../../components/ux/PrefsForm';
 import { setReadAction } from './actions';
 import { PageHeader } from '../../../components/ui/PageHeader';
 
-/** One inbox for task and lead assignments, overdue follow-ups and automation messages. In-app only: no email, push or WhatsApp delivery is claimed or performed here. */
+/** One inbox for task and lead assignments, late to-dos and automation messages. In-app only: no email, push or WhatsApp delivery is claimed or performed here. */
 export default async function Notifications({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null; const sp = await searchParams; const only = sp.filter === 'unread';
   const db = await supabaseServer();
@@ -23,7 +23,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       {unread > 0 && <form action={async () => { 'use server'; await setReadAction(null, true); }}><button className="btn">Mark all as read</button></form>}</>} />
     <div className="split">
     <Card title="">
-      {shown.length === 0 ? <p className="muted">{only ? 'No unread notifications.' : 'No notifications yet. Assignments and overdue follow-ups appear here.'}</p>
+      {shown.length === 0 ? <p className="muted">{only ? 'No unread notifications.' : 'No notifications yet. Assignments and late to-dos appear here.'}</p>
         : <ul className="list">{shown.map(n => <li key={n.id} className="row between" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}><div className="grow"><div className="row">{n.link ? <Link href={n.link}><strong>{n.title}</strong></Link> : <strong>{n.title}</strong>}{!n.read_at && <span className="badge accent">New</span>}</div>{n.body && <div className="muted">{n.body}</div>}<div className="muted small">{categoryLabel[n.category] ?? n.category}, <LocalTime iso={n.created_at} /></div></div><ReadToggle id={n.id} read={!!n.read_at} /></li>)}</ul>}
     </Card>
     <Card title="Notify me about" description="In-app only. This applies to you, not your team."><PrefsForm prefs={prefs} /></Card>

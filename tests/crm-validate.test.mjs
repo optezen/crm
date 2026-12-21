@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { listLeads } from '../src/lib/crm/service.ts';
 import assert from 'node:assert/strict';
-import { dayBoundary, localDay, validateLead, validateNewLead, validateNote, validateTask, validateOutcome, parseListParams } from '../src/lib/crm/validate.ts';
+import { dayBoundary, localDay, validateLead, validateNewLead, validateNote, validateTask, validateOutcome, parseListParams, leadListHref, leadFilterCount } from '../src/lib/crm/validate.ts';
 
 const stages = ['New enquiry', 'Contacted', 'Won / Lost'];
 const U = '11111111-1111-4111-8111-111111111111';
@@ -34,7 +34,7 @@ test('notes, tasks and outcomes', () => {
 });
 
 test('list params: junk falls back to defaults; search text cannot inject filter syntax', () => {
-  assert.deepEqual(parseListParams({}, stages), { page: 1, q: '', stage: null, source: null, assignee: null, sort: 'created', dir: 'desc', email: null, phone: null, followup: null, createdFrom: null, createdTo: null, updatedFrom: null, updatedTo: null });
+  assert.deepEqual(parseListParams({}, stages), { page: 1, q: '', stage: null, source: null, assignee: null, sort: 'created', dir: 'desc', email: null, phone: null, followup: null, createdFrom: null, createdTo: null, updatedFrom: null, updatedTo: null, stages: [], sources: [], todo: null, calls: null, converted: null, tag: null, campaign: '' });
   const o = parseListParams({ sort: 'name; drop table', dir: 'asc' }, stages); assert.deepEqual([o.sort, o.dir], ['created', 'asc']); // sort is a whitelist
   assert.equal(parseListParams({ sort: 'name' }, stages).sort, 'name');
   const p = parseListParams({ page: '-3', stage: 'Nope', source: 'x', assignee: 'someone', q: 'a%,full_name.eq.x)(\\*"' }, stages);
@@ -71,4 +71,24 @@ test('lead query applies membership scope and local half-open ranges, refusing r
     ['gte','created_at','2026-01-31T18:30:00.000Z'], ['lt','created_at','2026-02-01T18:30:00.000Z']
   ]);
   assert.equal((await listLeads(ctx,{...p,updatedFrom:'2026-03-01',updatedTo:'2026-02-01'})).ok,false);
+});
+
+test('lead list: several stages and sources, the 0047 filters, and links that keep every filter', async () => {
+  const p = parseListParams({ stage: ['New enquiry', 'Contacted', 'Nope'], source: 'website,phone', todo: 'late', calls: 'never', converted: 'yes', tag: ' VIP, %x ', campaign: 'Liver (static)', sort: 'due', dir: 'asc' }, stages);
+  assert.deepEqual([p.stage, p.stages, p.source, p.sources, p.todo, p.calls, p.converted, p.sort], [null, ['New enquiry', 'Contacted'], null, ['website', 'phone'], 'late', 'never', 'yes', 'due']);
+  assert.doesNotMatch(p.tag + p.campaign, /[%,()]/, 'typed text cannot inject filter syntax');
+  assert.equal(parseListParams({ stage: 'Contacted' }, stages).stage, 'Contacted', 'one stage still works for older links');
+  assert.equal(parseListParams({ todo: 'soon', calls: 'x', converted: 'maybe' }, stages).todo, null);
+  const href = leadListHref(p, { page: 2 }); const u = new URL(href, 'http://x');
+  assert.deepEqual(u.searchParams.getAll('stage'), ['New enquiry', 'Contacted']); assert.equal(u.searchParams.get('todo'), 'late'); assert.equal(u.searchParams.get('page'), '2');
+  assert.deepEqual(parseListParams(Object.fromEntries([...new Set(u.searchParams.keys())].map(k => [k, u.searchParams.getAll(k)])), stages).stages, p.stages, 'a link reads back as the same filters');
+  assert.equal(leadListHref(parseListParams({}, stages)), '/work/leads'); assert.equal(leadFilterCount(p), 7);
+  const calls = []; const query = { range: () => ({ data: [], count: 0, error: null }) };
+  for (const key of ['select', 'eq', 'gte', 'lt', 'gt', 'order', 'not', 'is', 'in', 'contains', 'or']) query[key] = (...a) => { calls.push([key, ...a]); return query; };
+  assert.equal((await listLeads({ organizationId: U, timeZone: 'UTC', db: { from: () => query } }, p)).ok, true);
+  const f = calls.filter(([k]) => !['select', 'order'].includes(k)).map(c => c.slice(0, 3));
+  for (const want of [['in', 'stage', ['New enquiry', 'Contacted']], ['in', 'source', ['website', 'phone']], ['eq', 'call_attempts', 0], ['eq', 'converted', true], ['contains', 'tags', [p.tag]]]) assert.ok(f.some(x => JSON.stringify(x) === JSON.stringify(want)), JSON.stringify(want));
+  assert.ok(f.some(([k, c]) => k === 'lt' && c === 'next_due')); assert.ok(calls.some(([k, c, o]) => k === 'order' && c === 'next_due' && o.ascending && o.nullsFirst === false), 'soonest to-do first, leads with none last');
+  const old = { range: () => ({ data: null, count: null, error: { code: '42703', message: 'column crm_lead_list.next_due does not exist' } }) }; for (const key of Object.keys(query)) if (key !== 'range') old[key] = () => old;
+  assert.match((await listLeads({ organizationId: U, timeZone: 'UTC', db: { from: () => old } }, p)).error, /migration 0047/, 'an older database explains itself');
 });

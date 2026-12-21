@@ -26,19 +26,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const leads = active.find(m => m.key === 'leads'), custom = active.filter(m => m.key !== 'leads');
   const ops = OPS_MODULES.filter(m => opsEnabled(s.config, m.key) && opsAccess(s.role, m.key));
   const on = (key: string) => ops.some(m => m.key === key); const to = (m: { label: string; href: string }) => ({ label: m.label, href: m.href });
+  // Everyday screens first, then the records, in the order people meet them. Anything used less often waits under More.
   const groups: NavGroup[] = [
-    { title: '', links: [{ label: 'Home', href: '/work' }] },
-    { title: 'Sales', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }, { label: 'Calling Queue', href: '/work/leads/queue' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }] },
-    { title: 'Activities', links: [{ label: 'Follow-ups', href: '/tasks' }, { label: 'Calls', href: '/work/calls' }, ...ops.filter(m => m.key === 'appointments').map(to)] },
-    { title: 'Operations', links: ops.filter(m => m.key !== 'appointments').map(to) },
-    { title: 'Records', links: custom.map(m => ({ label: m.label, href: `/work/${m.key}` })) },
-    { title: 'Analytics', links: [{ label: 'Dashboards', href: '/dashboards' }, { label: 'Reports', href: '/reports' }] },
+    { title: '', links: [{ label: 'Home', href: '/work' }, { label: 'To-do', href: '/tasks' }, ...(leads ? [{ label: 'Call list', href: '/work/leads/queue' }] : []), { label: 'Reports', href: '/reports' }] },
+    { title: 'Your CRM', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }, ...ops.filter(m => m.key === 'appointments').map(to), { label: 'Calls', href: '/work/calls' }, ...ops.filter(m => m.key !== 'appointments').map(to)] },
+    { title: 'Your lists', links: custom.slice(0, 4).map(m => ({ label: m.label, href: `/work/${m.key}` })) },
+    { title: '', more: true, links: [...custom.slice(4).map(m => ({ label: m.label, href: `/work/${m.key}` })), { label: 'Dashboards', href: '/dashboards' }] },
   ].filter(g => g.links.length > 0);
   const settings: NavGroup[] = builder ? [
-    { title: 'Workspace', links: [{ label: 'Overview', href: '/builder/home' }, { label: 'AI Architect', href: '/onboarding?preview=1' }, { label: 'Modules', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }] },
-    { title: 'Automation', links: [{ label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Schedules', href: '/builder/schedules' }, { label: 'Cadences', href: '/builder/cadences' }] },
-    { title: 'People', links: [{ label: 'Team', href: '/team' }, { label: 'Roles', href: '/team/roles' }] },
-    { title: 'System', links: [{ label: 'Connections', href: '/builder/connections' }, { label: 'API and webhooks', href: '/builder/api' }, { label: 'Operations', href: '/builder/operations' }, ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : [])] },
+    { title: '', links: [{ label: 'All settings', href: '/builder/home' }, { label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Stages', href: '/builder/pipeline' }, { label: 'Lists and fields', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Team', href: '/team' }, { label: 'Connections', href: '/builder/connections' }] },
+    { title: '', more: true, links: [{ label: 'AI setup', href: '/onboarding?preview=1' }, { label: 'Schedules', href: '/builder/schedules' }, { label: 'Cadences', href: '/builder/cadences' }, { label: 'Roles', href: '/team/roles' }, { label: 'API and webhooks', href: '/builder/api' }, { label: 'Background jobs', href: '/builder/operations' }, ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : [])] },
   ] : [];
   const create: ShellProps['create'] = [
     ...(leads ? [{ label: 'Lead', href: '/work/leads/new', icon: 'lead' as const }] : []),

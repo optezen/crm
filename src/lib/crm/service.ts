@@ -2,7 +2,7 @@
 // functions with a CrmContext. Reads go through RLS-protected views/tables; every write is a database RPC that
 // re-checks membership, role and input, and writes the activity row + domain event in the same transaction.
 import { MANAGER_ROLES, PAGE_SIZE, type ActivityRow, type CrmContext, type LeadInput, type LeadListParams, type LeadRow, type MemberRow, type NewLeadInput, type Result, type TaskInput, type TaskRow } from './types.ts';
-import { dayBoundary, isUuid, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
+import { dayBoundary, isUuid, localDay, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
 import type { Role } from '../workspace/types.ts';
 
 type Err = { code?: string; message: string } | null;
@@ -15,8 +15,9 @@ function dbError(e: NonNullable<Err>): { ok: false; error: string } {
 }
 const NOT_FOUND = 'Not found.';
 
-type LeadDb = { id: string; stage: string; source: LeadRow['source']; summary: string | null; assigned_to: string | null; created_at: string; updated_at: string; contact_id: string; full_name: string; phone: string | null; email: string | null; open_tasks: number; contact_hidden?: boolean };
-const toLead = (r: LeadDb): LeadRow => ({ id: r.id, stage: r.stage, source: r.source, summary: r.summary, assignedTo: r.assigned_to, createdAt: r.created_at, updatedAt: r.updated_at, contactId: r.contact_id, fullName: r.full_name, phone: r.phone, email: r.email, contactHidden: !!r.contact_hidden, openTasks: r.open_tasks });
+type LeadDb = { id: string; stage: string; source: LeadRow['source']; summary: string | null; assigned_to: string | null; created_at: string; updated_at: string; contact_id: string; full_name: string; phone: string | null; email: string | null; open_tasks: number; contact_hidden?: boolean; tags?: string[] | null; call_attempts?: number | null; last_called_at?: string | null; next_due?: string | null; converted?: boolean | null; utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null; utm_content?: string | null };
+const toLead = (r: LeadDb): LeadRow => ({ id: r.id, stage: r.stage, source: r.source, summary: r.summary, assignedTo: r.assigned_to, createdAt: r.created_at, updatedAt: r.updated_at, contactId: r.contact_id, fullName: r.full_name, phone: r.phone, email: r.email, contactHidden: !!r.contact_hidden, openTasks: r.open_tasks,
+  tags: r.tags ?? [], callAttempts: r.call_attempts ?? 0, lastCalledAt: r.last_called_at ?? null, nextDue: 'next_due' in r ? r.next_due ?? null : undefined, converted: !!r.converted, utm: { source: r.utm_source ?? null, medium: r.utm_medium ?? null, campaign: r.utm_campaign ?? null, content: r.utm_content ?? null } });
 
 export const isManager = (role: Role) => MANAGER_ROLES.includes(role);
 
@@ -24,8 +25,16 @@ export const isManager = (role: Role) => MANAGER_ROLES.includes(role);
 export async function listLeads(ctx: CrmContext, p: LeadListParams): Promise<Result<{ rows: LeadRow[]; total: number; page: number; pageCount: number }>> {
   const { from, to } = pageRange(p.page);
   let q = ctx.db.from('crm_lead_list').select('*', { count: 'exact' }).eq('organization_id', ctx.organizationId);
-  if (p.stage) q = q.eq('stage', p.stage);
-  if (p.source) q = q.eq('source', p.source);
+  const stages = p.stages?.length ? p.stages : p.stage ? [p.stage] : [], sources = p.sources?.length ? p.sources : p.source ? [p.source] : [];
+  if (stages.length === 1) q = q.eq('stage', stages[0]!); else if (stages.length) q = q.in('stage', stages);
+  if (sources.length === 1) q = q.eq('source', sources[0]!); else if (sources.length) q = q.in('source', sources);
+  // the filters below read columns added by migration 0047
+  const today = localDay(new Date(), ctx.timeZone);
+  if (p.todo === 'late') q = q.lt('next_due', today); if (p.todo === 'today') q = q.eq('next_due', today); if (p.todo === 'upcoming') q = q.gt('next_due', today);
+  if (p.calls === 'never') q = q.eq('call_attempts', 0); if (p.calls === 'called') q = q.gt('call_attempts', 0);
+  if (p.converted) q = q.eq('converted', p.converted === 'yes');
+  if (p.tag) q = q.contains('tags', [p.tag]);
+  if (p.campaign) q = q.or(`utm_campaign.ilike.%${p.campaign}%,utm_content.ilike.%${p.campaign}%`);
   if (p.email === 'present') q = q.not('email', 'is', null);
   if (p.email === 'missing') q = q.is('email', null);
   if (p.phone === 'present') q = q.not('phone', 'is', null);
@@ -44,9 +53,9 @@ export async function listLeads(ctx: CrmContext, p: LeadListParams): Promise<Res
     q = q.or([`full_name.ilike.%${p.q}%`, `email.ilike.%${p.q}%`, `summary.ilike.%${p.q}%`, ...(digits.length >= 3 ? [`phone.ilike.%${digits}%`] : [])].join(','));
   }
   // ponytail: offset pagination; switch to keyset (created_at, id) if a single organization grows past ~100k leads
-  const col = p.sort === 'name' ? 'full_name' : p.sort === 'updated' ? 'updated_at' : 'created_at';
-  const { data, count, error } = await q.order(col, { ascending: p.dir === 'asc' }).order('id').range(from, to);
-  if (error) return dbError(error);
+  const col = p.sort === 'name' ? 'full_name' : p.sort === 'updated' ? 'updated_at' : p.sort === 'due' ? 'next_due' : 'created_at';
+  const { data, count, error } = await q.order(col, { ascending: p.dir === 'asc', ...(p.sort === 'due' ? { nullsFirst: false } : {}) }).order('id').range(from, to);
+  if (error) return error.code === '42703' ? fail('This filter needs the latest database update (migration 0047). Ask your administrator to apply it, or clear the filter.') : dbError(error);
   const total = count ?? 0;
   return { ok: true, value: { rows: (data as LeadDb[]).map(toLead), total, page: p.page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) } };
 }
@@ -121,6 +130,13 @@ export async function setStage(ctx: CrmContext, leadId: string, stage: unknown):
   if (!isUuid(leadId)) return fail(NOT_FOUND);
   if (typeof stage !== 'string' || !ctx.stages.includes(stage)) return fail('Choose a stage from the pipeline.');
   return call(ctx, 'crm_set_stage', { p_lead: leadId, p_stage: stage });
+}
+/** Replaces the lead's tags. The database trims, de-duplicates and limits them, and checks the caller may change the lead. */
+export async function setTags(ctx: CrmContext, leadId: string, tags: unknown): Promise<Result<null>> {
+  if (!isUuid(leadId)) return fail(NOT_FOUND);
+  const list = (Array.isArray(tags) ? tags : typeof tags === 'string' ? tags.split(',') : []).filter((t): t is string => typeof t === 'string').map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  if (list.length > 10) return fail('A lead can have at most 10 tags.'); if (list.some(t => t.length > 30)) return fail('A tag can be at most 30 characters.');
+  return call(ctx, 'crm_set_tags', { p_lead: leadId, p_tags: [...new Set(list)] });
 }
 export async function assignLead(ctx: CrmContext, leadId: string, assigneeId: string | null): Promise<Result<null>> {
   if (!isUuid(leadId)) return fail(NOT_FOUND);

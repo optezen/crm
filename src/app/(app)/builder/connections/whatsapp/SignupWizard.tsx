@@ -76,7 +76,7 @@ export default function SignupWizard({ appId, configId, version, org }: {
   }
 
   return <section className="card stack">
-    <span className="eyebrow">Step {step} of 3</span>
+    <span className="muted">Step {step} of 3</span>
     {step === 1 && <form className="stack" onSubmit={e => { e.preventDefault(); setError(''); setStep(2); }}>
       <h2>Choose a message template</h2>
       <p>Use an approved template with one body variable {'{{1}}'} for the automation message. Use a plain text header or no header, and no buttons.</p>

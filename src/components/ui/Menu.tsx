@@ -10,7 +10,7 @@ export function Menu({ summary, label, buttonClass = 'btn', align = 'right', pan
     document.addEventListener('pointerdown', close); document.addEventListener('keydown', key);
     return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); };
   }, []);
-  return <details ref={ref} className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-pop a')) ref.current!.open = false; }}>
+  return <details ref={ref} className="menu" onClick={e => { if ((e.target as HTMLElement).closest('.menu-pop a,.menu-pop [data-close]')) ref.current!.open = false; }}>
     <summary className={buttonClass} aria-label={label} title={label}>{summary}</summary>
     <div className={`menu-pop${align === 'left' ? ' left' : ''}${panel ? ' menu-panel' : ''}`}>{children}</div>
   </details>;

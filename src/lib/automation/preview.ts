@@ -54,7 +54,7 @@ export function preview(def: AutomationDefinition, s: Sample, o: { today: string
   if (conds.length) {
     const rows = conds.map(c => ({ c, ok: evalCondition(c, s, o.today) }));
     steps.push({ kind: 'condition', title: matched ? 'The conditions are met' : 'The conditions are not met', outcome: matched ? 'happens' : 'stops',
-      detail: rows.map(r => `${r.ok ? '✓' : '✗'} ${o.label(r.c.field)} ${OP_LABEL[r.c.op]}${r.c.value === undefined ? '' : ` “${r.c.value}”`} (sample: ${get(s, r.c.field) || 'empty'})`).join('\n') + (conds.length > 1 ? `\n${def.match?.op === 'or' ? 'Any one is enough.' : 'All must be true.'}` : '') + (matched ? '' : '\nSo this automation would stop here and do nothing.') });
+      detail: rows.map(r => `${r.ok ? 'Yes:' : 'No:'} ${o.label(r.c.field)} ${OP_LABEL[r.c.op]}${r.c.value === undefined ? '' : ` “${r.c.value}”`} (sample: ${get(s, r.c.field) || 'empty'})`).join('\n') + (conds.length > 1 ? `\n${def.match?.op === 'or' ? 'Any one is enough.' : 'All must be true.'}` : '') + (matched ? '' : '\nSo this automation would stop here and do nothing.') });
   }
   def.actions.forEach((a, i) => {
     if (!matched) { steps.push({ kind: a.type === 'wait' ? 'wait' : 'action', title: ACTION_LABEL[a.type], detail: 'Not reached.', outcome: 'skipped' }); return; }

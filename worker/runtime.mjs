@@ -31,6 +31,7 @@ export async function start({ name, tick, pollMs }) {
   try {
     await runLoop({ name, instance, version, pollMs, once, health, now: Date.now, sleep: ms => new Promise(r => setTimeout(r, ms)), shouldStop: () => stop, log, tick: () => tick(db),
       heartbeat: async (stats, error) => { const r = await db.rpc('worker_heartbeat', { p_worker: name, p_instance: instance, p_version: version, p_stats: { ...stats, ...(daysLeft() === null ? {} : { token_days_left: daysLeft() }) }, p_error: error }); if (r.error) throw new Error(r.error.message); } });
-  } catch (e) { log({ level: 'error', message: e.message }); process.exit(1); }
-  process.exit(0);
+  } catch (e) { log({ level: 'error', message: e.message }); process.exitCode = 1; }
+  // Let one-shot workers flush logs and close native handles before Node exits.
+  if (!once) process.exit(process.exitCode ?? 0);
 }

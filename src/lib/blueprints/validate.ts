@@ -90,11 +90,11 @@ export function summarizeBlueprint(def: BlueprintDefinition): string {
   const nCommon = def.transitions.filter((t) => t.common).length;
   const nSlas = def.slas?.length ?? 0;
   const parts = [
-    `${nStates} states (${def.states.join(' → ')})`,
-    `${nTrans} transition${nTrans === 1 ? '' : 's'}${nCommon ? ` (${nCommon} common)` : ''}`,
+    `${nStates} stages`,
+    `${nTrans} move${nTrans === 1 ? '' : 's'}${nCommon ? ` (${nCommon} from any stage)` : ''}`,
   ];
-  if (nSlas) parts.push(`${nSlas} SLA escalation${nSlas === 1 ? '' : 's'}`);
-  return `Optezen Blueprint: ${parts.join(' · ')}.`;
+  if (nSlas) parts.push(`${nSlas} time limit${nSlas === 1 ? '' : 's'}`);
+  return `${parts.join(', ')}.`;
 }
 
 /** Pure dry-run simulator: checks if a transition would succeed with the given sample input. */

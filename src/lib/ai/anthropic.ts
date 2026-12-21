@@ -1,4 +1,5 @@
 import { AiProviderError, type CompleteRequest, type CompleteResponse, type ModelProvider, type StreamEvent } from './provider.ts';
+import { GeminiProvider } from './gemini.ts';
 
 export const DEFAULT_MODEL = 'claude-sonnet-5-5';
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; body?: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array> | null }>;
@@ -75,10 +76,14 @@ export class AnthropicProvider implements ModelProvider {
   }
 }
 
-/** Picks the configured provider. Returns null when none is configured; callers must then say AI is unavailable (never fake an answer). */
+/** Picks the configured provider (Anthropic or Gemini). Returns null when none is configured. */
 export function providerFor(env: Record<string, string | undefined> = process.env, fetchImpl?: FetchLike): ModelProvider | null {
-  const which = (env.OPTIZEN_AI_PROVIDER || 'anthropic').toLowerCase();
+  const which = (env.OPTIZEN_AI_PROVIDER || '').toLowerCase();
+  if (which === 'gemini' && env.GEMINI_API_KEY) return new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
   if (which === 'anthropic' && env.ANTHROPIC_API_KEY) return new AnthropicProvider(env.ANTHROPIC_API_KEY, env.OPTIZEN_AI_MODEL, fetchImpl);
+  if (which) return null;
+  if (env.ANTHROPIC_API_KEY) return new AnthropicProvider(env.ANTHROPIC_API_KEY, env.OPTIZEN_AI_MODEL, fetchImpl);
+  if (env.GEMINI_API_KEY) return new GeminiProvider(env.GEMINI_API_KEY, env.GEMINI_MODEL);
   return null;
 }
 export const aiAvailable = (env: Record<string, string | undefined> = process.env) => providerFor(env) !== null;

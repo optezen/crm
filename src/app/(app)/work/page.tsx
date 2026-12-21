@@ -24,5 +24,5 @@ export default async function Work() {
   const d = h.value; const manager = s.role !== 'employee'; const builder = canBuild(s.role);
   const custom = s.config.modules.filter(m => m.status === 'active' && !['overview', 'leads'].includes(m.key)).slice(0, 3).map(m => ({ key: m.key, label: m.label }));
   const ops = OPS_MODULES.filter(m => opsEnabled(s.config, m.key) && opsAccess(s.role, m.key));
-  return <HomeView d={d} businessName={s.config.businessName} me={names[s.userId]} manager={manager} builder={builder} leadsOn={leadsOn} tz={tz} apptOn={ops.some(m => m.key === 'appointments')} billingOn={ops.some(m => m.key === 'billing')} custom={custom} stages={s.config.pipeline.stages} counts={counts?.ok ? counts.value : null} />;
+  return <HomeView d={d} me={names[s.userId]} manager={manager} builder={builder} leadsOn={leadsOn} tz={tz} apptOn={ops.some(m => m.key === 'appointments')} custom={custom} stages={s.config.pipeline.stages} counts={counts?.ok ? counts.value : null} />;
 }

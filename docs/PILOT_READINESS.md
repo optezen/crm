@@ -1,14 +1,16 @@
 # Pilot readiness checklist (Task 17)
 
-**Pilot blocked pending hosted verification.** Confirm existing staging resources before provisioning anything. Local worker preflight requires a worker token or token file. Provider checks need sandbox configuration. The checklist below includes historical results from Task 17.
+The following is the historical Task 17 assessment. See DEPLOYMENT_RECORD.md for outstanding environment reconciliation.
+
+**Verdict: NO-GO for a pilot today; GO to provision staging and run the gates below.** No check that *can* be run locally failed. The pilot is blocked because the checks that need a real Supabase project, a deployed app, deployed workers and provider sandboxes have not been run, and none of those resources exist (see `docs/STAGING_OWNER_INPUTS.md`).
 
 Legend: **PASS** = executed, evidence given · **NOT RUN** = needs the named resource, listed as a gate · **LIMIT** = known limitation (docs/KNOWN_DEFECTS.md). "Local" means a real PostgreSQL 18.7 server (also under a hosted-Supabase layout), the real worker processes and a production build: not the hosted platform.
 
 ## 1. Preflight (Phase A)
 | Check | Status | Evidence |
 |---|---|---|
-| Migration chain 0001–0041 contiguous, in order, no gaps | PASS | `scripts/preflight.mjs`, `db-apply.mjs` refuse a gap; `test:provisioning` |
-| Full chain applies from empty; applied files cannot be edited unnoticed | PASS | `test:provisioning`: 41 applied, re-run no-op, checksum tamper refused (exit 3), failing migration rolls back alone |
+| Migration chain 0001–0026 contiguous, in order, no gaps | PASS | `scripts/preflight.mjs`, `db-apply.mjs` refuse a gap; `test:provisioning` |
+| Full chain applies from empty; applied files cannot be edited unnoticed | PASS | `test:provisioning`: 26 applied, re-run no-op, checksum tamper refused (exit 3), failing migration rolls back alone |
 | Extensions and compatibility (`pgcrypto`, `btree_gist`, no unqualified extension calls, PG ≥ 15) | PASS locally | hosted layout (extensions in `extensions` schema, API roles search `public, extensions`): concurrency 7/7, security 6/6, workers 6/6, perf 6/6, provisioning 5/5 |
 | Hosted PostgreSQL 15/17 behaviour | NOT RUN | gate G2 (`db-validate` reports server version) |
 | Environment checklist | PASS | `scripts/preflight.mjs web\|workers\|tests`: validates names, formats, JWT roles/refs, forbidden variables, same key on web and workers, no value ever printed (`tests/preflight.test.mjs`) |

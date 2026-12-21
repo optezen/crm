@@ -93,6 +93,8 @@ export function parseListParams(sp: Record<string, string | string[] | undefined
   const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) ?? ''; };
   const page = Number.parseInt(one('page'), 10);
   const stage = one('stage'), source = one('source'), assignee = one('assignee');
+  const availability = (k: string) => one(k) === 'present' || one(k) === 'missing' ? one(k) as 'present' | 'missing' : null;
+  const date = (k: string) => { const d = one(k); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d ? d : null; };
   return {
     page: Number.isInteger(page) && page >= 1 && page <= 10000 ? page : 1,
     q: one('q').replace(/[%_,()"\\*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), // safe to embed in a PostgREST or()/ilike filter
@@ -101,6 +103,27 @@ export function parseListParams(sp: Record<string, string | string[] | undefined
     sort: one('sort') === 'name' || one('sort') === 'updated' ? (one('sort') as 'name' | 'updated') : 'created',
     dir: one('dir') === 'asc' ? 'asc' : 'desc',
     assignee: assignee === 'me' || assignee === 'unassigned' || isUuid(assignee) ? assignee : null,
+    email: availability('email'), phone: availability('phone'),
+    followup: one('followup') === 'open' || one('followup') === 'none' ? one('followup') as 'open' | 'none' : null,
+    createdFrom: date('createdFrom'), createdTo: date('createdTo'), updatedFrom: date('updatedFrom'), updatedTo: date('updatedTo'),
   };
 }
+// Find the first instant of a local date, including days with midnight offset changes.
+export function localDay(instant: Date, timeZone = 'UTC'): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+}
+export function dayBoundary(day: string, timeZone = 'UTC', exclusiveEnd = false): string {
+  const midnight = Date.parse(day) + (exclusiveEnd ? 86400000 : 0);
+  if (timeZone === 'UTC') return new Date(midnight).toISOString();
+  const target = new Date(midnight).toISOString().slice(0, 10);
+  const fmt = new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+  let lo = midnight - 86400000, hi = midnight + 86400000;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (fmt.format(mid) < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return new Date(lo).toISOString();
+}
+
 export const pageRange = (page: number) => ({ from: (page - 1) * PAGE_SIZE, to: page * PAGE_SIZE - 1 });

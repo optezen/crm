@@ -6,7 +6,8 @@ import { listRuns, listWorkflows } from '../../../lib/automation/service';
 import { Card } from '../../../components/ui/Card';
 import { Notice } from '../../../components/ui/Notice';
 import { RunLog } from './RunLog';
-import { StudioNav } from '../../../components/studio/StudioNav';
+import { PageHeader } from '../../../components/ui/PageHeader';
+import { Icon } from '../../../components/ui/Icon';
 
 export default async function Automations() {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null;
@@ -14,17 +15,12 @@ export default async function Automations() {
   const db = await supabaseServer();
   const [wf, runs, wips] = await Promise.all([listWorkflows(db, s.organizationId), listRuns(db, s.organizationId, undefined, 20), db.from('automation_wip').select('id, name, workflow_id, updated_at').eq('organization_id', s.organizationId).order('updated_at', { ascending: false }).limit(20)]);
   return <div className="stack">
-    <StudioNav current="workflows" />
-    <div className="top"><div><span className="eyebrow">Optezen Automations</span><h1>Automations</h1><p className="muted">Do routine work automatically: assign new leads in rotation, create follow-up tasks, notify the team, update records. They run in the background, even when nobody is signed in.</p></div>
-      <Link className="btn primary" href="/automations/new">Create automation</Link></div>
-    <Notice title="Background worker required">Automations are processed by the Optezen automation worker (see docs/AUTOMATION.md). Until it is running in your deployment, enabled automations stay queued and nothing happens.</Notice>
+    <PageHeader title="Automations" description="Run steps when a record is created or changes." actions={<Link className="btn primary" href="/automations/new">New automation</Link>} />
     {!wf.ok && <Notice title="Automations could not be loaded">{wf.error}</Notice>}
-    <Card title={`Your automations (${wf.ok ? wf.value.length : 0})`}>
-      {wf.ok && wf.value.length === 0 && <p className="muted">None yet. Start with “Assign new leads in rotation and create a follow-up task”.</p>}
-      {wf.ok && wf.value.map(w => <div className="task" key={w.id}><div className="row"><Link href={`/automations/${w.id}`}><strong>{w.name}</strong></Link>
-        <span className={`badge ${w.enabled ? '' : 'done'}`}>{w.enabled ? 'Enabled' : w.publishedVersion ? 'Disabled' : 'Draft only'}</span>{w.publishedVersion && <span className="tag">v{w.publishedVersion}</span>}</div></div>)}
-    </Card>
-    {(wips.data ?? []).length > 0 && <Card title="Your unfinished workflows" description="Incomplete canvases you saved. They are not automations: they cannot run or be published until completed and saved as a draft."><div className="stack">{(wips.data ?? []).map(x => <div className="task" key={x.id}><div className="row"><Link href={`/automations/${x.workflow_id ?? 'new'}?wip=${x.id}`}><strong>{x.name}</strong></Link><span className="badge done">Unfinished</span></div></div>)}</div></Card>}
-    <Card title="Recent runs" description="Execution history across all automations.">{runs.ok ? <RunLog runs={runs.value} showWorkflow /> : <p className="err">{runs.error}</p>}</Card>
+    {wf.ok && wf.value.length === 0 && <div className="card empty-state"><strong>No automations yet</strong><p>A common first one assigns new leads in turn and creates a follow-up.</p></div>}
+    {wf.ok && wf.value.length > 0 && <div className="setlist">{wf.value.map(w => <Link key={w.id} href={`/automations/${w.id}`}><Icon name="bolt" /><span><strong>{w.name}</strong>{w.publishedVersion && <small className="muted">Version {w.publishedVersion}</small>}</span><span className={`badge ${w.enabled ? 'ok' : ''}`}>{w.enabled ? 'Running' : w.publishedVersion ? 'Paused' : 'Draft'}</span></Link>)}</div>}
+    {(wips.data ?? []).length > 0 && <section className="stack" style={{ gap: 8 }}><h2>Unfinished</h2><div className="setlist">{(wips.data ?? []).map(x => <Link key={x.id} href={`/automations/${x.workflow_id ?? 'new'}?wip=${x.id}`}><Icon name="bolt" /><span><strong>{x.name}</strong><small className="muted">Only you can see this</small></span><span className="badge">Unfinished</span></Link>)}</div></section>}
+    <Card title="Recent runs">{runs.ok ? <RunLog runs={runs.value} showWorkflow /> : <p className="err">{runs.error}</p>}</Card>
+    <p className="muted small">Automations run on the background worker. <Link href="/builder/operations">Check that it is running</Link></p>
   </div>;
 }

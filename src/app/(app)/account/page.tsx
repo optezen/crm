@@ -3,7 +3,9 @@ import { supabaseServer } from '../../../lib/supabase/server';
 import { memberNames, notificationPrefs } from '../../../lib/ux/service';
 import { Card } from '../../../components/ui/Card';
 import { PrefsForm, ProfileForm } from '../../../components/ux/PrefsForm';
-import { signOut, switchWorkspace } from '../actions';
+import { PageHeader } from '../../../components/ui/PageHeader';
+
+import { switchWorkspace } from '../actions';
 
 export default async function Account({ searchParams }: { searchParams: Promise<{ switch?: string }> }) {
   const failed = (await searchParams).switch === 'failed';
@@ -15,8 +17,8 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     const org = Array.isArray(row.organizations) ? row.organizations[0] : row.organizations;
     return { id: row.organization_id, name: org?.name ?? row.organization_id, role: row.role };
   });
-  return <div className="stack">
-    <div className="top"><div><span className="eyebrow">You</span><h1>Your account</h1><p className="muted">You are {s.role === 'owner' ? 'the owner' : `${s.role === 'admin' ? 'an' : 'a'} ${s.role}`} of {s.config.businessName}.</p></div></div>
+  return <div className="stack narrow">
+    <PageHeader title="Account" description={`${s.role[0]!.toUpperCase()}${s.role.slice(1)} of ${s.config.businessName}`} />
     <Card title="Workspace" description={s.config.businessName}>
       {failed && <p role="alert">Could not switch workspaces. Check your membership and the published configuration.</p>}
       {memberships.error ? <p role="alert">Could not load your workspace list.</p> : choices.length > 1 ?
@@ -32,6 +34,5 @@ export default async function Account({ searchParams }: { searchParams: Promise<
     </Card>
     <Card title="Profile"><ProfileForm name={names[s.userId] ?? ''} email={user?.email ?? ''} /></Card>
     <Card title="Notifications" description="Choose which in-app notifications you receive."><PrefsForm prefs={prefs} /></Card>
-    <Card title="Session"><form action={signOut}><button className="btn">Sign out</button></form></Card>
   </div>;
 }

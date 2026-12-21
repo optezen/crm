@@ -4,11 +4,12 @@ import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { supabaseServer } from '../../../../../lib/supabase/server';
 import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { Card } from '../../../../../components/ui/Card';
+import { PageHeader } from '../../../../../components/ui/PageHeader';
+import { day, money, totalByCurrency } from '../../../../../lib/crm/money';
 import { Field } from '../../../../../components/ui/Field';
 import { updateAccountAction } from '../actions';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const money = (amount: number, currency: string) => new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount);
 
 export default async function AccountDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,22 +25,23 @@ export default async function AccountDetail({ params }: { params: Promise<{ id: 
     .select('id, title, amount, currency, stage, win_probability, expected_close_date')
     .eq('organization_id', s.organizationId).eq('account_id', id).order('created_at', { ascending: false }).limit(100);
   const editable = account.created_by === s.userId || ['owner', 'admin', 'manager'].includes(s.role);
-  const openAmount = (deals ?? []).filter(d => !['Closed Won', 'Closed Lost'].includes(d.stage)).reduce((sum, d) => sum + Number(d.amount), 0);
-  const weightedAmount = (deals ?? []).filter(d => !['Closed Won', 'Closed Lost'].includes(d.stage)).reduce((sum, d) => sum + Number(d.amount) * d.win_probability / 100, 0);
+  const open = (deals ?? []).filter(d => !d.stage.startsWith('Closed')), won = (deals ?? []).filter(d => d.stage === 'Closed Won');
 
   return <div className="stack">
-    <div><Link href="/work/accounts" className="crumb">← Accounts</Link></div>
-    <div className="top"><div><span className="eyebrow">Work Mode · Account</span><h1>{account.name}</h1>
-      <p className="muted">{account.industry || 'Company record'}{account.website ? ` · ${account.website}` : ''}</p></div>
-      <Link href="/work/deals" className="btn primary">View deals</Link></div>
-
-    <div className="grid cols-3">
-      <Card title="Open pipeline"><strong>{money(openAmount, 'INR')}</strong></Card>
-      <Card title="Weighted forecast"><strong>{money(weightedAmount, 'INR')}</strong></Card>
-      <Card title="Deals"><strong>{deals?.length ?? 0}</strong></Card>
+    <PageHeader title={account.name} back={{ href: '/work/accounts', label: 'Accounts' }} description={account.industry || undefined} />
+    <div className="figures">
+      <div><span className="fl">Open pipeline</span><span className="fv">{totalByCurrency(open, d => Number(d.amount))}</span><span className="fs">{open.length} open {open.length === 1 ? 'deal' : 'deals'}</span></div>
+      <div><span className="fl">Weighted forecast</span><span className="fv">{totalByCurrency(open, d => Number(d.amount) * d.win_probability / 100)}</span><span className="fs">Adjusted for win probability</span></div>
+      <div><span className="fl">Won</span><span className="fv">{totalByCurrency(won, d => Number(d.amount))}</span><span className="fs">{won.length} closed {won.length === 1 ? 'deal' : 'deals'}</span></div>
     </div>
-
-    <Card title="Company details" description={editable ? 'Edit the information your team uses for this account.' : 'Only the account creator and workspace managers can edit this account.'}>
+    <div className="rec">
+    <Card title="Deals" action={<Link href="/work/deals">All deals</Link>}>
+      {dealsError ? <p className="err" role="alert">Could not load this account’s deals. Refresh and try again.</p>
+        : !deals?.length ? <p className="muted">No deals are linked to this account.</p>
+          : <div className="table-wrap" role="region" aria-label="Deals" tabIndex={0}><table><thead><tr><th scope="col">Deal</th><th scope="col">Stage</th><th scope="col">Expected close</th><th scope="col" className="right">Amount</th></tr></thead>
+            <tbody>{deals.map(d => <tr key={d.id}><td><Link href={`/work/deals/${d.id}`}>{d.title}</Link></td><td>{d.stage}</td><td>{d.expected_close_date ? day(d.expected_close_date) : <span className="muted">Not set</span>}</td><td className="right">{money(Number(d.amount), d.currency)}</td></tr>)}</tbody></table></div>}
+    </Card>
+    <Card title="Company details" description={editable ? undefined : 'Only the account creator and managers can edit this.'}>
       {editable ? <ActionForm action={updateAccountAction} submit="Save account">
         <input type="hidden" name="accountId" value={account.id} />
         <div className="form-grid">
@@ -50,18 +52,10 @@ export default async function AccountDetail({ params }: { params: Promise<{ id: 
           <div className="field wide"><label htmlFor="notes">Notes</label><textarea id="notes" name="notes" className="input" maxLength={2000} rows={4} defaultValue={account.notes ?? ''} /></div>
         </div>
       </ActionForm> : <dl className="kv">
-        <dt>Industry</dt><dd>{account.industry || '—'}</dd><dt>Website</dt><dd>{account.website || '—'}</dd>
-        <dt>Phone</dt><dd>{account.phone || '—'}</dd><dt>Notes</dt><dd>{account.notes || '—'}</dd>
+        <dt>Industry</dt><dd>{account.industry || 'Not set'}</dd><dt>Website</dt><dd>{account.website || 'Not set'}</dd>
+        <dt>Phone</dt><dd>{account.phone || 'Not set'}</dd><dt>Notes</dt><dd>{account.notes || 'Not set'}</dd>
       </dl>}
     </Card>
-
-    <Card title={`Deals (${deals?.length ?? 0})`} description="Deals converted from leads or created against this company appear here.">
-      {dealsError ? <p className="err" role="alert">Could not load this account’s deals. Refresh and try again.</p>
-        : !deals?.length ? <p className="muted">No deals are linked to this account yet.</p>
-          : <div className="stack">{deals.map(d => <div key={d.id} className="row" style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--line, #e2e8f0)', padding: '8px 0' }}>
-            <div><strong><Link href={`/work/deals/${d.id}`}>{d.title}</Link></strong><div className="muted">{d.stage} · {d.win_probability}%{d.expected_close_date ? ` · closes ${d.expected_close_date}` : ''}</div></div>
-            <strong>{money(Number(d.amount), d.currency)}</strong>
-          </div>)}</div>}
-    </Card>
+    </div>
   </div>;
 }

@@ -15,6 +15,7 @@ import { Dialog } from '../ui/Dialog';
 import { ActionFields, ConditionsEditor, fieldOptionsFor, type MemberOption, type ModuleOption } from '../automation/fields';
 import { discardAutomationDraftAction, setEnabledAction } from '../../app/(app)/automations/actions';
 import { deleteWipAction, publishVisualAction, saveVisualAction, saveWipAction, type VisualResult } from '../../app/(app)/automations/visual-actions';
+import { Icon } from '../ui/Icon';
 
 type E = { graph: Graph; pos: Layout['pos'] };
 type Panel = 'props' | 'preview' | 'ai' | null;
@@ -124,7 +125,7 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
   const hasCond = graph.nodes.some(n => n.kind === 'condition');
   const canPub = !!wfId && !dirty && hasDraft && canSave && !pending;
   const insertTarget = insertAfter ? titles[insertAfter] : null;
-  const status = dirty ? 'Unsaved changes' : hasDraft ? 'Draft saved (not live)' : publishedVersion ? (enabled ? `Live · version ${publishedVersion}` : `Version ${publishedVersion} (disabled)`) : 'Saved';
+  const status = dirty ? 'Unsaved changes' : hasDraft ? 'Draft saved, not live' : publishedVersion ? (enabled ? `Live, version ${publishedVersion}` : `Paused, version ${publishedVersion}`) : 'Saved';
   const toggleBtn = (text: string, on: boolean, click: () => void, ctl: string) => <button type="button" className="btn" aria-pressed={on} aria-controls={ctl} onClick={click}>{text}</button>;
   const libItems: { key: string; kind: string; type?: ActionType; title: string; help: string; off?: string }[] = [
     { key: 'cond', kind: 'condition', title: 'Only continue if…', help: HELP.condition!, off: !trig ? 'Choose a trigger first' : hasCond ? 'Already added (one per automation)' : undefined },
@@ -138,17 +139,17 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
       <div className="wfs-name"><label htmlFor="wf-name" className="sr-only">Automation name</label><input id="wf-name" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} aria-label="Automation name" /></div>
       <span className={`save-state ${dirty ? 'dirty' : 'clean'}`} role="status">{status}</span>
       <div className="wfs-group wfs-end">
-        <button type="button" className="btn ph-hide" aria-pressed={panel === 'ai'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optezen AI</button>
+        <button type="button" className="btn ph-hide" aria-pressed={panel === 'ai'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Assistant</button>
         <button type="button" className="btn ph-hide" aria-pressed={panel === 'preview'} aria-controls="wfs-right" onClick={() => setPanel(p => (p === 'preview' ? null : 'preview'))}>Preview</button>
         <button type="button" className="btn primary" disabled={pending || !canSave || !dirty} onClick={save}>Save draft</button>
         <button type="button" className="btn ph-hide" onClick={() => setPublishOpen(true)} disabled={!wfId && !hasDraft && !publishedVersion}>Publish</button>
         <details className="wfs-more"><summary className="btn" aria-label="More actions">More</summary><div className="wfs-menu">
           <button type="button" className="btn ph-only" aria-pressed={panel === 'preview'} onClick={() => setPanel(p => (p === 'preview' ? null : 'preview'))}>Preview</button>
-          <button type="button" className="btn ph-only" aria-pressed={panel === 'ai'} onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask Optezen AI</button>
+          <button type="button" className="btn ph-only" aria-pressed={panel === 'ai'} onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Assistant</button>
           <button type="button" className="btn ph-only" onClick={() => setPublishOpen(true)} disabled={!wfId && !hasDraft && !publishedVersion}>Publish</button>
           <button type="button" className="btn ph-only" disabled={!h.past.length} onClick={undoRedo.undo}>Undo</button>
           <button type="button" className="btn ph-only" disabled={!h.future.length} onClick={undoRedo.redo}>Redo</button>
-          <button type="button" className="btn" onClick={tidy}>Re-stack steps</button>
+          <button type="button" className="btn" onClick={tidy}>Tidy up</button>
           <button type="button" className="btn" disabled={pending || graph.nodes.length === 0} onClick={saveWip} title="Keeps an incomplete canvas. It cannot run or be published.">{wipId ? 'Update unfinished work' : 'Save unfinished work'}</button></div></details>
         <button type="button" className="btn ph-hide" aria-pressed={expanded} onClick={toggleExpanded}>{expanded ? 'Exit full screen' : 'Full screen'}</button>
       </div>
@@ -157,7 +158,7 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
     {problems.length > 0 && <section className="wfs-problems" aria-label="Problems to fix" aria-live="polite"><strong>{problems.length === 1 ? '1 thing to fix before you can save' : `${problems.length} things to fix before you can save`}</strong>
       <ul>{problems.slice(0, 3).map((p, k) => <li key={k}><span>{p.message}{p.fix ? <span className="wfs-fix"> {p.fix}</span> : null}</span>{p.nodeId && <button type="button" className="btn" onClick={() => selectNode(p.nodeId!)}>Go to step {stepIdx(p.nodeId) || ''}</button>}</li>)}</ul>
       {problems.length > 3 && <span className="wfs-fix">…and {problems.length - 3} more.</span>}</section>}
-    <section className="wfs-summary" aria-label="In plain English"><span className="eyebrow">In plain English</span>
+    <section className="wfs-summary" aria-label="Summary"><span className="sum-label">Summary</span>
       <p ref={sumP} className={summaryOpen ? '' : 'clamp'}>{summary ? summary.text : 'Add a trigger to begin.'}</p>
       {summary && (clipped || summaryOpen) && <button type="button" className="wfs-link" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(o => !o)}>{summaryOpen ? 'Show less' : 'Show all'}</button>}</section>
 
@@ -181,22 +182,22 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
           onConnect={(a, b) => restack(connect(graph, a, b))} onView={v => { view.current = v; }}
           onDropNew={(payload, at) => { const n = fromPayload(payload); if (n) insert(n, dropAfter(at.y)); }} onDelete={del} onNudge={nudge} onUndo={undoRedo.undo} onRedo={undoRedo.redo}
           onInsertAfter={nid => { setInsertAfter(nid); setLibOpen(true); setPanel(p => (p === 'props' ? null : p)); }} />
-        {msg && <p role={msg.ok ? 'status' : 'alert'} className={`wfs-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text} {msg.conflict && <button type="button" className="btn" onClick={() => location.reload()}>Reload latest</button>} <button type="button" className="btn" aria-label="Dismiss message" onClick={() => setMsg(undefined)}>×</button></p>}
+        {msg && <p role={msg.ok ? 'status' : 'alert'} className={`wfs-msg ${msg.ok ? 'ok' : 'err'}`}>{msg.text} {msg.conflict && <button type="button" className="btn" onClick={() => location.reload()}>Reload latest</button>} <button type="button" className="btn" aria-label="Dismiss message" onClick={() => setMsg(undefined)}><Icon name="close" size={16} /></button></p>}
       </section>
 
-      <aside id="wfs-right" className="wfs-panel wfs-right" aria-label={panel === 'preview' ? 'Preview' : panel === 'ai' ? 'Optezen AI' : 'Step details'} hidden={!panel}>
+      <aside id="wfs-right" className="wfs-panel wfs-right" aria-label={panel === 'preview' ? 'Preview' : panel === 'ai' ? 'Assistant' : 'Step details'} hidden={!panel}>
         {panel === 'preview' && <PreviewPanel def={compiled.ok ? compiled.definition : null} fields={fieldOptions} who={who} label={label} onClose={() => setPanel(null)} />}
         {panel === 'ai' && <AiDraftPanel available={aiAvailable} dirty={dirty} onClose={() => setPanel(null)} />}
         {panel === 'props' && <>
           <div className="wfs-panel-head"><h2>{sel?.kind === 'edge' ? 'Connection' : selNode ? `Step ${stepIdx(selNode.id) || ''} details` : 'Step details'}</h2><button type="button" className="btn" onClick={() => setPanel(null)}>Close</button></div>
           {sel?.kind === 'edge' && <><p className="muted">This line decides the order the steps run in.</p><button type="button" className="btn" onClick={del}>Remove connection</button></>}
-          {!sel && <p className="muted">Select a step on the canvas to edit it. Steps run top to bottom, one after another. There are no branches or loops.</p>}
+          {!sel && <p className="muted">Select a step to edit it. Steps run from top to bottom.</p>}
           {selNode && <>
             {issues[selNode.id] && selNode.kind !== 'condition' && <p className="err" role="alert">{issues[selNode.id]}</p>}
             {selNode.kind === 'trigger' && <>
               <div className="field"><label htmlFor="p-trig">When this happens</label><select id="p-trig" className="input" value={selNode.event} onChange={e => { const ev = e.target.value, sc = scopeOf(ev); setNode({ ...selNode, event: ev, object: sc === 'record' ? (modules[0]?.key ?? undefined) : undefined }); }}>{TRIGGERS.map(t => <option key={t.event} value={t.event}>{t.label}</option>)}</select></div>
               {scope === 'record' && <div className="field"><label htmlFor="p-mod">In module</label><select id="p-mod" className="input" value={selNode.object ?? ''} onChange={e => setNode({ ...selNode, object: e.target.value || undefined })}><option value="">Any module</option>{modules.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}</select></div>}
-              {(() => { const t = TRIGGERS.find(x => x.event === selNode.event); return t && 'module' in t ? <p className="muted">Needs the {t.module} module enabled in the Builder before publishing.</p> : null; })()}
+              {(() => { const t = TRIGGERS.find(x => x.event === selNode.event); return t && 'module' in t ? <p className="muted">Needs the {t.module} module turned on in Settings before you publish.</p> : null; })()}
               <p className="muted">Changing the trigger can make later steps invalid; they are flagged on the canvas.</p></>}
             {selNode.kind === 'condition' && <>
               <p className="muted">Only continue if this is true. If it is not, the automation stops and nothing else happens.</p>
@@ -222,15 +223,14 @@ export function WorkflowStudio({ id, name: initName, enabled, publishedVersion, 
 
     <Dialog open={publishOpen} onClose={() => { setPublishOpen(false); setConfirmDiscard(false); }} label="Publish this automation">
       <h2>Publish</h2>
-      <p className="muted" style={{ margin: 0 }}>{publishedVersion ? `Version ${publishedVersion} is ${enabled ? 'live and enabled' : 'published but disabled'}. Publishing makes the saved draft a new immutable version; runs in progress keep their version.` : 'Save a draft, review it, then publish. Only events after you enable it are processed.'}</p>
+      <p className="muted" style={{ margin: 0 }}>{publishedVersion ? `Version ${publishedVersion} is ${enabled ? 'running' : 'paused'}. Runs in progress keep the version they started with.` : 'Only events after you turn it on are processed.'}</p>
       {dirty && <p className="notice" role="note">Save the draft first. Only a saved draft can be published.</p>}
       {!canSave && <p className="err" role="alert">Fix the problems on the canvas first.</p>}
       <div className="row">
-        <button type="button" className="btn primary" disabled={!canPub} onClick={() => publish(true)}>Publish and enable</button>
-        <button type="button" className="btn" disabled={!canPub} onClick={() => publish(false)}>Publish (keep disabled)</button>
-        {wfId && publishedVersion && <button type="button" className="btn" disabled={pending} onClick={() => run(() => setEnabledAction(wfId, !enabled) as Promise<VisualResult>, () => { setPublishOpen(false); router.refresh(); })}>{enabled ? 'Disable' : 'Enable'}</button>}
+        <button type="button" className="btn primary" disabled={!canPub} onClick={() => publish(true)}>Publish and turn on</button>
+        <button type="button" className="btn" disabled={!canPub} onClick={() => publish(false)}>Publish without turning on</button>
+        {wfId && publishedVersion && <button type="button" className="btn" disabled={pending} onClick={() => run(() => setEnabledAction(wfId, !enabled) as Promise<VisualResult>, () => { setPublishOpen(false); router.refresh(); })}>{enabled ? 'Pause' : 'Turn on'}</button>}
       </div>
-      <p className="muted" style={{ margin: 0 }}>“Publish and enable” makes the automation run for every new matching event.</p>
       {wfId && hasDraft && (confirmDiscard
         ? <div className="row"><span>Discard the saved draft?</span><button type="button" className="btn" disabled={pending} onClick={() => run(() => discardAutomationDraftAction(wfId) as Promise<VisualResult>, () => { setConfirmDiscard(false); setPublishOpen(false); })}>Yes, discard</button><button type="button" className="btn" onClick={() => setConfirmDiscard(false)}>Keep it</button></div>
         : <div><button type="button" className="btn" disabled={pending} onClick={() => setConfirmDiscard(true)}>Discard draft…</button></div>)}

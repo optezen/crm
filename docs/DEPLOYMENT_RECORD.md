@@ -3,6 +3,10 @@
 One entry per deployment to a hosted environment. Fill it in as you go; keep it in the repository (no secrets: names, refs and results only).
 
 ## Current status
+
+Hosted status requires reconciliation. K14–K16 in KNOWN_DEFECTS.md describe later hosted tests. Verify the staging migration ledger through 0048, database grants, workers, and the deployed revision before signing off.
+
+## Historical Task 17 snapshot
 **Nothing has been deployed.** No staging resource exists; no migration has been applied to any hosted database; no code was pushed. The production-labelled Supabase project has not been touched. (Recorded at commit of the Task 17 deliverables.)
 
 ## Template

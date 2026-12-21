@@ -9,6 +9,8 @@ import { FIELD_PALETTE, insertField, lockedKeys, moveField, newField, removeFiel
 import { commit, history, redo, seal, undo, type History } from '../../lib/builder/history';
 import { FormFields } from '../ui/FormFields';
 import { discardAction, publishAction, saveVisualConfigAction } from '../../app/(app)/builder/actions';
+import { Icon } from '../ui/Icon';
+import { PublishBar } from '../ui/PublishBar';
 
 export function FormStudio({ published, draft, token: initToken, publishedRev: initRev, proposalNote }: { published: WorkspaceConfig; draft: WorkspaceConfig | null; token: string; publishedRev: number | null; proposalNote: string | null }) {
   const router = useRouter(); const [pending, start] = useTransition();
@@ -41,32 +43,30 @@ export function FormStudio({ published, draft, token: initToken, publishedRev: i
   const visible = fields.filter(x => !x.archived);
   const sections = [...new Set(fields.map(x => x.section).filter(Boolean))] as string[];
 
-  if (!editable.length) return <div className="notice"><strong>No custom modules yet</strong>Create a module in <a href="/builder">Modules &amp; settings</a>, then design its form here.</div>;
+  if (!editable.length) return <div className="notice"><strong>No custom modules yet</strong>Create one in <a href="/builder">Modules</a>, then arrange its form here.</div>;
   return <div className="stack" style={{ gap: 12 }}>
     {proposalNote && <p className="notice" role="note">{proposalNote}</p>}
-    <div className="studio-bar">
+    <PublishBar dirty={dirty} hasDraft={hasDraft} errors={valid.ok ? [] : valid.errors} changes={changes} pending={pending} canPublish={canPublish} msg={msg} onSave={save}
+      onPublish={() => { if (confirm('Publish this version? It becomes the live form for everyone.')) run(() => publishAction(), () => { router.refresh(); }); }}
+      onDiscard={() => { if (!hasDraft) setH(history(published)); else if (confirm('Discard the saved draft?')) run(() => discardAction(), () => router.refresh()); }}>
       <div className="field"><label htmlFor="fs-obj" className="sr-only">Module</label><select id="fs-obj" className="input" value={objKey} onChange={e => { setObjKey(e.target.value); setSel(null); }}>{editable.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}</select></div>
-      <button type="button" className="btn" disabled={!h.past.length} onClick={() => setH(c => undo(seal(c)))}>Undo</button>
-      <button type="button" className="btn" disabled={!h.future.length} onClick={() => setH(c => redo(c))}>Redo</button>
-      <button type="button" className="btn primary" disabled={pending || !valid.ok || !dirty} onClick={save}>Save draft</button>
-      <span className={`save-state ${dirty ? 'dirty' : 'clean'}`} role="status">{dirty ? 'Unsaved changes' : hasDraft ? 'Draft saved (not live)' : 'No changes'}{!valid.ok ? ' · has problems' : ''}</span>
-    </div>
+      <button type="button" className="btn quiet" disabled={!h.past.length} onClick={() => setH(c => undo(seal(c)))}>Undo</button>
+      <button type="button" className="btn quiet" disabled={!h.future.length} onClick={() => setH(c => redo(c))}>Redo</button>
+    </PublishBar>
     <div className="studio">
       <aside className="studio-pane" aria-label="Field palette">
-        <h2>Add a field</h2><p className="muted" style={{ fontSize: 12, margin: 0 }}>Drag onto the form, or press Add.</p>
-        {FIELD_PALETTE.map(p => <div key={p.kind} className="row" style={{ gap: 6, flexWrap: 'nowrap' }}>
-          <div className="palette-item" draggable onDragStart={e => { e.dataTransfer.setData('application/x-optizen-field', p.kind); e.dataTransfer.effectAllowed = 'copy'; }}>{p.label}</div>
-          <button type="button" className="btn" aria-label={`Add ${p.label} field`} onClick={() => add(p.kind)}>Add</button></div>)}
+        <h2>Add a field</h2>
+        {FIELD_PALETTE.map(p => <button key={p.kind} type="button" className="palette-item" aria-label={`Add ${p.label} field`} draggable onDragStart={e => { e.dataTransfer.setData('application/x-optizen-field', p.kind); e.dataTransfer.effectAllowed = 'copy'; }} onClick={() => add(p.kind)}>{p.label}<Icon name="plus" size={16} /></button>)}
       </aside>
 
       <section aria-label="Form" className="stack" style={{ gap: 10 }}
         onDragOver={e => { if (e.dataTransfer.types.includes('application/x-optizen-field')) e.preventDefault(); }}
         onDrop={e => { const k = e.dataTransfer.getData('application/x-optizen-field'); if (k) { e.preventDefault(); add(k as FieldKind, dragOver ?? undefined); setDragOver(null); } }}>
         <div className="studio-pane">
-          {fields.length === 0 && <p className="empty">No fields yet. Add one from the palette.</p>}
+          {fields.length === 0 && <p className="empty">No fields yet. Choose a type to add one.</p>}
           {sectionRuns(fields).map((run2, ri) => <div key={`${ri}-${run2.section}`} className="stack" style={{ gap: 6 }}>
-            {run2.section ? <div className="row"><input className="input" style={{ maxWidth: 260, fontWeight: 600 }} aria-label={`Section name: ${run2.section}`} defaultValue={run2.section} maxLength={FIELD_SECTION_MAX} onBlur={e => { if (e.target.value.trim() !== run2.section) setFields(renameSection(fields, run2.section, e.target.value)); }} /><span className="muted" style={{ fontSize: 12 }}>section heading (shown to people filling the form)</span></div>
-              : ri > 0 ? <span className="muted" style={{ fontSize: 12 }}>No section heading</span> : null}
+            {run2.section ? <div className="row"><input className="input" style={{ maxWidth: 260, fontWeight: 600 }} aria-label={`Section name: ${run2.section}`} defaultValue={run2.section} maxLength={FIELD_SECTION_MAX} onBlur={e => { if (e.target.value.trim() !== run2.section) setFields(renameSection(fields, run2.section, e.target.value)); }} /><span className="muted small">Section</span></div>
+              : ri > 0 ? <span className="muted small">No section</span> : null}
             {run2.fields.map(x => { const i = fields.findIndex(y => y.key === x.key); return <div key={x.key} role="button" tabIndex={0} aria-pressed={sel === x.key} draggable
               aria-label={`${x.label}, ${FIELD_KIND_LABEL[x.kind]}${x.required ? ', required' : ''}${x.archived ? ', hidden' : ''}. Alt plus up or down arrow moves it.`}
               className={`form-canvas-field${sel === x.key ? ' sel' : ''}${dragOver === i && dragFrom !== i ? ' drop' : ''}`} style={x.archived ? { opacity: .55 } : undefined}
@@ -74,25 +74,25 @@ export function FormStudio({ published, draft, token: initToken, publishedRev: i
               onKeyDown={e => { if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); relocate(i, i - 1); } else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); relocate(i, i + 1); } }}
               onDragStart={e => { setDragFrom(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', x.key); }} onDragOver={e => { e.preventDefault(); setDragOver(i); }}
               onDrop={e => { const k = e.dataTransfer.getData('application/x-optizen-field'); if (k) { e.preventDefault(); e.stopPropagation(); add(k as FieldKind, i); } else if (dragFrom !== null) { e.preventDefault(); e.stopPropagation(); relocate(dragFrom, i); } setDragFrom(null); setDragOver(null); }} onDragEnd={() => { setDragFrom(null); setDragOver(null); }}>
-              <span aria-hidden style={{ cursor: 'grab' }}>⠿</span><div style={{ flex: 1, minWidth: 0 }}><strong>{x.label}</strong>{x.required && <span aria-hidden> *</span>} <span className="tag">{FIELD_KIND_LABEL[x.kind]}</span>{x.archived && <span className="tag">Hidden</span>}
-                {x.description && <div className="muted" style={{ fontSize: 12 }}>{x.description}</div>}</div></div>; })}
+              <Icon name="grip" size={16} className="grip" /><div style={{ flex: 1, minWidth: 0 }}><strong>{x.label}</strong>{x.required && <span className="muted small"> Required</span>}{x.archived && <span className="muted small"> Hidden</span>}
+                {x.description && <div className="muted small">{x.description}</div>}</div><span className="muted small">{FIELD_KIND_LABEL[x.kind]}</span></div>; })}
           </div>)}
         </div>
-        <details open><summary>Preview: the form people fill in (Work Mode)</summary>
+        <details><summary>Preview</summary>
           {visible.length ? <FormFields fields={visible} disabled idPrefix="pv-" /> : <p className="muted">No visible fields.</p>}
         </details>
       </section>
 
       <aside className="studio-pane" aria-label="Field properties">
-        <h2>{f ? 'Field properties' : 'Properties'}</h2>
-        {!f && <p className="muted">Select a field to edit its label, help text, section and options. Keys are permanent so existing records are never affected.</p>}
+        <h2>{f ? f.label : 'Field'}</h2>
+        {!f && <p className="muted">Select a field to edit it.</p>}
         {f && <>
-          <div className="field"><label htmlFor="fp-label">Label</label><input id="fp-label" className="input" value={f.label} maxLength={60} onChange={e => patch(f.key, { label: e.target.value }, `label:${f.key}`)} /><span className="hint">Permanent identifier: <code>{f.key}</code></span></div>
+          <div className="field"><label htmlFor="fp-label">Label</label><input id="fp-label" className="input" value={f.label} maxLength={60} onChange={e => patch(f.key, { label: e.target.value }, `label:${f.key}`)} /><span className="hint">Key: {f.key}</span></div>
           <div className="field"><label htmlFor="fp-kind">Type</label><select id="fp-kind" className="input" value={f.kind} disabled={locked.has(f.key)} onChange={e => patch(f.key, { kind: e.target.value as FieldKind })}>{FIELD_PALETTE.map(p => <option key={p.kind} value={p.kind}>{p.label}</option>)}</select>
-            {locked.has(f.key) && <span className="hint">Locked: records may already use this field. Hide it and add a new one to change the type.</span>}</div>
+            {locked.has(f.key) && <span className="hint">Records may use this field. To change the type, hide it and add a new one.</span>}</div>
           <div className="field"><label htmlFor="fp-desc">Help text</label><input id="fp-desc" className="input" value={f.description ?? ''} maxLength={FIELD_DESC_MAX} onChange={e => patch(f.key, { description: e.target.value }, `desc:${f.key}`)} /></div>
           <div className="field"><label htmlFor="fp-sec">Section</label><input id="fp-sec" className="input" list="fp-secs" value={f.section ?? ''} maxLength={FIELD_SECTION_MAX} onChange={e => patch(f.key, { section: e.target.value.replace(/\s+/g, ' ') }, `sec:${f.key}`)} /><datalist id="fp-secs">{sections.map(s => <option key={s} value={s} />)}</datalist>
-            <span className="hint">Neighbouring fields with the same section share one heading.</span></div>
+            <span className="hint">Fields next to each other with the same section share a heading.</span></div>
           <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!f.required} disabled={!!f.archived || f.kind === 'yes_no'} onChange={e => patch(f.key, { required: e.target.checked })} /> Required</label>
           {f.kind === 'choice' && <div className="field"><label htmlFor="fp-opts">Dropdown options (one per line)</label><textarea id="fp-opts" className="input" rows={5} defaultValue={(f.options ?? []).join('\n')} key={f.key} onBlur={e => patch(f.key, { options: [...new Set(e.target.value.split('\n').map(s => s.trim()).filter(Boolean))].slice(0, 30) })} />
             <span className="hint">Removing an option never changes values already stored.</span></div>}
@@ -105,18 +105,6 @@ export function FormStudio({ published, draft, token: initToken, publishedRev: i
             <button type="button" className="btn" disabled={!newSection.trim()} onClick={() => { patch(f.key, { section: newSection.trim() }); setNewSection(''); }}>Start section here</button></div>
         </>}
       </aside>
-    </div>
-
-    <div className="studio-pane" aria-label="Review and publish">
-      <h2>Review and publish</h2>
-      {!valid.ok && <div role="alert" className="err"><strong>Fix before saving:</strong><ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{valid.errors.map(e => <li key={e}>{e}</li>)}</ul></div>}
-      {valid.ok && (changes.length === 0 ? <p className="muted">No changes compared with the live version.</p> : <div><strong>Changes compared with the live version</strong><ul style={{ margin: '4px 0 0', paddingLeft: 20 }}>{changes.map(c => <li key={c}>{c}</li>)}</ul></div>)}
-      <div className="row">
-        <button type="button" className="btn primary" disabled={!canPublish} onClick={() => { if (confirm('Publish this version? It becomes the live form for everyone.')) run(() => publishAction(), () => { router.refresh(); }); }}>Publish draft</button>
-        <button type="button" className="btn" disabled={pending || !hasDraft} onClick={() => { if (confirm('Discard the saved draft?')) run(() => discardAction(), () => router.refresh()); }}>Discard draft</button>
-      </div>
-      {dirty && <p className="muted">Save the draft to enable publishing.</p>}
-      {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'ok' : 'err'}>{msg.text} {msg.conflict && <button type="button" className="btn" onClick={() => location.reload()}>Reload latest</button>}</p>}
     </div>
   </div>;
 }

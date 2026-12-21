@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { getSchedule } from '../../../../../lib/schedules/service';
 import { DEFAULT_SCHEDULE_BRANCHES } from '../../../../../lib/schedules/types';
-import { StudioNav } from '../../../../../components/studio/StudioNav';
 import { ScheduleStudio } from '../../../../../components/studio/ScheduleStudio';
+import { Icon } from '../../../../../components/ui/Icon';
 
 export default async function ScheduleDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,14 +14,10 @@ export default async function ScheduleDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="stack">
-      <StudioNav current="schedules" />
-      <nav className="wfs-crumb" aria-label="Schedule navigation">
-        <Link href="/builder/schedules">← All schedules</Link>
-        <span className="muted">Optezen Scheduled Workflows</span>
-      </nav>
+      <Link className="crumb" href="/builder/schedules"><Icon name="back" size={14} />Schedules</Link>
       <ScheduleStudio
         initialId={existing?.id ?? null}
-        initialName={existing?.name ?? 'Daily Stale Lead Check'}
+        initialName={existing?.name ?? 'Daily lead check'}
         initialDescription={existing?.description ?? ''}
         initialKind={existing?.schedule_kind ?? 'daily'}
         initialCron={existing?.cron_config ?? { hour: 9, minute: 0 }}

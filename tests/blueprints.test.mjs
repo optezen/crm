@@ -55,5 +55,5 @@ test('simulateTransition enforces During requirements and reports After actions'
   assert.equal(passed.ok, true);
   assert.equal(passed.nextState, 'Qualified');
   assert.ok(passed.afterSummary.some((a) => a.includes('Schedule discovery call')));
-  assert.match(summarizeBlueprint(DEFAULT_LEAD_BLUEPRINT), /Optezen Blueprint: 5 states/);
+  assert.match(summarizeBlueprint(DEFAULT_LEAD_BLUEPRINT), /5 stages/);
 });

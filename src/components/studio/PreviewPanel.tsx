@@ -28,12 +28,12 @@ export function PreviewPanel({ def, fields, who, label, onClose }: { def: Automa
   const stale = ran && ran.key !== key;
 
   return <>
-    <div className="wfs-panel-head"><h2>Try it (preview)</h2><button type="button" className="btn" onClick={onClose}>Close</button></div>
-    <p className="wfs-safe" role="note"><strong>Nothing is saved, changed or sent.</strong> This only shows what the automation would do if an event like the one below happened. The real automation runs in the background after you publish it.</p>
+    <div className="wfs-panel-head"><h2>Preview</h2><button type="button" className="btn" onClick={onClose}>Close</button></div>
+    <p className="wfs-safe" role="note"><strong>Nothing is saved, changed or sent.</strong> This shows what would happen for the sample below.</p>
     {!def && <p className="err" role="alert">Fix the problems listed above the canvas first. A preview needs a complete automation.</p>}
     {def && <>
       <details open={sampleOpen} onToggle={e => setSampleOpen((e.currentTarget as HTMLDetailsElement).open)} className="wfs-sample"><summary>Sample event (edit to try other cases)</summary>
-        <div className="stack" style={{ gap: 10, marginTop: 10 }}>{shown.length ? shown.map(input) : <p className="muted">This automation does not use any details of the event, so there is nothing to set.</p>}</div>
+        <div className="stack" style={{ gap: 10, marginTop: 10 }}>{shown.length ? shown.map(input) : <p className="muted">There is nothing to set for this automation.</p>}</div>
         {others.length > 0 && <details style={{ marginTop: 10 }}><summary>More event details</summary><div className="stack" style={{ gap: 10, marginTop: 10 }}>{others.map(input)}</div></details>}</details>
       <button type="button" className="btn primary" onClick={run}>{ran ? 'Run preview again' : 'Run preview'}</button>
       {ran && <section aria-label="Preview result" aria-live="polite" className="stack" style={{ gap: 10 }}>

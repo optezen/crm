@@ -2,6 +2,8 @@
 // PGlite is a single backend and cannot show races; this can. Roles are emulated the way PostgREST does it: one transaction per call, `set local role`, JWT subject claim.
 import EmbeddedPostgres from 'embedded-postgres';
 import pg from 'pg';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:net';
@@ -50,6 +52,14 @@ export async function startPg({ migrations = true, attach, keep = false } = {}) 
   /** Run a read as a signed-in user (for table functions and views). */
   const asUser = async (user, sql, params) => { const c = await pool.connect(); try { await c.query('begin'); await c.query('set local role authenticated'); await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user]); const r = await c.query(sql, params); await c.query('commit'); return r.rows; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
   const q = async (sql, params) => (await pool.query(sql, params)).rows; // superuser: for assertions only
-  const stop = async ({ remove = !(keep || attach) } = {}) => { await pool.end().catch(() => {}); await Promise.race([server.stop().catch(() => {}), new Promise(r => setTimeout(r, 10000))]); /* a server that was killed on purpose may never report its exit: do not wait for it */ if (remove) rmSync(dir, { recursive: true, force: true }); };
+  const stop = async ({ remove = !(keep || attach) } = {}) => { await pool.end().catch(() => {});
+    // On Windows use PostgreSQL's own fast shutdown for this disposable cluster.
+    if (process.platform === 'win32' && server.process?.exitCode === null) {
+      const ctl = fileURLToPath(new URL('../../node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe', import.meta.url));
+      execFileSync(ctl, ['stop', '-D', dir, '-m', 'fast', '-w', '-t', '30'], { windowsHide: true });
+    } else if (process.platform !== 'win32') {
+      await Promise.race([server.stop().catch(() => {}), new Promise(r => setTimeout(r, 10000))]);
+    }
+    if (remove) rmSync(dir, { recursive: true, force: true }); };
   return { rpc, q, asUser, pool, stop, port, conf, server, dir };
 }

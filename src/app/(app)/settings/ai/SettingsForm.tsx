@@ -7,7 +7,7 @@ export function SettingsForm({ cur }: { cur: Current }) {
   const [state, action, pending] = useActionState<SettingsResult | null, FormData>(saveAiSettingsAction, null);
   const n = (v: number | null) => (v === null ? '' : String(v));
   return <form action={action} className="stack" style={{ gap: 14 }}>
-    <label className="row" style={{ gap: 8 }}><input type="checkbox" name="enabled" defaultChecked={cur.enabled} /> AI is turned on for this organization</label>
+    <label className="row" style={{ gap: 8 }}><input type="checkbox" name="enabled" defaultChecked={cur.enabled} /> Turn on AI for this workspace</label>
     <div className="form-grid">
       <div className="field"><label htmlFor="daily">Organization daily tokens (required)</label><input id="daily" name="daily" className="input" type="number" min={1000} max={5000000} required defaultValue={cur.daily} /><span className="hint">Resets at midnight UTC.</span></div>
       <div className="field"><label htmlFor="monthly">Organization monthly tokens</label><input id="monthly" name="monthly" className="input" type="number" min={1000} max={100000000} defaultValue={n(cur.monthly)} /><span className="hint">Leave empty for no monthly limit.</span></div>
@@ -17,7 +17,7 @@ export function SettingsForm({ cur }: { cur: Current }) {
       <div className="field"><label htmlFor="priceOut">Output price per million tokens</label><input id="priceOut" name="priceOut" className="input" type="number" min={0} step="0.0001" defaultValue={n(cur.priceOut)} /></div>
       <div className="field"><label htmlFor="currency">Price currency</label><input id="currency" name="currency" className="input" maxLength={3} defaultValue={cur.currency} style={{ width: 90 }} /></div>
     </div>
-    <p className="muted" style={{ margin: 0 }}>Prices are optional and only used for the cost ESTIMATES below (your recorded tokens × these prices). They are not your provider&apos;s invoice.</p>
+    <p className="muted" style={{ margin: 0 }}>Prices are optional and used only to estimate cost.</p>
     <div className="row"><button className="btn primary" disabled={pending}>{pending ? 'Saving…' : 'Save settings'}</button>{state && <span role={state.ok ? 'status' : 'alert'} className={state.ok ? 'ok' : 'err'}>{state.ok ? state.message : state.error}</span>}</div>
   </form>;
 }

@@ -6,6 +6,7 @@ import { listRecords } from '../../../../lib/records/service';
 import { activeFields, findModule, formatValue, parseRecordListParams } from '../../../../lib/records/validate';
 import { DataTable } from '../../../../components/ui/DataTable';
 import { Notice } from '../../../../components/ui/Notice';
+import { PageHeader } from '../../../../components/ui/PageHeader';
 
 export default async function ModulePage({ params, searchParams }: { params: Promise<{ module: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { module } = await params;
@@ -13,8 +14,8 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   const mod = s.config.modules.find(m => m.key === module && m.status === 'active');
   if (!mod) notFound(); // planned, hidden or unknown modules have no page
   const found = findModule(s.config, module);
-  if (!found) return <div className="stack"><div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>{mod.label}</h1></div></div>
-    <p className="muted">{mod.label} has no fields defined yet. An owner or admin can add them in Builder.</p></div>;
+  if (!found) return <div className="stack"><PageHeader title={mod.label} />
+    <div className="card empty-state"><strong>No fields yet</strong><p>An owner or admin can add fields in Settings, Forms.</p></div></div>;
   const ctx = await getRecordsContext(); if (!ctx) return null;
   const { object } = found, fields = activeFields(object), sp = await searchParams;
   const p = parseRecordListParams(sp, object);
@@ -26,18 +27,16 @@ export default async function ModulePage({ params, searchParams }: { params: Pro
   const filtered = Boolean(p.q || Object.keys(p.filters).length);
   const cols = fields.slice(0, 5);
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>{mod.label}</h1><p className="muted">{total} {total === 1 ? 'record' : 'records'}{filtered ? ' match your filters' : ''}.</p></div>
-      <div className="row">{fields.some(f => f.kind === 'choice') && <Link className="btn" href={`/work/${module}/board`}>Board view</Link>}<Link className="btn primary" href={`/work/${module}/new`}>Add record</Link></div></div>
-    <form className="filters" method="get" role="search" aria-label={`Filter ${mod.label}`}>
-      <div className="field grow"><label htmlFor="q">Search</label><input id="q" name="q" className="input" defaultValue={p.q} placeholder="Search all fields" /></div>
-      {filterable.map(f => <div className="field" key={f.key}><label htmlFor={`flt-${f.key}`}>{f.label}</label>
-        <select id={`flt-${f.key}`} name={`f_${f.key}`} className="input" defaultValue={p.filters[f.key] ?? ''}><option value="">Any</option>{f.kind === 'choice' ? (f.options ?? []).map(o => <option key={o}>{o}</option>) : <><option value="yes">Yes</option><option value="no">No</option></>}</select></div>)}
-      <button className="btn">Apply</button>{filtered && <Link className="btn" href={`/work/${module}`}>Clear</Link>}
+    <PageHeader title={mod.label} badge={<span className="muted">{total} {filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}</span>} actions={<>{fields.some(f => f.kind === 'choice') && <Link className="btn" href={`/work/${module}/board`}>Board</Link>}<Link className="btn primary" href={`/work/${module}/new`}>New record</Link></>} />
+    <form className="toolbar" method="get" role="search" aria-label={`Filter ${mod.label}`}>
+      <input id="q" name="q" type="search" className="input" aria-label="Search" defaultValue={p.q} placeholder="Search all fields" />
+      {filterable.map(f => <select key={f.key} name={`f_${f.key}`} className="input" aria-label={f.label} defaultValue={p.filters[f.key] ?? ''}><option value="">Any {f.label.toLowerCase()}</option>{f.kind === 'choice' ? (f.options ?? []).map(o => <option key={o}>{o}</option>) : <><option value="yes">Yes</option><option value="no">No</option></>}</select>)}
+      <button className="btn">Apply</button>{filtered && <Link className="btn quiet" href={`/work/${module}`}>Clear</Link>}
     </form>
-    <DataTable caption={mod.label} rows={rows} empty={filtered ? 'No records match these filters.' : `No ${mod.label.toLowerCase()} yet. Add the first record.`}
-      columns={[...cols.map((f, i) => ({ header: f.label, cell: (r: (typeof rows)[number]) => { const t = formatValue(f, r.data[f.key]) || '—'; return i === 0 ? <Link href={`/work/${module}/${r.id}`}><strong>{t}</strong></Link> : t; } })),
+    <DataTable caption={mod.label} rows={rows} empty={filtered ? 'No records match these filters.' : 'No records yet.'}
+      columns={[...cols.map((f, i) => ({ header: f.label, cell: (r: (typeof rows)[number]) => { const t = formatValue(f, r.data[f.key]) || '-'; return i === 0 ? <Link href={`/work/${module}/${r.id}`}>{t}</Link> : t; } })),
         ...(cols.length === 0 ? [{ header: 'Record', cell: (r: (typeof rows)[number]) => <Link href={`/work/${module}/${r.id}`}>Open</Link> }] : []),
-        { header: 'Added', cell: r => new Date(r.createdAt).toLocaleDateString('en-GB', { timeZone: 'UTC' }) }]} />
+        { header: 'Added', cell: r => new Date(r.createdAt).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) }]} />
     {pageCount > 1 && <nav className="pager" aria-label="Pagination">
       {page > 1 ? <Link className="btn" href={href(page - 1)}>Previous</Link> : <span />}<span className="muted">Page {page} of {pageCount}</span>
       {page < pageCount ? <Link className="btn" href={href(page + 1)}>Next</Link> : <span />}</nav>}

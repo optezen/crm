@@ -100,13 +100,13 @@ const invariants = async (qq, org) => ({
 });
 
 test('[recovery] a physical backup restored into a NEW server keeps every row, policy and function, and the restored database works', async () => {
-  const { org, owner } = O; const inv = ok(await rpc(owner, 'invoice_save_draft', { p_org: org, p_id: null, p_contact: null, p_lead: null, p_currency: 'INR', p_due_date: null, p_notes: null, p_lines: [{ description: 'x', quantity: '1', unit_price: '1000', tax_keys: [] }] })); ok(await rpc(owner, 'invoice_issue', { p_org: org, p_id: inv }));
+  const { org, owner } = O ?? await fresh(); const inv = ok(await rpc(owner, 'invoice_save_draft', { p_org: org, p_id: null, p_contact: null, p_lead: null, p_currency: 'INR', p_due_date: null, p_notes: null, p_lines: [{ description: 'x', quantity: '1', unit_price: '1000', tax_keys: [] }] })); ok(await rpc(owner, 'invoice_issue', { p_org: org, p_id: inv }));
   ok(await rpc(owner, 'payment_record', { p_org: org, p_invoice: inv, p_amount: 250, p_method: 'cash', p_reference: 'r', p_note: null, p_received: null, p_key: 'bk' }));
   const counts = async qq => (await qq(`select (select count(*) from public.leads)::int leads, (select count(*) from public.tasks)::int tasks, (select count(*) from public.notifications)::int notifications, (select count(*) from public.invoice_payments)::int payments, (select count(*) from pg_policies where schemaname='public')::int policies, (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public')::int functions, (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='i')::int indexes`))[0];
   const want = await counts(q); await q('checkpoint');
   // a consistent file-level backup: stop the server cleanly, copy the data directory, start a SECOND server from the copy (what a snapshot restore does)
-  await env.pool.end().catch(() => {}); await env.server.stop(); const copy = join(tmpdir(), `optizen-restore-${process.pid}-${Date.now()}`); cpSync(env.dir, copy, { recursive: true }); chmodSync(copy, 0o700); /* PostgreSQL refuses a data directory that is group/world accessible */ assert.ok(existsSync(join(copy, 'PG_VERSION')), 'a data directory was copied');
-  const restored = await startPg({ attach: copy }); cleanup.push(() => restored.stop({ remove: true }));
+  await env.stop({ remove: false }); const copy = join(tmpdir(), `optizen-restore-${process.pid}-${Date.now()}`); cpSync(env.dir, copy, { recursive: true }); chmodSync(copy, 0o700); /* PostgreSQL refuses a data directory that is group/world accessible */ assert.ok(existsSync(join(copy, 'PG_VERSION')), 'a data directory was copied');
+  const restored = await startPg({ attach: copy, migrations: false }); cleanup.push(() => restored.stop({ remove: true }));
   assert.deepEqual(await counts(restored.q), want, 'every row, policy, function and index came back'); assert.deepEqual(await invariants(restored.q, org), { paymentsEqualLedger: 0, negativeBalances: 0, leadsWithoutContact: 0, leadsWithoutCreatedActivity: 0 });
   assert.equal(Number((await restored.q('select public.billing_balance($1) b', [inv]))[0].b), 750, 'money balances match');
   // row-level security and the function grants survived: a stranger still sees nothing and an authorized call still works
@@ -119,10 +119,20 @@ test('[recovery] a physical backup restored into a NEW server keeps every row, p
 
 test('[recovery] killing the database server in the middle of a payment storm loses no committed payment and breaks no invariant', async () => {
   const { org, owner } = await fresh(); const invs = []; for (let i = 0; i < 6; i++) { const d = ok(await rpc(owner, 'invoice_save_draft', { p_org: org, p_id: null, p_contact: null, p_lead: null, p_currency: 'INR', p_due_date: null, p_notes: null, p_lines: [{ description: 'x', quantity: '1', unit_price: '10000', tax_keys: [] }] })); ok(await rpc(owner, 'invoice_issue', { p_org: org, p_id: d })); invs.push(d); }
+  // pg emits connection errors on checked-out clients as well as rejected
+  // queries. Only the intentionally killed cluster may reset those sockets.
+  let crashing = false;
+  const onDisconnect = error => {
+    if (!crashing || error.code !== 'ECONNRESET') throw error;
+  };
+  const seen = new WeakSet();
+  env.pool.on('acquire', client => {
+    if (!seen.has(client)) { seen.add(client); client.on('error', onDisconnect); }
+  });
   const acked = []; let stop = false; const writers = Array.from({ length: 12 }, async (_, w) => { for (let i = 0; !stop; i++) { const key = `w${w}-${i}`; const r = await rpc(owner, 'payment_record', { p_org: org, p_invoice: invs[(w + i) % 6], p_amount: 5, p_method: 'cash', p_reference: key, p_note: null, p_received: null, p_key: key }).catch(() => ({ error: { message: 'connection lost' } })); if (!r.error) acked.push(key); else if (/terminat|connection|ECONN|closed/i.test(r.error.message)) return; } });
-  await new Promise(r => setTimeout(r, 1500)); const pid = Number(readFileSync(join(env.dir, 'postmaster.pid'), 'utf8').split('\n')[0]); process.kill(pid, 'SIGKILL'); stop = true; await Promise.allSettled(writers); assert.ok(acked.length > 20, `${acked.length} payments were acknowledged before the crash`);
+  await new Promise(r => setTimeout(r, 1500)); const pid = Number(readFileSync(join(env.dir, 'postmaster.pid'), 'utf8').split('\n')[0]); crashing = true; process.kill(pid, 'SIGKILL'); stop = true; await Promise.allSettled(writers); assert.ok(acked.length > 20, `${acked.length} payments were acknowledged before the crash`);
   await env.pool.end().catch(() => {}); const copy = join(tmpdir(), `optizen-crash-${process.pid}-${Date.now()}`); cpSync(env.dir, copy, { recursive: true }); chmodSync(copy, 0o700); // the crashed data directory, exactly as the kill left it
-  const back = await startPg({ attach: copy }); cleanup.push(() => back.stop({ remove: true }));
+  const back = await startPg({ attach: copy, migrations: false }); cleanup.push(() => back.stop({ remove: true }));
   const have = new Set((await back.q(`select idempotency_key k from public.invoice_payments where organization_id=$1`, [org])).map(r => r.k)); const lost = acked.filter(k => !have.has(k)); assert.deepEqual(lost, [], 'every payment that was acknowledged to a caller survived the crash');
   assert.deepEqual(await invariants(back.q, org), { paymentsEqualLedger: 0, negativeBalances: 0, leadsWithoutContact: 0, leadsWithoutCreatedActivity: 0 }, 'no half-written payment: each has its ledger entry');
   assert.equal((await back.q(`select count(*)::int n from public.invoice_payments p where p.organization_id=$1 and not exists (select 1 from public.audit_events a where a.payload->>'payment_id' = p.id::text and a.event_name='payment.received')`, [org]))[0].n, 0, 'each payment has its audit entry');

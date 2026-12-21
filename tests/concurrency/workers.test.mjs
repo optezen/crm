@@ -16,7 +16,7 @@ import { tokenDaysLeft } from '../../src/lib/workers/token.ts';
 import { handleWorkerHealth, evaluateWorkers } from '../../src/lib/ops/worker-health.ts';
 import { timingSafeEqual } from 'node:crypto';
 
-const JWT_SECRET = 'test-jwt-secret-' + 'x'.repeat(32); const ROOT = new URL('../../', import.meta.url).pathname;
+const JWT_SECRET = 'test-jwt-secret-' + 'x'.repeat(32); const ROOT = new URL('../../', import.meta.url);
 let env, rpc, q, rest; const children = new Set();
 before(async () => { env = await startPg(); ({ rpc, q } = env); rest = await startRestMock(env.pool, JWT_SECRET); });
 after(async () => { for (const c of children) c.kill('SIGKILL'); await rest?.close(); await env?.stop(); });

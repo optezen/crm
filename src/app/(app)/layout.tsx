@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getWorkspaceState } from '../../lib/workspace/service';
 import { canBuild } from '../../lib/workspace/resolve';
 import { OPS_MODULES, opsAccess, opsEnabled } from '../../lib/operations/ops';
-import { AppShell } from '../../components/ux/AppShell';
+import { AppShell, type NavGroup, type ShellProps } from '../../components/ux/AppShell';
 import { SetupNotice } from '../../components/SetupNotice';
 import { Notice } from '../../components/ui/Notice';
 import { signOut } from './actions';
@@ -20,35 +20,36 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (s.status === 'no-organization') redirect('/onboarding');
   if (s.status === 'error') return <main className="center"><Notice title="Workspace could not be loaded">{s.message}</Notice></main>;
 
-  const unread = await unreadCount(await supabaseServer(), s.organizationId);
+  const db = await supabaseServer(); const unread = await unreadCount(db, s.organizationId);
   const builder = canBuild(s.role);
-  const modules = s.config.modules.filter(m => m.status === 'active' && m.key !== 'overview').map(m => ({ label: m.label, href: `/work/${m.key}` }));
-  const ops = OPS_MODULES.filter(m => opsEnabled(s.config, m.key) && opsAccess(s.role, m.key)).map(m => ({ label: m.label, href: m.href }));
-  const groups: { title: string; links: { label: string; href: string }[] }[] = [
-    { title: 'Work', links: [{ label: 'Home', href: '/work' }, ...modules, { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }, { label: 'Follow-ups', href: '/tasks' }, ...ops] },
-    { title: 'Insights', links: [{ label: 'Dashboards', href: '/dashboards' }, { label: 'Reports', href: '/reports' }] },
-    ...(builder ? [{
-      title: 'Customize workspace',
-      links: [
-        { label: 'Overview', href: '/builder/home' },
-        { label: 'Modules', href: '/builder' },
-        { label: 'Forms', href: '/builder/forms' },
-        { label: 'Pipeline', href: '/builder/pipeline' },
-        { label: 'Blueprints', href: '/builder/blueprints' },
-        { label: 'Automations', href: '/automations' },
-        { label: 'Schedules', href: '/builder/schedules' },
-        { label: 'Cadences', href: '/builder/cadences' },
-        { label: 'Connections', href: '/builder/connections' },
-        { label: 'Operations', href: '/builder/operations' },
-        { label: 'Team & roles', href: '/team' },
-        ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : []),
-      ],
-    }] : []),
-    { title: 'You', links: [{ label: `Notifications${unread > 0 ? ` (${unread})` : ''}`, href: '/notifications' }, { label: 'Account', href: '/account' }] },
+  const active = s.config.modules.filter(m => m.status === 'active' && m.key !== 'overview');
+  const leads = active.find(m => m.key === 'leads'), custom = active.filter(m => m.key !== 'leads');
+  const ops = OPS_MODULES.filter(m => opsEnabled(s.config, m.key) && opsAccess(s.role, m.key));
+  const on = (key: string) => ops.some(m => m.key === key); const to = (m: { label: string; href: string }) => ({ label: m.label, href: m.href });
+  const groups: NavGroup[] = [
+    { title: '', links: [{ label: 'Home', href: '/work' }] },
+    { title: 'Sales', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }, { label: 'Calling Queue', href: '/work/leads/queue' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }] },
+    { title: 'Activities', links: [{ label: 'Follow-ups', href: '/tasks' }, { label: 'Calls', href: '/work/calls' }, ...ops.filter(m => m.key === 'appointments').map(to)] },
+    { title: 'Operations', links: ops.filter(m => m.key !== 'appointments').map(to) },
+    { title: 'Records', links: custom.map(m => ({ label: m.label, href: `/work/${m.key}` })) },
+    { title: 'Analytics', links: [{ label: 'Dashboards', href: '/dashboards' }, { label: 'Reports', href: '/reports' }] },
+  ].filter(g => g.links.length > 0);
+  const settings: NavGroup[] = builder ? [
+    { title: 'Workspace', links: [{ label: 'Overview', href: '/builder/home' }, { label: 'AI Architect', href: '/onboarding?preview=1' }, { label: 'Modules', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Pipeline', href: '/builder/pipeline' }] },
+    { title: 'Automation', links: [{ label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Schedules', href: '/builder/schedules' }, { label: 'Cadences', href: '/builder/cadences' }] },
+    { title: 'People', links: [{ label: 'Team', href: '/team' }, { label: 'Roles', href: '/team/roles' }] },
+    { title: 'System', links: [{ label: 'Connections', href: '/builder/connections' }, { label: 'API and webhooks', href: '/builder/api' }, { label: 'Operations', href: '/builder/operations' }, ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : [])] },
+  ] : [];
+  const create: ShellProps['create'] = [
+    ...(leads ? [{ label: 'Lead', href: '/work/leads/new', icon: 'lead' as const }] : []),
+    { label: 'Deal', href: '/work/deals?new=1', icon: 'deal' }, { label: 'Account', href: '/work/accounts?new=1', icon: 'account' },
+    ...(on('appointments') ? [{ label: 'Appointment', href: '/work/appointments/new', icon: 'calendar' as const }] : []),
+    ...(on('billing') ? [{ label: 'Invoice', href: '/work/billing/new', icon: 'receipt' as const }] : []),
+    ...custom.slice(0, 5).map(m => ({ label: `${m.label} record`, href: `/work/${m.key}/new`, icon: 'table' as const })),
   ];
-  const commandItems = [...groups.flatMap(g => g.links.map(l => ({ label: l.label.replace(/ \(\d+\)$/, ''), href: l.href }))), { label: 'Search everything', href: '/search' }];
-  const items = [...new Map(commandItems.map(item => [item.href, item])).values()];
-  return <AppShell businessName={s.config.businessName} groups={groups} planned={[]} unread={unread} items={items} signOut={signOut} ai={<AiPanel available={aiAvailable()} role={s.role} voice={speechAvailable()} />}>{children}</AppShell>;
+  const items = [...new Map([...groups, ...settings].flatMap(g => g.links).concat([{ label: 'Notifications', href: '/notifications' }, { label: 'Account', href: '/account' }, { label: 'Search', href: '/search' }]).map(l => [l.href, l])).values()];
+  const { data: auth } = await db.auth.getClaims(); // verified locally from the session token, no extra request
+  return <AppShell businessName={s.config.businessName} groups={groups} settings={settings} create={create} unread={unread} items={items} user={{ name: auth?.claims.email ?? 'Signed in', role: s.role[0]!.toUpperCase() + s.role.slice(1) }} signOut={signOut} ai={<AiPanel available={aiAvailable()} role={s.role} voice={speechAvailable()} />}>{children}</AppShell>;
 }
 
 export const dynamic = 'force-dynamic'; // reads env + session per request; never prerender

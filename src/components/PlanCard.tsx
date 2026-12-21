@@ -31,14 +31,14 @@ export function PlanCard({ initial }: { initial: PlanView }) {
     <ol style={{ paddingLeft: 18, margin: '6px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
       {steps.map(s => { const link = editLink(plan.id, s, steps); return <li key={s.key} style={{ opacity: s.decision === 'rejected' ? .55 : 1 }}>
         <div className="row" style={{ gap: 6 }}><strong>{s.title}</strong><span className="tag">{KIND[s.kind] ?? s.kind}</span>{s.decision === 'accepted' && plan.status !== 'proposed' && <span className="tag">{STATE[s.state]}</span>}{s.decision === 'rejected' && <span className="tag">Rejected</span>}</div>
-        {s.depends_on.length > 0 && <div className="muted" style={{ fontSize: 12 }}>Needs: {s.depends_on.join(', ')}</div>}
+        {s.depends_on.length > 0 && <div className="muted small">Needs: {s.depends_on.join(', ')}</div>}
         <details><summary style={{ fontSize: 12, fontWeight: 400 }}>What it does</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 12, margin: 0, maxHeight: 160, overflow: 'auto' }}>{summarize(s)}</pre></details>
         {s.error && <div className="err" role="alert">{s.error}</div>}
         <div className="row" style={{ gap: 6 }}>
           {open && (s.decision === 'accepted' ? <button type="button" className="btn" disabled={pending} onClick={() => decide(s.key, 'rejected')}>Reject</button> : <button type="button" className="btn" disabled={pending} onClick={() => decide(s.key, 'accepted')}>Accept</button>)}
           {link && <Link className="btn" href={link.href}>{link.label}</Link>}</div></li>; })}
     </ol>
-    {open && <p className="muted" style={{ fontSize: 12 }}>Accepting a step also needs the steps it depends on. Rejecting one rejects what depends on it.</p>}
+    {open && <p className="muted small">Accepting a step also needs the steps it depends on. Rejecting one rejects what depends on it.</p>}
     <div className="row">
       {canDraft && <button type="button" className="btn primary" disabled={pending || !anyAccepted} onClick={() => run('draft')}>{plan.status === 'partially_applied' ? 'Retry failed steps (drafts)' : 'Approve: save accepted steps as drafts'}</button>}
       {canPublish && <><label className="row" style={{ gap: 6 }}><input type="checkbox" checked={enable} onChange={e => setEnable(e.target.checked)} /> Enable workflows when published</label>
@@ -56,6 +56,6 @@ function summarize(s: PlanView['steps'][number]): string {
   if (s.kind === 'pipeline') return `Pipeline: ${JSON.stringify(a.pipeline)}`;
   if (s.kind === 'ops_module') return `${a.enabled === false ? 'Turn off' : 'Turn on'} ${a.module}`;
   if (s.kind === 'workflow') return `Workflow “${a.name}”:\n${JSON.stringify((a.definition as object), null, 1)}`;
-  if (s.kind === 'dashboard') return `Dashboard “${a.name}” with ${((a.widgets as unknown[]) ?? []).length} widget(s):\n${((a.widgets as { title: string; type: string }[]) ?? []).map(w => `• ${w.title} (${w.type})`).join('\n')}`;
+  if (s.kind === 'dashboard') return `Dashboard “${a.name}” with ${((a.widgets as unknown[]) ?? []).length} widget(s):\n${((a.widgets as { title: string; type: string }[]) ?? []).map(w => `- ${w.title} (${w.type})`).join('\n')}`;
   return `Role “${a.name}” based on ${a.base}. Restrictions: ${JSON.stringify(a.permissions)}. It is not assigned to anyone.`;
 }

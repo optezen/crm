@@ -2,14 +2,16 @@
 
 ## 1. Repository status
 
-The last verified Vercel production deployment for project `crm` was `b991496` on `crm-optizen.vercel.app`. The signed-in workspace was **Shakthi enterprise**. The older `optizen-staging.vercel.app` site showed **whymyads**. Their database mapping still needs verification. The local Vercel project link targets staging, and the CLI account checked during the audit lacked the CRM team. Check the project, team and database before deployment. Never assume a local link points to the live CRM.
+The live CRM is at `crm-optizen.vercel.app`. The deployment has changed since `b991496`. Verify the current revision before rollout. Local work incorporates upstream through `39987b7`. The signed-in workspace was **Shakthi enterprise**. The older `optizen-staging.vercel.app` site showed **whymyads**. Their database mapping still needs verification. The local Vercel project link targets staging, and the CLI account checked during the audit lacked the CRM team. Check the project, team and database before deployment. Never assume a local link points to the live CRM.
 
 ### Audit and next checks
 
-- Local browser audit initially passed 27 of 29 checks. The mobile workflow canvas was too narrow and dashboard shortcuts were missing. The updated production build passed all 29 browser checks and 304 application tests.
+- Local browser audit initially passed 27 of 29 checks. The mobile workflow canvas was too narrow and dashboard shortcuts were missing. The pre-merge build passed 29 browser checks and 304 application tests. Rerun after any changes.
 - Verify the dashboard's assigned and overdue links, Account workspace selection for a multi-member user, and a mixed-currency deals board after deployment. The forecast separates currencies and covers the latest 200 visible deals. It weights only open amounts. The switcher only lists memberships on the current site.
 - Live workflow pending. Use clearly labeled test records in Shakthi enterprise, with no customer contact information. Check active automations before creating a lead. Verify follow-up, conversion, linked deal and closing. Keep customer messages and payments off.
 - Confirm the CRM project's public Supabase host before checking migration history, gateway registration and worker heartbeats. The live Connections page reported missing integration encryption, gateway and Meta settings. Staging env files are separate. No hosted migrations or provider configuration changes were made during this audit.
+
+**Migration conflict in upstream 39987b7.** Two files used 0040 and two used 0041. The local chain preserves hosted forms and WhatsApp at those numbers. Notification membership and workspace read policies move unchanged to 0047 and 0048. This ordering passed local provisioning. Check the hosted ledger by name and checksum before applying any SQL. If it already identifies a policy migration at 0040 or 0041, stop and prepare a project-specific reconciliation. Never overwrite ledger rows to force a match.
 
 **Before staging**, check the target's migration history. Upstream owns `0028_blueprints.sql`. The feature branch used the same number for hosted forms, now `0040_hosted_forms.sql`. If the old hosted-form migration was applied, stop and reconcile that database separately. Preserve the recorded checksums.
 
@@ -42,7 +44,7 @@ hash once: `select public.integration_set_gateway_secret('<same value>');`),
 
 Run `npm run typecheck`, `npm test` and `npm run test:provisioning` locally. Get approval before accessing a hosted database. Follow [the release checklist](RELEASE.md) and [staging inputs](STAGING_OWNER_INPUTS.md).
 
-1. Verify the staging project and backup. For databases managed by the repository script, use `npm run db:plan -- --env-file .env.staging.operator --confirm-ref <staging-ref>`. Planning is read-only. Stop on any ledger or checksum conflict. Review the plan before repeating with `--apply` through 0041. Validate with `npm run db:validate -- --env-file .env.staging.operator --confirm-ref <staging-ref>`.
+1. Verify the staging project and backup. For databases managed by the repository script, use `npm run db:plan -- --env-file .env.staging.operator --confirm-ref <staging-ref>`. Planning is read-only. Stop on any ledger or checksum conflict. Review the plan before repeating with `--apply` through 0048. Validate with `npm run db:validate -- --env-file .env.staging.operator --confirm-ref <staging-ref>`.
 2. Cloudflare Turnstile widget → site + secret keys.
 3. `openssl rand -hex 24` → `INTEGRATION_GATEWAY_SECRET`; register hash in DB:
    `select public.integration_set_gateway_secret('<same value>');`

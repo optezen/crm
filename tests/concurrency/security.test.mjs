@@ -125,3 +125,34 @@ test('[security][exposure] personal data (phone, email, notes) is not copied int
   const never = ['audit_events', 'integration_errors', 'outbound_message_log', 'worker_heartbeats', 'notifications', 'ai_usage', 'ai_tool_calls', 'ai_messages', 'ai_conversations'].filter(t => hits[t]); assert.deepEqual(never, [], 'logs, audit, notifications and AI records never contain contact details');
   console.log('# tables holding the canary (reviewed):', Object.keys(hits).sort().join(', '));
 });
+
+test('[notifications] visibility requires both membership and recipient identity', async () => {
+  const {org,owner} = await fresh();
+  const other = await fresh(false);
+  const visible = () => asUser(EMP, 'select title from public.notifications where title like $1', ['scope-test-%']);
+  await q(`insert into public.notifications (organization_id,user_id,title) values
+    ($1,$2,'scope-test-own'), ($1,$3,'scope-test-owner'), ($4,$2,'scope-test-outside')`,
+    [org,EMP,owner,other.org]);
+  assert.deepEqual(await visible(), [{title:'scope-test-own'}]);
+  await q('delete from public.organization_members where organization_id=$1 and user_id=$2',[org,EMP]);
+  assert.deepEqual(await visible(), []);
+});
+
+test('[leads] dashboard visibility follows workspace membership and assignment', async () => {
+  const {org,owner} = await fresh();
+  const outsider = await fresh(false);
+  for (const [index,assigned] of [EMP,EMP2,null].entries()) {
+    ok(await rpc(owner,'crm_create_lead',{p_org:org,p_full_name:'Scope '+index,
+      p_phone:'+91900003000'+index,p_email:null,p_source:'website',p_summary:null,
+      p_stage:null,p_assigned_to:assigned}));
+  }
+  const counts = async user => (await asUser(user,
+    'select count(*)::int n from public.leads where organization_id=$1',[org]))[0].n;
+  for (const user of [owner,ADM,MGR]) assert.equal(await counts(user),3);
+  for (const user of [EMP,EMP2]) {
+    assert.equal(await counts(user),2);
+    assert.equal((await asUser(user,
+      'select assigned_to from public.leads where organization_id=$1 and assigned_to is not null',[org]))[0].assigned_to,user);
+  }
+  assert.equal(await counts(outsider.owner),0);
+});

@@ -21,7 +21,7 @@ Set `OPTIZEN_ENV=staging` and `STAGING_SUPABASE_REF=<ref>` (and `SUPABASE_PRODUC
 **Scripted (recommended):** `STAGING_DATABASE_URL='postgresql://postgres:<password>@db.<ref>.supabase.co:5432/postgres' npm run db:plan -- --confirm-ref <ref>` prints the plan and changes nothing; add `--apply` (only after you approve) to run each file in its own transaction with a checksum ledger. Then `npm run db:validate -- --confirm-ref <ref>` runs the checks below plus extension/version/checksum checks and exits non-zero on any failure. Both refuse a project that is not named, does not match, or is the production-labelled one. Rehearsed locally by `npm run test:provisioning`. Use `supabase db push` instead if you prefer, but not both on the same database.
 
 The manual equivalents:
-Run on **staging only**, with the SQL editor or `supabase link --project-ref <staging-ref>` then `supabase db push`. The files are `supabase/migrations/0001` … `0041`, contiguous and in order. Do not edit an applied migration; fixes ship as new numbers.
+Run on **staging only**, with the SQL editor or `supabase link --project-ref <staging-ref>` then `supabase db push`. The files are `supabase/migrations/0001` … `0048`, contiguous and in order. Check the current plan with `npm run db:plan` before applying. Do not edit an applied migration; fixes ship as new numbers.
 
 Validate immediately (all should be empty / as stated):
 ```sql
@@ -33,11 +33,11 @@ select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace whe
 -- 3. browsers have no table write privileges, anon has no tables    -> 0 rows each
 select table_name from information_schema.role_table_grants where grantee='anon' and table_schema='public';
 select table_name, privilege_type from information_schema.role_table_grants where grantee='authenticated' and table_schema='public' and privilege_type in ('INSERT','UPDATE','DELETE','TRUNCATE');
--- 4. the anonymous API exposes exactly the seven approved functions below
+-- 4. the anonymous API is exactly the secret-gated entry points     -> the 5 names below
 select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute') order by 1;
---   integration_ingest_form, integration_ingest_public_form, integration_public_form_info, integration_receive_webhook, payment_gateway_connection, payment_gateway_receive, worker_health_check
+--   integration_ingest_form, integration_receive_webhook, payment_gateway_connection, payment_gateway_receive, worker_health_check
 -- 5. migration objects exist
-select (select count(*) from pg_roles where rolname='optizen_worker') as worker_role, (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> 'optizen_schema_migrations') as tables; -- 1 and 82
+select (select count(*) from pg_roles where rolname='optizen_worker') as worker_role, (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> 'optizen_schema_migrations') as tables; -- 1 and 85
 ```
 The same catalog checks run in CI against a local engine (`npm run test:security`); the SQL above is the staging-side proof.
 

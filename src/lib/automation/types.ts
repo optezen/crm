@@ -10,6 +10,7 @@ export const TRIGGERS = [
   { event: 'record.updated', label: 'A record is updated in a module', scope: 'record', available: true },
   { event: 'lead.created', label: 'A lead is created', scope: 'lead', available: true },
   { event: 'lead.assigned', label: 'A lead is assigned', scope: 'lead', available: true },
+  { event: 'blueprint.transitioned', label: 'A lead moves through a Blueprint / call stage', scope: 'lead', available: true },
   { event: 'task.created', label: 'A follow-up task is created', scope: 'task', available: true },
   { event: 'task.completed', label: 'A follow-up task is completed', scope: 'task', available: true },
   { event: 'appointment.created', label: 'An appointment is booked', scope: 'appointment', available: true, module: 'appointments' },
@@ -30,7 +31,7 @@ export const TRIGGERS = [
 ] as const;
 export type TriggerEvent = (typeof TRIGGERS)[number]['event'];
 export type Scope = 'lead' | 'task' | 'record' | 'appointment' | 'inventory' | 'invoice' | 'payment' | 'none';
-export const scopeOf = (event: string): Scope => (event.startsWith('lead.') ? 'lead' : event.startsWith('task.') ? 'task' : event.startsWith('record.') ? 'record' : event.startsWith('appointment.') ? 'appointment'
+export const scopeOf = (event: string): Scope => (event.startsWith('lead.') || event === 'blueprint.transitioned' ? 'lead' : event.startsWith('task.') ? 'task' : event.startsWith('record.') ? 'record' : event.startsWith('appointment.') ? 'appointment'
   : event.startsWith('inventory.') ? 'inventory' : event.startsWith('invoice.') || event.startsWith('credit_note.') ? 'invoice' : event.startsWith('payment.') ? 'payment' : 'none');
 /** The operations module an event belongs to (null for CRM / custom-module events). */
 export const opsModuleOf = (event: string): 'appointments' | 'inventory' | 'billing' | null => { const t = TRIGGERS.find(x => x.event === event); return t && 'module' in t ? t.module : null; };

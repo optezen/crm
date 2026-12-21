@@ -5,6 +5,8 @@ import { getLead, isManager, listMembers } from '../../../../../lib/crm/service'
 import { SOURCE_LABEL, type ActivityRow, type MemberRow } from '../../../../../lib/crm/types';
 import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { LocalTime } from '../../../../../components/ui/LocalTime';
+import { Icon } from '../../../../../components/ui/Icon';
+import { PageHeader } from '../../../../../components/ui/PageHeader';
 import { Card } from '../../../../../components/ui/Card';
 import { Field } from '../../../../../components/ui/Field';
 import { StageStepper } from '../../../../../components/crm/StageStepper';
@@ -40,7 +42,7 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     switch (a.kind) {
       case 'created': return `Lead created (${m.stage}, ${SOURCE_LABEL[m.source as keyof typeof SOURCE_LABEL] ?? m.source})`;
       case 'updated': return `Details updated: ${(m.fields as string[]).join(', ')}`;
-      case 'stage_changed': return `Stage changed: ${m.from} → ${m.to}`;
+      case 'stage_changed': return `Stage changed from ${m.from} to ${m.to}`;
       case 'assigned': return m.to ? `Assigned to ${name(m.to as string)}` : 'Unassigned';
       case 'task_created': return `Follow-up added: ${a.body} (due ${fmtDate(m.due_date as string)}, owner ${name(m.owner_id as string)})`;
       case 'task_completed': return `Follow-up completed: ${m.title}. Outcome: ${a.body}`;
@@ -50,15 +52,21 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
   const consent = lead.contactHidden ? null : await getConsent(ctx, lead.contactId); // people who cannot see the contact cannot manage consent either
   const isConverted = !conversion.error && Boolean(conversion.data);
   const canClaim = !manager && lead.assignedTo === null;
-  const wa = lead.phone ? `https://wa.me/${lead.phone.replace(/\D/g, '')}` : null;
   const open = tasks.filter(t => t.status === 'open');
-  return <div className="stack zrec">
-    <div><Link className="crumb" href="/work/leads">Leads</Link></div>
-    <div className="ld-head"><div className="lt-av ld-av" aria-hidden>{lead.fullName.split(' ').filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('')}</div>
-      <div className="grow"><h1 style={{ margin: 0 }}>{lead.fullName}</h1><p className="muted" style={{ margin: '4px 0 0' }}>{SOURCE_LABEL[lead.source]} · {lead.assignedTo === null ? 'Unassigned' : `Owner: ${name(lead.assignedTo)}`}</p></div>
-      {!lead.contactHidden && <div className="row">{lead.phone && <a className="btn primary" href={`tel:${lead.phone}`}>Call</a>}{wa && <a className="btn" href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a>}{lead.email && <a className="btn" href={`mailto:${lead.email}`}>Email</a>}</div>}</div>
+  const phone = lead.contactHidden ? null : lead.phone, email = lead.contactHidden ? null : lead.email;
+  return <div className="stack">
+    <PageHeader title={lead.fullName} back={{ href: '/work/leads', label: 'Leads' }} badge={<span className="badge accent">{lead.stage}</span>} description={`${SOURCE_LABEL[lead.source]}, ${lead.assignedTo === null ? 'unassigned' : `owned by ${name(lead.assignedTo)}`}`} actions={<>
+      {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={15} />Call</a>}
+      {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={15} />WhatsApp</a>}
+      {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={15} />Email</a>}
+      {!isConverted && <LeadMacrosBar leadId={lead.id} />}
+      {conversion.error ? null : conversion.data
+        ? <Link className="btn primary" href={`/work/deals/${conversion.data.id}`}>View deal</Link>
+        : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
+    </>} />
+    {conversion.error && <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>}
     {isConverted ? (
-      <p className="notice" role="status">Converted lead · stage transitions are closed.</p>
+      <p className="notice" role="status">This lead was converted to a deal, so its stage can no longer change.</p>
     ) : activeBp ? (
       <BlueprintTransitionBar
         blueprintId={activeBp.blueprint.id}
@@ -74,59 +82,52 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}
-    {!isConverted && <LeadMacrosBar leadId={lead.id} />}
-    {conversion.error
-      ? <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>
-      : conversion.data
-        ? <Link className="btn" href={`/work/deals/${conversion.data.id}`}>Already converted · View deal</Link>
-        : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
-
-    <div className="ld">
+    <div className="rec">
       <div className="stack">
         <Card title="Notes">
           <ActionForm action={addNoteAction} submit="Save note" resetOnSuccess>
             <input type="hidden" name="leadId" value={lead.id} />
-            <textarea id="note" name="note" className="input" required maxLength={4000} rows={3} aria-label="Note" placeholder="What happened? Call outcome, what they asked for, next step…" />
+            <textarea id="note" name="note" className="input" required maxLength={4000} rows={3} aria-label="Note" placeholder="Call outcome, what they asked for, next step" />
           </ActionForm>
         </Card>
         <Card title="Follow-ups">
-          {tasks.length === 0 && <p className="muted">Nothing scheduled. Add a follow-up so this lead is not forgotten.</p>}
-          {tasks.map(t => <div className="task" key={t.id}>
+          {tasks.length === 0 && <p className="muted">No follow-ups yet.</p>}
+          {tasks.map(t => <div className="stack" style={{ gap: 6, paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid var(--line)' }} key={t.id}>
             <div className="row"><strong>{t.title}</strong>
-              {t.status === 'done' ? <span className="badge done">Done</span> : <span className={t.dueDate < today ? 'badge late' : 'badge'}>{t.dueDate < today ? 'Overdue · ' : 'Due '}{fmtDate(t.dueDate)}</span>}
+              {t.status === 'done' ? <span className="badge done">Done</span> : <span className={t.dueDate < today ? 'badge late' : 'badge'}>{t.dueDate < today ? 'Overdue ' : 'Due '}{fmtDate(t.dueDate)}</span>}
               <span className="muted">{name(t.ownerId) === 'you' ? 'You' : name(t.ownerId)}</span></div>
             {t.status === 'done'
-              ? <p className="muted">Outcome: {t.outcome}{t.completedAt && <> · <LocalTime iso={t.completedAt} /></>}</p>
+              ? <p className="muted">Outcome: {t.outcome}{t.completedAt && <>, <LocalTime iso={t.completedAt} /></>}</p>
               : (manager || t.ownerId === ctx.userId) && <ActionForm action={completeTaskAction} submit="Mark done" className="inline">
                   <input type="hidden" name="taskId" value={t.id} />
                   <Field id={`outcome-${t.id}`} name="outcome" label="What happened?" required maxLength={1000} />
                 </ActionForm>}
           </div>)}
-          <details style={{ marginTop: 12 }} open={open.length === 0}><summary>+ Add a follow-up</summary>
-            <ActionForm action={createTaskAction} submit="Add follow-up" resetOnSuccess>
+          <details open={open.length === 0}><summary>Add a follow-up</summary>
+            <div style={{ marginTop: 12 }}><ActionForm action={createTaskAction} submit="Add follow-up" resetOnSuccess>
               <input type="hidden" name="leadId" value={lead.id} />
               <div className="form-grid">
                 <Field id="title" name="title" label="What to do" required maxLength={200} />
                 <Field id="dueDate" name="dueDate" label="Due" type="date" required defaultValue={today} />
                 <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
               </div>
-            </ActionForm></details>
+            </ActionForm></div></details>
         </Card>
-        <Card title="Timeline">
+        <Card title="Activity">
           <ol className="timeline">{activities.map(a => <li key={a.id}>
-            <small>{a.actorId ? name(a.actorId) === 'you' ? 'You' : name(a.actorId) : 'System'} · <LocalTime iso={a.createdAt} /></small>
             <p>{describe(a)}</p>
+            <small className="muted">{a.actorId ? name(a.actorId) === 'you' ? 'You' : name(a.actorId) : 'System'}, <LocalTime iso={a.createdAt} /></small>
           </li>)}</ol>
         </Card>
       </div>
       <div className="stack">
-        <Card title="Lead information">
-          <div className="zfields"><div><span>Phone</span><strong>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? '—'}</strong></div><div><span>Email</span><strong>{lead.contactHidden ? 'Hidden by your role' : lead.email ?? '—'}</strong></div><div><span>Source</span><strong>{SOURCE_LABEL[lead.source]}</strong></div><div><span>Stage</span><strong>{lead.stage}</strong></div><div className="wide"><span>Needs</span><strong>{lead.summary ?? '—'}</strong></div></div>
+        <Card title="Details">
+          <div className="zfields"><div><span>Phone</span><strong>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'None'}</strong></div><div><span>Email</span><strong>{lead.contactHidden ? 'Hidden by your role' : lead.email ?? 'None'}</strong></div><div><span>Source</span><strong>{SOURCE_LABEL[lead.source]}</strong></div><div className="wide"><span>What they need</span><strong>{lead.summary ?? 'Not recorded'}</strong></div></div>
           <details style={{ marginTop: 12 }}><summary>Edit details</summary>
-            <ActionForm action={updateLeadAction} submit="Save changes">
+            <div style={{ marginTop: 12 }}><ActionForm action={updateLeadAction} submit="Save changes">
               <input type="hidden" name="leadId" value={lead.id} />
               <LeadFields lead={lead} />
-            </ActionForm></details>
+            </ActionForm></div></details>
         </Card>
         <Card title="Owner">
           {manager || canClaim

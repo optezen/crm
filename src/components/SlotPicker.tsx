@@ -17,16 +17,16 @@ export function SlotPicker({ fn, fixed, slots, tz, leads, customFields, withNote
   });
   return <div className="stack" style={{ gap: 12 }}>
     {fn === 'appointment_create' && <div className="form-grid">
-      {leads && <div className="field"><label htmlFor="sp-lead">Customer (lead)</label><select id="sp-lead" className="input" value={lead} onChange={e => setLead(e.target.value)}><option value="">— none —</option>{leads.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>}
+      {leads && <div className="field"><label htmlFor="sp-lead">Customer (lead)</label><select id="sp-lead" className="input" value={lead} onChange={e => setLead(e.target.value)}><option value="">None</option>{leads.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>}
       {withNotes && <div className="field wide"><label htmlFor="sp-notes">Notes</label><textarea id="sp-notes" className="input" value={notes} maxLength={2000} onChange={e => setNotes(e.target.value)} /></div>}
       {(customFields ?? []).filter(f => !f.archived).map(f => <div className="field" key={f.key}><label htmlFor={`sp-${f.key}`}>{f.label}{f.required ? ' *' : ''}</label>
-        {f.kind === 'choice' ? <select id={`sp-${f.key}`} className="input" value={String(custom[f.key] ?? '')} onChange={e => setCustom({ ...custom, [f.key]: e.target.value })}><option value="">—</option>{f.options?.map(o => <option key={o}>{o}</option>)}</select>
+        {f.kind === 'choice' ? <select id={`sp-${f.key}`} className="input" value={String(custom[f.key] ?? '')} onChange={e => setCustom({ ...custom, [f.key]: e.target.value })}><option value="">None</option>{f.options?.map(o => <option key={o}>{o}</option>)}</select>
           : f.kind === 'yes_no' ? <input id={`sp-${f.key}`} type="checkbox" checked={custom[f.key] === true} onChange={e => setCustom({ ...custom, [f.key]: e.target.checked })} />
           : <input id={`sp-${f.key}`} className="input" type={f.kind === 'number' || f.kind === 'currency' ? 'number' : f.kind === 'date' ? 'date' : f.kind === 'email' ? 'email' : 'text'} step="any" value={String(custom[f.key] ?? '')} onChange={e => setCustom({ ...custom, [f.key]: e.target.value })} />}</div>)}
     </div>}
-    {slots.length === 0 ? <p className="muted">No free slots on that day (outside working hours, on time off, or fully booked).</p>
+    {slots.length === 0 ? <p className="muted">No times are available on that day.</p>
       : <div className="row" role="group" aria-label="Free time slots">{slots.map(s => <button key={s.start} type="button" className="btn" disabled={pending} onClick={() => book(s.start)} title={`${fmt(s.start)} to ${fmt(s.end)} (${tz})`}>{fmt(s.start)}</button>)}</div>}
-    <p className="muted" style={{ fontSize: 12 }}>Times are shown in {tz}. Choosing a slot books it immediately; the database refuses double bookings.</p>
+    <p className="muted small">Times are in {tz}. Choosing a time books it.</p>
     {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'ok' : 'err'}>{msg.text}</p>}
   </div>;
 }

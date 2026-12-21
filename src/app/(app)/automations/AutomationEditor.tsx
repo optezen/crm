@@ -5,6 +5,7 @@ import { ACTION_LABEL, ACTION_TYPES, APPOINTMENT_FIELDS, CHANNELS, CONDITION_OPS
 import { describeAutomation, validateAutomation } from '../../../lib/automation/validate';
 import { Card } from '../../../components/ui/Card';
 import { discardAutomationDraftAction, publishAutomationAction, saveAutomationAction, setEnabledAction, type AutoResult } from './actions';
+import { Icon } from '../../../components/ui/Icon';
 
 export type ModuleOption = { key: string; label: string; fields: { key: string; label: string }[] };
 export type MemberOption = { id: string; email: string; role: string; active: boolean };
@@ -58,8 +59,8 @@ export function AutomationEditor({ id, name: initName, enabled, publishedVersion
           {scope === 'record' && <div className="field"><label htmlFor="mod">In module</label><select id="mod" className="input" value={def.trigger.object ?? ''} onChange={e => setDef({ ...def, trigger: { event: def.trigger.event, ...(e.target.value ? { object: e.target.value } : {}) }, match: undefined })}>
             <option value="">Any module</option>{modules.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}</select></div>}
         </div>
-        {trig && 'module' in trig && <p className="muted">This trigger needs the {trig.module} module to be enabled in the Builder before the automation can be published.</p>}
-        {scope === 'record' && modules.length === 0 && <p className="muted">Create a custom module in the Builder first.</p>}
+        {trig && 'module' in trig && <p className="muted">This trigger needs the {trig.module} module to be turned on in Settings before you can publish.</p>}
+        {scope === 'record' && modules.length === 0 && <p className="muted">Add a module in Settings first.</p>}
       </div>
     </Card>
 
@@ -80,8 +81,8 @@ export function AutomationEditor({ id, name: initName, enabled, publishedVersion
       <div className="stack" style={{ gap: 12 }}>
         {def.actions.map((a, i) => <div key={i} className="stack" style={{ gap: 8, borderTop: i ? '1px solid var(--line)' : undefined, paddingTop: i ? 12 : 0 }}>
           <div className="row"><strong>{i + 1}. {ACTION_LABEL[a.type]}</strong>
-            <button type="button" className="btn" aria-label={`Move action ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-            <button type="button" className="btn" aria-label={`Move action ${i + 1} down`} disabled={i === def.actions.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button type="button" className="btn" aria-label={`Move action ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><Icon name="up" size={16} /></button>
+            <button type="button" className="btn" aria-label={`Move action ${i + 1} down`} disabled={i === def.actions.length - 1} onClick={() => move(i, 1)}><Icon name="down" size={16} /></button>
             <button type="button" className="btn" disabled={def.actions.length <= 1} onClick={() => set({ actions: def.actions.filter((_, j) => j !== i) })}>Remove</button></div>
           <div className="inline">
             {a.type === 'assign_round_robin' && <>
@@ -123,8 +124,8 @@ export function AutomationEditor({ id, name: initName, enabled, publishedVersion
     <Card title="Publish" description={publishedVersion ? `Version ${publishedVersion} is ${enabled ? 'live and enabled' : 'published but disabled'}. Publishing creates a new immutable version; runs already in progress keep the version they started with.` : 'Save a draft, review the preview, then publish. Only events that happen after you enable it are processed.'}>
       <div className="stack"><div className="row">
         <button type="button" className="btn primary" disabled={pending || !valid.ok || !dirty} onClick={save}>Save draft</button>
-        <button type="button" className="btn" disabled={pending || !id || dirty || !draft || !valid.ok} onClick={() => run(() => publishAutomationAction(id!, true))}>Publish and enable</button>
-        <button type="button" className="btn" disabled={pending || !id || dirty || !draft || !valid.ok} onClick={() => run(() => publishAutomationAction(id!, false))}>Publish (keep disabled)</button>
+        <button type="button" className="btn" disabled={pending || !id || dirty || !draft || !valid.ok} onClick={() => run(() => publishAutomationAction(id!, true))}>Publish and turn on</button>
+        <button type="button" className="btn" disabled={pending || !id || dirty || !draft || !valid.ok} onClick={() => run(() => publishAutomationAction(id!, false))}>Publish without turning on</button>
         {id && publishedVersion && <button type="button" className="btn" disabled={pending} onClick={() => run(() => setEnabledAction(id, !enabled))}>{enabled ? 'Disable' : 'Enable'}</button>}
         {id && draft && <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Discard the saved draft?')) run(() => discardAutomationDraftAction(id)); }}>Discard draft</button>}
       </div>

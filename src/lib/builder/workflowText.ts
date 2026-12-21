@@ -19,8 +19,8 @@ export function describeStep(n: GraphNode, who: Who, label: Label): { kind: stri
   const a = n.action;
   if (a.type === 'wait') return { kind: 'Wait', title: a.minutes ? `Wait ${humanMinutes(a.minutes)}` : `Wait until ${label(a.until_field ?? '')}`, sub: 'Then continue with the next step' };
   const title = ACTION_LABEL[a.type].replace(' (round-robin)', '');
-  const sub = a.type === 'create_task' ? `${quote(humanize(a.title, label))} · due in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}` : a.type === 'notify' ? `${a.recipient.length === 36 ? who(a.recipient) : a.recipient.replace('_', ' ')}: ${quote(humanize(a.title, label))}`
-    : a.type === 'assign_lead' ? (a.user_id ? who(a.user_id) : 'Choose a person') : a.type === 'update_record' ? `${a.field || 'Choose a field'} → ${quote(a.value)}` : a.type === 'request_integration' ? `${a.channel}: ${quote(humanize(a.message, label))}`
+  const sub = a.type === 'create_task' ? `${quote(humanize(a.title, label))}, due in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}` : a.type === 'notify' ? `${a.recipient.length === 36 ? who(a.recipient) : a.recipient.replace('_', ' ')}: ${quote(humanize(a.title, label))}`
+    : a.type === 'assign_lead' ? (a.user_id ? who(a.user_id) : 'Choose a person') : a.type === 'update_record' ? `${a.field || 'Choose a field'} to ${quote(a.value)}` : a.type === 'request_integration' ? `${a.channel}: ${quote(humanize(a.message, label))}`
     : a.type === 'assign_round_robin' ? `To the next ${roleWord(a)} in turn` : a.type === 'update_task_status' ? (a.status === 'done' ? 'Mark it done' : 'Reopen it') : '';
   return { kind: 'Then', title, sub };
 }

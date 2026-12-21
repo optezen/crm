@@ -61,6 +61,18 @@ export const TOOLS: ToolDef[] = [
   { name: 'list_pending_tasks', roles: ALL, description: 'Open follow-up tasks, soonest due first. owner: "me" (default), "all" or a user id. Only tasks on leads the user can see are returned.',
     schema: { type: 'object', properties: { owner: { type: 'string', pattern: `^(me|all|${UUID.slice(1, -1)})$` }, overdue_only: { type: 'boolean' }, limit: LIMIT(25), offset: OFFSET } },
     run: read('ai_tool_list_tasks', a => ({ p_owner: a.owner ?? 'me', p_overdue: a.overdue_only ?? false, p_limit: a.limit ?? 10, p_offset: a.offset ?? 0 })) },
+  { name: 'list_deals', roles: ALL, description: 'List CRM deals with amount, stage, win probability and expected close date. Filter by stage or created within the last N days (e.g. days=5 for deals in the last 5 days).',
+    schema: { type: 'object', properties: { stage: { type: 'string', maxLength: 80 }, days: { type: 'integer', minimum: 1, maximum: 365 }, limit: LIMIT(25) } },
+    run: read('ai_tool_list_deals', a => ({ p_stage: a.stage ?? null, p_days: a.days ?? null, p_limit: a.limit ?? 15 })) },
+  { name: 'list_calls', roles: ALL, description: 'List logged CRM calls and summary counts by outcome (answered, no_answer, voicemail, busy, wrong_number, meeting_booked). Filter by outcome or last N days.',
+    schema: { type: 'object', properties: { outcome: { type: 'string', enum: ['answered', 'no_answer', 'voicemail', 'busy', 'wrong_number', 'meeting_booked'] }, days: { type: 'integer', minimum: 1, maximum: 365 }, limit: LIMIT(25) } },
+    run: read('ai_tool_list_calls', a => ({ p_outcome: a.outcome ?? null, p_days: a.days ?? null, p_limit: a.limit ?? 15 })) },
+  { name: 'save_blueprint_draft', roles: ADMIN, description: 'Create a DRAFT Process Blueprint (states + transitions with Before/During/After rules) for Leads or a custom module. Nothing goes live until the owner opens /builder/blueprints/<id> and clicks Publish.',
+    schema: { type: 'object', properties: { name: { type: 'string', minLength: 1, maxLength: 80 }, states: { type: 'array', minItems: 2, maxItems: 20, items: { type: 'string', maxLength: 80 } }, transitions: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'free_object', maxBytes: 2000 } } }, required: ['name', 'states', 'transitions'] },
+    run: async (ctx, a) => {
+      const id = await db(ctx, 'blueprint_save_draft', { p_blueprint: null, p_name: String(a.name), p_module_key: 'leads', p_stage_field: 'stage', p_definition: { states: a.states, transitions: a.transitions, slas: [] }, p_layout: {} });
+      return { data: { blueprint_id: id, url: `/builder/blueprints/${id}`, note: 'Draft saved. Open the URL to review on the canvas and click Publish & Enable.' } };
+    } },
   { name: 'get_team_summary', roles: ALL, description: 'Team size by role. Owners, admins and managers also get per-member open tasks and assigned leads.', schema: none, run: read('ai_tool_team_summary', () => ({})) },
   { name: 'list_modules', roles: ALL, description: 'The workspace modules (core and custom), their status, field definitions and record counts, plus the lead pipeline stages.', schema: none, run: read('ai_tool_list_modules', () => ({})) },
   { name: 'list_module_records', roles: ALL, description: 'Records of ONE custom module, newest first, with pagination. Use list_modules first to get the module key. Phone/email values are masked.',

@@ -2,9 +2,9 @@ import { workspaceDate } from '../../../lib/ux/workspace-date';
 import Link from 'next/link';
 import { getWorkspaceState } from '../../../lib/workspace/service';
 import { supabaseServer } from '../../../lib/supabase/server';
-import { Card } from '../../../components/ui/Card';
 import { Notice } from '../../../components/ui/Notice';
 import { TaskDone } from '../../../components/ux/TaskDone';
+import { PageHeader } from '../../../components/ui/PageHeader';
 
 const PAGE = 25;
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
@@ -23,13 +23,11 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE));
   const link = (o: Record<string, string>) => `/tasks?${new URLSearchParams({ view, scope, ...o }).toString()}`;
   return <div className="stack">
-    <div className="top"><div><span className="eyebrow">Optezen Work mode</span><h1>Follow-ups</h1><p className="muted">{count ?? 0} {view === 'done' ? 'completed' : view === 'overdue' ? 'overdue' : 'open'}{scope === 'all' ? ' across the team' : ' assigned to you'}.</p></div></div>
-    <nav className="seg" aria-label="Filter follow-ups">{(['open', 'overdue', 'done'] as const).map(v => <Link key={v} href={link({ view: v, page: '1' })} aria-current={v === view ? 'page' : undefined}>{v === 'open' ? 'Open' : v === 'overdue' ? 'Overdue' : 'Done'}</Link>)}
-      {s.role !== 'employee' && <><span className="muted" aria-hidden>|</span><Link href={link({ scope: 'mine', page: '1' })} aria-current={scope === 'mine' ? 'page' : undefined}>Mine</Link><Link href={link({ scope: 'all', page: '1' })} aria-current={scope === 'all' ? 'page' : undefined}>Everyone</Link></>}</nav>
-    <Card title="">
-      {rows.length === 0 ? <p className="muted">{view === 'open' ? 'Nothing open. Follow-ups you create on leads appear here.' : view === 'overdue' ? 'Nothing is overdue.' : 'No completed follow-ups yet.'}</p>
-        : <ul className="plain stack" style={{ gap: 14 }}>{rows.map(t => <li key={t.id}><div className="row" style={{ justifyContent: 'space-between' }}><span><Link href={`/work/leads/${t.lead_id}`}><strong>{t.title}</strong></Link><span className="muted"> · {nm.get(t.lead_id) ?? 'Lead'}</span>{t.outcome && <span className="muted"> · {t.outcome}</span>}</span><span className={`badge ${t.status === 'open' && t.due_date < today ? 'late' : 'done'}`}>{t.status === 'done' ? 'Done' : `Due ${fmt(t.due_date)}`}</span></div>{t.status === 'open' && scope === 'mine' && <TaskDone taskId={t.id} title={t.title} />}</li>)}</ul>}
-    </Card>
-    {pages > 1 && <nav className="row" aria-label="Pages"><Link className="btn" aria-disabled={page <= 1} href={link({ page: String(Math.max(1, page - 1)) })}>Previous</Link><span className="muted">Page {page} of {pages}</span><Link className="btn" aria-disabled={page >= pages} href={link({ page: String(Math.min(pages, page + 1)) })}>Next</Link></nav>}
+    <PageHeader title="Follow-ups" badge={<span className="muted">{count ?? 0} {view === 'done' ? 'completed' : view}</span>} actions={s.role !== 'employee' && <nav className="seg" aria-label="Whose follow-ups"><Link href={link({ scope: 'mine', page: '1' })} aria-current={scope === 'mine' ? 'page' : undefined}>Mine</Link><Link href={link({ scope: 'all', page: '1' })} aria-current={scope === 'all' ? 'page' : undefined}>Everyone</Link></nav>} />
+    <nav className="tabs" aria-label="Filter follow-ups">{(['open', 'overdue', 'done'] as const).map(v => <Link key={v} href={link({ view: v, page: '1' })} aria-current={v === view ? 'page' : undefined}>{v === 'open' ? 'Open' : v === 'overdue' ? 'Overdue' : 'Done'}</Link>)}</nav>
+    {rows.length === 0 ? <div className="card empty-state"><strong>{view === 'open' ? 'No open follow-ups' : view === 'overdue' ? 'Nothing is overdue' : 'No completed follow-ups'}</strong><p>Follow-ups are added from a lead.</p><Link className="btn" href="/work/leads">Go to leads</Link></div>
+      : <div className="table-wrap" role="region" aria-label="Follow-ups" tabIndex={0}><table className="lt-table"><thead><tr><th scope="col">Follow-up</th><th scope="col">Lead</th><th scope="col">Due</th><th scope="col">{view === 'done' ? 'Outcome' : 'Complete'}</th></tr></thead>
+        <tbody>{rows.map(t => { const late = t.status === 'open' && t.due_date < today; return <tr key={t.id}><td><strong>{t.title}</strong></td><td><Link href={`/work/leads/${t.lead_id}`}>{nm.get(t.lead_id) ?? 'Lead'}</Link></td><td><span className={late ? 'due late' : undefined}>{fmt(t.due_date)}{late && view !== 'overdue' ? ', overdue' : ''}</span></td><td>{t.status === 'open' && scope === 'mine' ? <TaskDone taskId={t.id} title={t.title} /> : t.outcome ?? <span className="muted">Open</span>}</td></tr>; })}</tbody></table></div>}
+    {pages > 1 && <nav className="pager" aria-label="Pages"><span>Page {page} of {pages}</span><span className="row"><Link className="btn" aria-disabled={page <= 1} href={link({ page: String(Math.max(1, page - 1)) })}>Previous</Link><Link className="btn" aria-disabled={page >= pages} href={link({ page: String(Math.min(pages, page + 1)) })}>Next</Link></span></nav>}
   </div>;
 }

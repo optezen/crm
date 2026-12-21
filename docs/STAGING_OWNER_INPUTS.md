@@ -6,7 +6,7 @@ Claude Code and the repository can prepare, rehearse and verify everything local
 | # | Approval | Unblocks |
 |---|---|---|
 | A1 | Create a **new** Supabase project named `optizen-staging` (never the production-labelled one) | Phase B |
-| A2 | Apply migrations 0001–0041 to that project with `scripts/db-apply.mjs` (plan first, then `--apply`; 0040 is the hosted lead form) | Phase B |
+| A2 | Apply migrations 0001–0048 to that project with `scripts/db-apply.mjs` (plan first, then `--apply`; 0040 is the hosted lead form) | Phase B |
 | A3 | Create a staging Vercel project and a staging Fly app (`optizen-workers-staging`) | Phase C |
 | A4 | Run `test:integration` and `test:e2e:staging` against staging (they create and delete `it-*@example.test` users and workspaces) | Phase B/D |
 | A5 | Use sandbox/test accounts for Meta, WhatsApp, Razorpay and AI (below), with **no real customer numbers** | Phase E |

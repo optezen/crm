@@ -1,8 +1,8 @@
 import { getWorkspaceState } from '../../../../lib/workspace/service';
 import { supabaseServer } from '../../../../lib/supabase/server';
-import { StudioNav } from '../../../../components/studio/StudioNav';
 import { CadenceStudio } from '../../../../components/studio/CadenceStudio';
 import type { CadenceStep } from './actions';
+import { PageHeader } from '../../../../components/ui/PageHeader';
 
 export default async function CadencesPage() {
   const s = await getWorkspaceState();
@@ -18,16 +18,7 @@ export default async function CadencesPage() {
 
   return (
     <div className="stack">
-      <StudioNav current="cadences" />
-      <div className="top">
-        <div>
-          <span className="eyebrow">Optezen Builder Studio</span>
-          <h1>Sales Cadences</h1>
-          <p className="muted">
-            Build multi-day follow-up sequences (Email, WhatsApp, Call Tasks, SMS) that auto-stop when a lead progresses — or draft one in seconds with AI.
-          </p>
-        </div>
-      </div>
+      <PageHeader title="Cadences" description="Follow-up sequences that stop when a lead moves forward." />
       <CadenceStudio existing={existing} />
     </div>
   );

@@ -1,10 +1,10 @@
 import { notFound } from 'next/navigation';
-import { StudioNav } from '../../../../components/studio/StudioNav';
 import { getWorkspaceState } from '../../../../lib/workspace/service';
 import { canBuild } from '../../../../lib/workspace/resolve';
 import { supabaseServer } from '../../../../lib/supabase/server';
 import { RolesManager, type DirRow, type RoleRow } from '../../../../components/RolesManager';
 import { Notice } from '../../../../components/ui/Notice';
+import { PageHeader } from '../../../../components/ui/PageHeader';
 
 export default async function Roles() {
   const s = await getWorkspaceState(); if (s.status !== 'ready') notFound();
@@ -14,8 +14,7 @@ export default async function Roles() {
     db.from('branches').select('id, name, active').eq('organization_id', org).order('name'), db.from('inventory_locations').select('id, name, branch_id').eq('organization_id', org).order('name')]);
   const customModules = s.config.modules.filter(m => m.status === 'active' && !['overview', 'leads'].includes(m.key) && s.config.objects.some(o => o.key === m.key)).map(m => ({ key: m.key, label: m.label }));
   return <div className="stack">
-    <StudioNav current="team" />
-    <div className="top"><div><span className="eyebrow">Optezen Builder</span><h1>Roles and permissions</h1><p className="muted">Decide who can see, create, edit, export, assign and approve in each module, and which records they see. Every rule is enforced by the database, so it also applies to reports, exports, automations and the AI assistant.</p></div></div>
+    <PageHeader title="Roles" description="Choose what each role can see and do. Rules apply everywhere, including reports and exports." />
     <RolesManager roles={(roles.data ?? []) as RoleRow[]} directory={((dir.data as DirRow[] | null) ?? [])} branches={br.data ?? []} locations={loc.data ?? []} customModules={customModules} isOwner={s.role === 'owner'} selfId={s.userId} />
   </div>;
 }

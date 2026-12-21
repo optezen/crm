@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 const require = createRequire(import.meta.url); const AXE = require.resolve('axe-core/axe.min.js'); const BASE = process.env.BASE_URL;
-let browser; before(async () => { browser = await chromium.launch({ channel: 'chromium' }); }); after(async () => { await browser?.close(); });
+let browser; before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }); }); after(async () => { await browser?.close(); });
 const open = async (path, viewport = { width: 1280, height: 800 }, o = {}) => { const ctx = await browser.newContext({ viewport, hasTouch: !!o.touch, isMobile: !!o.touch }); const page = await ctx.newPage(); await page.goto(BASE + path); return { page, close: () => ctx.close() }; };
 const axe = async page => { await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForFunction(() => !!document.querySelector('head > title')?.textContent); await page.addScriptTag({ path: AXE }); const r = await page.evaluate(() => globalThis.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })); return r.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}: ${v.nodes.slice(0, 2).map(n => n.target.join(' ')).join(' | ')}`); };
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -23,11 +23,10 @@ test('[browser] onboarding wizard works with the keyboard only and offers a blan
 
 test('[browser][fixture data] desktop shell: sidebar, quick actions, my follow-ups with one-tap Done, labelled controls, accessible', async () => {
   const { page, close } = await open('/ux-fixtures/home'); assert.ok(await page.locator('.side').isVisible()); assert.ok(!(await page.locator('.mbar').isVisible()), 'the phone menu bar is hidden on desktop'); assert.ok(!(await page.locator('.tabbar').isVisible()));
-  assert.ok(await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link', { name: '+ New lead' }).isVisible()); assert.ok(await page.getByRole('link', { name: '+ Vehicles' }).isVisible()); assert.ok(await page.getByRole('link', { name: '+ Book appointment' }).isVisible());
-  assert.equal(await page.getByRole('link', { name: /My Assigned Leads/ }).getAttribute('href'), '/work/leads?assignee=me');
-  assert.equal(await page.getByRole('link', { name: /Overdue Alerts/ }).getAttribute('href'), '/tasks?view=overdue');
-  assert.equal(await page.getByRole('link', { name: 'Connections', exact: true }).count(), 0);
-  assert.ok(!(await page.getByRole('link', { name: '+ New invoice' }).count()), 'modules that are off or not allowed are absent');
+  assert.ok(await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link', { name: 'New lead' }).isVisible()); await page.locator('.topbar, header').getByText('Create', { exact: true }).first().click(); assert.ok(await page.getByRole('link', { name: /^Vehicles/ }).first().isVisible()); await page.keyboard.press('Escape'); assert.ok(await page.getByRole('link', { name: 'Book appointment' }).isVisible());
+  assert.equal(await page.locator('.figures a[href="/work/leads?assignee=me"]').count(), 1);
+  assert.equal(await page.locator('.figures a[href="/tasks?view=overdue"]').count(), 1);
+  assert.ok(!(await page.getByRole('link', { name: 'New invoice' }).count()), 'modules that are off or not allowed are absent');
   assert.equal(await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).count(), 1); assert.ok(await page.getByLabel('Outcome for Call about the quote').isVisible());
   assert.equal(await page.getByText('Overdue').first().isVisible(), true); assert.match(await page.locator('main').innerText(), /In-app only/, 'notifications do not claim email, push or WhatsApp delivery');
   assert.deepEqual(await axe(page), []); await close();
@@ -39,7 +38,7 @@ test('[browser][fixture data] phone layout: menu opens with the keyboard, bottom
   await page.keyboard.press('Tab'); assert.ok(await page.getByRole('link', { name: 'Skip to content' }).isVisible(), 'the skip link appears on first Tab'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => document.activeElement?.id), 'main');
   const summary = page.getByLabel('Open menu'); await summary.focus(); await page.keyboard.press('Enter'); assert.ok(await page.getByRole('navigation', { name: 'Workspace menu' }).getByRole('link', { name: 'Follow-ups' }).isVisible(), 'the menu opens without a touch gesture');
   await page.keyboard.press('Enter'); // closes again
-  for (const [name, loc] of [['tab bar link', page.locator('.tabbar a').first()], ['Done button', page.getByRole('button', { name: /Mark .Call about the quote. done/ })], ['quick action', page.getByRole('link', { name: '+ New lead' })], ['menu button', summary]]) { const b = await loc.boundingBox(); assert.ok(b && b.height >= 44 && b.width >= 44 - 1, `${name} is at least 44px: ${JSON.stringify(b)}`); }
+  for (const [name, loc] of [['tab bar link', page.locator('.tabbar a').first()], ['Done button', page.getByRole('button', { name: /Mark .Call about the quote. done/ })], ['quick action', page.getByRole('link', { name: 'New lead' })], ['menu button', summary]]) { const b = await loc.boundingBox(); assert.ok(b && b.height >= 44 && b.width >= 44 - 1, `${name} is at least 44px: ${JSON.stringify(b)}`); }
   assert.deepEqual(await axe(page), []); await close();
 });
 
@@ -61,7 +60,7 @@ test('[browser][fixture data] operations: worker health, queue backlog and what 
     const { page, close } = await open('/ux-fixtures/operations', vp, { touch: vp.width < 500 });
     assert.ok(await page.getByRole('heading', { name: 'Background workers' }).isVisible()); assert.ok(await page.getByText('All 3 workers are running.').isVisible());
     const workers = page.getByRole('table').first(); for (const w of ['Automations', 'Integrations and messages', 'Maintenance and reminders']) assert.ok(await workers.getByText(w).isVisible(), w); assert.equal(await workers.getByText('Running').count(), 3);
-    const queues = page.getByRole('table').nth(1); assert.ok(await queues.getByText('Oldest due: 45s').isVisible()); assert.ok(await queues.getByText('(1 delivery uncertain)').isVisible()); assert.ok(await queues.getByRole('row', { name: /Appointment reminders scheduled 7/ }).isVisible());
+    const queues = page.getByRole('table').nth(1); assert.ok(await queues.getByText('Oldest due: 45s').isVisible()); assert.ok(await queues.getByText('(1 delivery uncertain)').isVisible()); assert.ok(await queues.getByRole('row', { name: /Scheduled reminders 7/ }).isVisible());
     assert.ok(await page.getByRole('heading', { name: 'Needs a person (4)' }).isVisible()); assert.ok(await page.getByText('Fix the connection first').isVisible());
     assert.ok(await page.getByText(/may already have delivered this one/).isVisible(), 'an uncertain send warns before it can be repeated');
     assert.ok(await page.getByText('Gateway payment on hold').isVisible()); assert.ok(await page.getByRole('link', { name: 'Reconnect' }).isVisible(), 'an expired connection offers Reconnect');
@@ -101,8 +100,8 @@ test('[browser][fixture data] reminder settings: friendly validation before anyt
   let t = await open('/ux-fixtures/reminders'); const p = t.page; const save = () => p.getByRole('button', { name: 'Save reminder settings' }).click();
   assert.equal(await p.getByLabel('Send appointment reminders').isChecked(), false, 'off until an owner turns it on'); assert.ok(await p.getByLabel('1 day before').isChecked()); assert.ok(await p.getByLabel('1 hour before').isChecked()); assert.ok(await p.getByText(/Asia\/Kolkata/).first().isVisible());
   await p.getByLabel('Send appointment reminders').check(); await p.getByLabel('1 day before').uncheck(); await p.getByLabel('1 hour before').uncheck(); await save(); await p.getByRole('alert').filter({ hasText: 'Choose at least one reminder time.' }).waitFor();
-  await p.getByLabel('Another time (minutes before, 5–10080)').fill('3'); await save(); await p.getByRole('alert').filter({ hasText: 'whole number of minutes from 5 to 10080' }).waitFor();
-  await p.getByLabel('Another time (minutes before, 5–10080)').fill('45'); for (const l of ['1 week before', '2 days before', '1 day before', '1 hour before']) await p.getByLabel(l).check(); await save(); await p.getByRole('alert').filter({ hasText: 'at most 4' }).waitFor();
+  await p.getByLabel('Another time (minutes before, 5 to 10080)').fill('3'); await save(); await p.getByRole('alert').filter({ hasText: 'whole number of minutes from 5 to 10080' }).waitFor();
+  await p.getByLabel('Another time (minutes before, 5 to 10080)').fill('45'); for (const l of ['1 week before', '2 days before', '1 day before', '1 hour before']) await p.getByLabel(l).check(); await save(); await p.getByRole('alert').filter({ hasText: 'at most 4' }).waitFor();
   await p.getByLabel('1 week before').uncheck(); await p.getByLabel('2 days before').uncheck(); await p.getByLabel('1 hour before').uncheck(); await p.getByLabel('The customer (WhatsApp)').check(); await save(); await p.getByRole('alert').filter({ hasText: 'Customer reminders need the name and language' }).waitFor();
   await p.getByLabel('Approved template name').fill('appointment_reminder'); await p.getByLabel('From').fill('21:00'); await save(); await p.getByRole('alert').filter({ hasText: 'both quiet-hours times' }).waitFor();
   await p.getByLabel('Until').fill('08:00'); await save(); await p.getByRole('status').filter({ hasText: 'Saved (sample): on; offsets 1440, 45; customer yes.' }).waitFor(); assert.deepEqual(await axe(p), []); await t.close();

@@ -485,7 +485,7 @@ test('onboarding gate: atomic per-user daily limit before any organization exist
 });
 test('usage cost estimates come only from entered prices', () => {
   assert.equal(estimateCost(1_000_000, 500_000, { input_per_mtok: 3, output_per_mtok: 15, currency: 'USD' }), 10.5); assert.equal(estimateCost(100, 100, null), null); assert.equal(estimateCost(100, 100, { input_per_mtok: null, output_per_mtok: null, currency: 'USD' }), null);
-  assert.equal(estimateCost(2000, 0, { input_per_mtok: 3, output_per_mtok: null, currency: 'USD' }), 0.006); assert.equal(fmtCost(0.006, 'USD'), 'USD 0.0060'); assert.equal(fmtCost(null, 'USD'), '—'); assert.deepEqual([pct(50, 200), pct(500, 200), pct(5, null)], [25, 100, null]);
+  assert.equal(estimateCost(2000, 0, { input_per_mtok: 3, output_per_mtok: null, currency: 'USD' }), 0.006); assert.equal(fmtCost(0.006, 'USD'), 'USD 0.0060'); assert.equal(fmtCost(null, 'USD'), 'not set'); assert.deepEqual([pct(50, 200), pct(500, 200), pct(5, null)], [25, 100, null]);
 });
 
 // ================= sensitive data: custom phone/email fields and invoice contact details =================

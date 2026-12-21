@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 const PORT = process.env.BROWSER_TEST_PORT || '3991';
 if (!existsSync('.next/BUILD_ID')) { console.error('Browser tests need a production build: run `npm run build` first.'); process.exit(2); }
-let chromium; try { ({ chromium } = await import('playwright')); const b = await chromium.launch({ channel: 'chromium' }); await b.close(); } catch { console.error('Chromium for Playwright is not installed: run `npx playwright install chromium`.'); process.exit(2); }
+let chromium; try { ({ chromium } = await import('playwright')); const b = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }); await b.close(); } catch { console.error('Chromium for Playwright is not installed: run `npx playwright install chromium`.'); process.exit(2); }
 // A server left over from an earlier run would answer instead of this build and silently skew every result: refuse to start.
 try { await fetch(`http://localhost:${PORT}/login`, { signal: AbortSignal.timeout(1500) }); console.error(`Port ${PORT} is already in use (a stale server?). Stop it, or set BROWSER_TEST_PORT.`); process.exit(2); } catch { /* nothing listening: good */ }
 const server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', PORT], { env: { ...process.env, OPTIZEN_UX_FIXTURES: '1', NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '' }, stdio: 'ignore' });

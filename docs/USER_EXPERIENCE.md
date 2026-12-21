@@ -1,8 +1,8 @@
 # User experience (Task 14, migration 0019)
 
-## Work Mode
+## Daily work
 * **Home (`/work`)** is built from the signed-in user's own data via `home_summary()` (row-level security applies): my follow-ups (one-tap Done), my leads, today's appointments (own for employees, everyone's for managers), unread notifications, quick actions that link to real create screens, and for owners/admins a "Get started" list computed from real state (it disappears as steps are done). Modules that are off, or not allowed for the role, are absent. There is no sample data anywhere in a real workspace.
-* **Navigation:** Work (Home, modules, Follow-ups, enabled business modules), Insights, Set up (Builder, Team; owners/admins only), You (Notifications, Account). Planned modules are shown to builders only. On phones: a menu bar (a `<details>` menu, no gesture or script needed), bottom tabs (Home, Follow-ups, Search, Alerts), 44px touch targets, a skip link, and visible focus.
+* **Navigation:** one sidebar grouped as Sales, Activities, Operations, Records and Analytics. Settings (owners/admins only) opens its own sidebar with Workspace, Automation, People and System. The top bar holds search, Create, the assistant, notifications and the account menu. Planned modules are shown to builders only. On phones: a menu bar (a `<details>` menu, no gesture or script needed), bottom tabs (Home, Follow-ups, Search, Alerts), 44px touch targets, a skip link, and visible focus.
 * **Follow-ups (`/tasks`)**: open / overdue / done, mine or everyone (managers), paging, Done in one tap.
 * **Lead board and custom-module boards** have a Move menu on every card, so dragging is never required.
 * **Search (`/search`, `global_search()`)**: leads, follow-ups, appointments, invoices (managers+), custom-module records; filters by type; paging. It is `SECURITY INVOKER`, reads through the same views as the screens, and never returns or matches hidden contact details: results are names/numbers/stages/dates; phone and email are searched only through the checked functions (a hidden value is NULL, so it cannot match); masked custom phone/email fields are not searchable. Indexes are prefix indexes (`text_pattern_ops`); "contains" search scans within one organization, which is fine to tens of thousands of rows (add `pg_trgm` beyond that).
@@ -13,8 +13,8 @@
 * **Invitations**: owner/admin creates a link for an email address with a role (or a custom role) and optional branches, valid 1-30 days. **Optizen does not send the email**: the link is shown once to be shared; only its SHA-256 hash is stored. It works only for the signed-in account whose email matches, once, until it expires or is revoked. Accepting needs a normal sign-in (the sign-in link brings the person back to the invitation); `next` redirects are restricted to an allow-list.
 * **Role and branch changes** (`member_update_access`) are one transaction and keep every existing rule (owners cannot be changed, admins are managed by the owner only).
 
-## Builder
-`/builder/home` shows, per area, what is **live** and what is only a **saved draft**, with the same path everywhere: edit -> save as draft -> review -> publish (version history and rollback on the Modules page). All configuration screens share one tab bar (Overview, Modules, Forms, Pipeline, Workflows, Dashboards, Team & roles, Connections, AI for the owner). Advanced options stay in each area's page.
+## Settings
+`/builder/home` shows, per area, what is **live** and what is only a **saved draft**, with the same path everywhere: edit -> save as draft -> review -> publish (version history and rollback on the Modules page). All configuration screens share the settings sidebar; Modules, Forms and Pipeline share one save-and-publish bar (`components/ui/PublishBar.tsx`). Advanced options stay in each area's page.
 
 ## Quality
 Shared loading skeleton, error and not-found screens for the whole app; the home view and shell are presentational components shared with the browser tests.

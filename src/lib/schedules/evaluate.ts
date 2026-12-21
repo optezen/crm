@@ -70,5 +70,5 @@ export function summarizeSchedule(kind: ScheduleKind, cfg: ScheduleCronConfig, b
     kind === 'daily' ? `Every day at ${hh}:${mm}` :
     kind === 'weekly' ? `Every week at ${hh}:${mm}` :
     `${Math.abs(cfg.offset_days ?? 0)} day(s) ${(cfg.offset_days ?? 0) < 0 ? 'before' : 'after'} ${cfg.date_field || 'date field'}`;
-  return `${when} · ${branches.length} branch${branches.length === 1 ? '' : 'es'} (IF / ELSE).`;
+  return `${when}, ${branches.length} rule${branches.length === 1 ? '' : 's'}.`;
 }

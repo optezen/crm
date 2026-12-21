@@ -57,3 +57,19 @@ When a new enterprise signs in for the first time, they enter their **Business N
 - **`Go to... ⌘K` (Command Palette)**: Jump to any page or module in 2 keystrokes.
 - **`Ask Optezen ⌘/`**: Workspace AI assistant for querying real data and drafting configurations.
 - **Notifications (`/notifications`)**: In-app alerts for lead assignments, overdue follow-ups, and automation notifications.
+
+
+---
+
+## 6. Call Logging, CSV Exports & Developer Hub (Added in Migration `0042`)
+- **Call Logs (`/work/calls`)**: Log inbound and outbound calls with phone number, duration, outcome (`Answered`, `Meeting Booked`, `No Answer`, `Voicemail`, `Busy`, `Wrong Number`), and notes — automatically appended to the Lead Timeline when linked.
+- **1-Click CSV Exports (`/api/export/[module]`)**: Safe formula-neutralized CSV downloads available directly from **Contacts**, **Accounts**, **Deals**, and **Call Logs**.
+- **API Keys & Outgoing Webhooks (`/builder/api`)**: Owner/admin developer hub to generate SHA-256 hashed API keys (one-time secret reveal), revoke keys, and manage HTTPS outgoing webhooks.
+
+
+---
+
+## 7. High-Volume Sales Engine (Added in Migration `0044`)
+Built for **4–5 reps managing 6,000–7,000+ leads** across any industry:
+- **Power Calling Queue (`/work/leads/queue`)**: Serves 1 lead at a time sorted by **Lead Score (0–100)** and fewest call attempts. Reps click **Call Attempt 1 / 2 / 3**, **Connected**, **Interested**, or **Not Interested** to log the call, update score, schedule a follow-up task, fire `blueprint.transitioned`, and load the next lead instantly.
+- **Blueprint → Delayed Workflows**: Automations (`/automations`) can now trigger directly on **`blueprint.transitioned`** (e.g., *When a lead moves to `Connected` → Wait 2 days → Send WhatsApp / Create follow-up task*).

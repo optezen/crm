@@ -106,25 +106,25 @@ export function DashboardEditor({ id, initial, catalog, canShare, proposalId = n
       <aside className="studio-pane" aria-label="Widget palette">
         <h2>Add a widget</h2>
         <button type="button" className="btn" disabled={d.widgets.length >= 24 || catalog.sources.length === 0} onClick={addBlank}>Blank widget</button>
-        <select className="input" aria-label="Add from the report library" style={{ width: '100%' }} value={tpl} onChange={e => addReport(e.target.value)}><option value="">From the report library…</option>{available.map(r => <option key={r.key} value={r.key}>{r.group}: {r.title}</option>)}</select>
+        <select className="input" aria-label="Add from the report library" style={{ width: '100%' }} value={tpl} onChange={e => addReport(e.target.value)}><option value="">From a report</option>{available.map(r => <option key={r.key} value={r.key}>{r.group}: {r.title}</option>)}</select>
         {catalog.sources.length === 0 && <p className="muted">No data sources are available to your role.</p>}
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>Drag a tile to reorder it, drag its corner to resize. Keyboard: focus a tile, Alt+arrows to move it, Shift+arrows to resize.</p>
+        <p className="muted small">Drag to reorder, or drag a corner to resize. With the keyboard, use Alt or Shift and the arrow keys.</p>
         <h2>Dashboard</h2>
         <div className="field"><label htmlFor="dn">Name</label><input id="dn" className="input" value={d.name} maxLength={80} onChange={e => edit({ ...d, name: e.target.value }, 'name')} /></div>
         <div className="field"><label htmlFor="dd">Description</label><input id="dd" className="input" value={d.description} maxLength={300} onChange={e => edit({ ...d, description: e.target.value }, 'desc')} /></div>
         <div className="field"><label htmlFor="dv">Who can see it</label><select id="dv" className="input" value={d.visibility} onChange={e => edit({ ...d, visibility: e.target.value as 'personal' | 'organization' })}><option value="personal">Only me</option>{(canShare || d.visibility === 'organization') && <option value="organization">Everyone in the organization</option>}</select>
-          <span className="hint">Each widget runs with the permissions of whoever is looking at the dashboard: sharing never shares data someone may not see.</span></div>
+          <span className="hint">People still see only the data their role allows.</span></div>
       </aside>
       <section aria-label="Dashboard layout" className="stack" style={{ gap: 8 }}>
-        {d.widgets.length === 0 && <p className="empty">No widgets yet. Add one from the palette.</p>}
+        {d.widgets.length === 0 && <p className="empty">No widgets yet. Add one on the left.</p>}
         <div className="grid12" ref={gridRef} onClick={e => { if (e.target === e.currentTarget) setSel(null); }}>
           {d.widgets.map((w, i) => { const p = previews[qkey(w)]; return <div key={i} role="button" tabIndex={0} aria-pressed={sel === i} aria-label={`${w.title}, ${w.type}, ${w.w} columns by ${w.h} rows. Alt plus arrows moves it, Shift plus arrows resizes it.`}
             className={`grid-item${sel === i ? ' sel' : ''}${dragOver === i && dragFrom !== null && dragFrom !== i ? ' drop' : ''}`} style={{ gridColumn: `span ${w.w}`, gridRow: `span ${w.h}` }} draggable
             onDragStart={e => { setDragFrom(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }} onDragOver={e => { if (dragFrom !== null) { e.preventDefault(); setDragOver(i); } }}
             onDrop={e => { e.preventDefault(); if (dragFrom !== null) relocate(dragFrom, i); setDragFrom(null); setDragOver(null); }} onDragEnd={() => { setDragFrom(null); setDragOver(null); }}
             onClick={() => setSel(i)} onFocus={() => setSel(i)} onKeyDown={e => tileKey(e, i)}>
-            <strong style={{ fontSize: 13 }}>{w.title}</strong>
-            <div style={{ height: `calc(100% - 22px)`, overflow: 'hidden' }}>{!p || p.state === 'loading' ? <p className="muted" style={{ fontSize: 12 }}>Loading preview…</p>
+            <strong >{w.title}</strong>
+            <div style={{ height: `calc(100% - 22px)`, overflow: 'hidden' }}>{!p || p.state === 'loading' ? <p className="muted small">Loading preview…</p>
               : p.state === 'ok' ? <Chart type={w.type} result={p.result} funnelOrder={w.type === 'funnel' && w.query.source === 'leads' && w.query.group_by?.[0]?.field === 'stage' ? stages : undefined} />
               : <p className={p.code === 'forbidden' ? 'muted' : 'err'} style={{ fontSize: 12 }} role="status">{p.code === 'forbidden' ? `No access: ${p.error}` : p.error}</p>}</div>
             <button type="button" className="grid-resize" aria-label={`Resize ${w.title}`} tabIndex={-1} onPointerDown={e => resizeDown(e, i)} onPointerMove={resizeMove} onPointerUp={resizeUp} />

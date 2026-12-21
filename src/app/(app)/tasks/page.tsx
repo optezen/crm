@@ -1,3 +1,4 @@
+import { workspaceDate } from '../../../lib/ux/workspace-date';
 import Link from 'next/link';
 import { getWorkspaceState } from '../../../lib/workspace/service';
 import { supabaseServer } from '../../../lib/supabase/server';
@@ -11,7 +12,7 @@ const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB'
 export default async function Tasks({ searchParams }: { searchParams: Promise<{ [k: string]: string | string[] | undefined }> }) {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null; const sp = await searchParams;
   const view = sp.view === 'overdue' ? 'overdue' : sp.view === 'done' ? 'done' : 'open'; const scope = sp.scope === 'all' && s.role !== 'employee' ? 'all' : 'mine'; const page = Math.max(1, Number(sp.page) || 1);
-  const db = await supabaseServer(); const today = new Date().toISOString().slice(0, 10);
+  const db = await supabaseServer(); const today = workspaceDate(s.config.operations?.appointments?.timezone ?? 'UTC');
   let q = db.from('tasks').select('id, title, due_date, status, outcome, lead_id, owner_id', { count: 'exact' }).eq('organization_id', s.organizationId);
   if (scope === 'mine') q = q.eq('owner_id', s.userId);
   q = view === 'done' ? q.eq('status', 'done') : view === 'overdue' ? q.eq('status', 'open').lt('due_date', today) : q.eq('status', 'open');

@@ -26,7 +26,7 @@ export default async function DealsPage() {
         <div>
           <span className="eyebrow">Work Mode · Sales Pipeline</span>
           <h1>Deals ({error ? '—' : deals.length})</h1>
-          <p className="muted">Visual Kanban pipeline with win probability and live weighted revenue forecasting.</p>
+          <p className="muted">Open forecast uses the deal amount multiplied by win probability. Each currency is shown separately.{deals.length === 200 && ' Totals cover only the latest 200 deals.'}</p>
         </div>
       </div>
 
@@ -34,7 +34,7 @@ export default async function DealsPage() {
         <ActionForm action={createDealAction} submit="Create Deal" className="stack" resetOnSuccess>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <input name="title" className="input" placeholder="Deal title *" required maxLength={140} style={{ flex: 2, minWidth: 180 }} />
-            <input name="amount" type="number" min={0} max="999999999999.99" step="0.01" className="input" placeholder="Amount (₹)" style={{ flex: 1, minWidth: 120 }} />
+            <input name="amount" type="number" min={0} max="999999999999.99" step="0.01" className="input" placeholder="Amount" style={{ flex: 1, minWidth: 120 }} />
             <select name="currency" className="input" aria-label="Deal currency" defaultValue="INR" style={{ flex: 1, minWidth: 95 }}>
               <option value="INR">INR ₹</option><option value="USD">USD $</option><option value="EUR">EUR €</option>
             </select>

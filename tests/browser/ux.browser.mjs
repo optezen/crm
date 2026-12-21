@@ -24,6 +24,9 @@ test('[browser] onboarding wizard works with the keyboard only and offers a blan
 test('[browser][fixture data] desktop shell: sidebar, quick actions, my follow-ups with one-tap Done, labelled controls, accessible', async () => {
   const { page, close } = await open('/ux-fixtures/home'); assert.ok(await page.locator('.side').isVisible()); assert.ok(!(await page.locator('.mbar').isVisible()), 'the phone menu bar is hidden on desktop'); assert.ok(!(await page.locator('.tabbar').isVisible()));
   assert.ok(await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link', { name: '+ New lead' }).isVisible()); assert.ok(await page.getByRole('link', { name: '+ Vehicles' }).isVisible()); assert.ok(await page.getByRole('link', { name: '+ Book appointment' }).isVisible());
+  assert.equal(await page.getByRole('link', { name: /My Assigned Leads/ }).getAttribute('href'), '/work/leads?assignee=me');
+  assert.equal(await page.getByRole('link', { name: /Overdue Alerts/ }).getAttribute('href'), '/tasks?view=overdue');
+  assert.equal(await page.getByRole('link', { name: 'Connections', exact: true }).count(), 0);
   assert.ok(!(await page.getByRole('link', { name: '+ New invoice' }).count()), 'modules that are off or not allowed are absent');
   assert.equal(await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).count(), 1); assert.ok(await page.getByLabel('Outcome for Call about the quote').isVisible());
   assert.equal(await page.getByText('Overdue').first().isVisible(), true); assert.match(await page.locator('main').innerText(), /In-app only/, 'notifications do not claim email, push or WhatsApp delivery');

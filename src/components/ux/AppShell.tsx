@@ -6,6 +6,7 @@ import { CommandSearch, type CommandItem } from '../ui/CommandSearch';
 export type NavGroup = { title: string; links: { label: string; href: string }[] };
 /** The page frame: skip link, sidebar (desktop), menu bar + bottom tabs (phones), search and slots. Presentational only, so the real layout and the browser-test fixtures render the same markup. */
 export function AppShell({ businessName, groups, planned, unread, items, signOut, ai, children }: { businessName: string; groups: NavGroup[]; planned: string[]; unread: number; items: CommandItem[]; signOut: () => Promise<void>; ai: ReactNode; children: ReactNode }) {
+  const available = new Set(groups.flatMap(group => group.links.map(link => link.href)));
   const nav = (id: string, label: string) => <nav className="nav" aria-label={label} id={id}>{groups.map(g => g.title === 'Customize workspace'
     ? <details key={g.title} className="navgroup" style={{ marginTop: 4 }}><summary className="eyebrow" style={{ cursor: 'pointer', listStyle: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span>{g.title}</span><span>▾</span></summary><div style={{ display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 4 }}>{g.links.map(l => <NavLink key={l.href} href={l.href}>{l.label}</NavLink>)}</div></details>
     : <div key={g.title} className="navgroup"><span className="eyebrow">{g.title}</span>{g.links.map(l => <NavLink key={l.href} href={l.href}>{l.label}</NavLink>)}</div>)}
@@ -21,11 +22,11 @@ export function AppShell({ businessName, groups, planned, unread, items, signOut
           <details style={{ position: 'relative' }}>
             <summary className="btn primary topbar-btn" style={{ listStyle: 'none', cursor: 'pointer' }}>+ Quick Create</summary>
             <div className="card stack" style={{ position: 'absolute', right: 0, top: 'calc(100% + 6px)', minWidth: 190, zIndex: 50, padding: 8, gap: 4 }}>
-              <a className="btn" style={{ textAlign: 'left' }} href="/work/leads/new">+ New Lead</a>
+              {available.has('/work/leads') && <a className="btn" style={{ textAlign: 'left' }} href="/work/leads/new">+ New Lead</a>}
               <a className="btn" style={{ textAlign: 'left' }} href="/work/deals">+ New Deal</a>
               <a className="btn" style={{ textAlign: 'left' }} href="/work/accounts">+ New Account</a>
-              <a className="btn" style={{ textAlign: 'left' }} href="/builder/blueprints/new">+ New Blueprint</a>
-              <a className="btn" style={{ textAlign: 'left' }} href="/builder/schedules/new">+ New Schedule</a>
+              {available.has('/builder/blueprints') && <a className="btn" style={{ textAlign: 'left' }} href="/builder/blueprints/new">+ New Blueprint</a>}
+              {available.has('/builder/schedules') && <a className="btn" style={{ textAlign: 'left' }} href="/builder/schedules/new">+ New Schedule</a>}
             </div>
           </details>
           {ai}<CommandSearch items={items} />

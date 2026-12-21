@@ -566,3 +566,5 @@ body, button, input, select, textarea {
 .login-card { border-color: #e6dbe3 !important; border-radius: 16px !important; }
 .login-label { background: #f3e4ed !important; color: #26415e !important; }
 .login-title { color: #0b1b32 !important; }
+
+@media(max-width:550px){.zcrm .main:has(.wfs-root){padding-inline:8px}}

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { formatDeal, forecastLabel } from '../../lib/crm/forecast';
 import { moveDealStageAction } from '../../app/(app)/work/deals/actions';
 
 export interface DealRow {
@@ -25,10 +26,6 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
   const [lossPending, setLossPending] = useState<DealRow | null>(null);
   const [lossReason, setLossReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  const totalPipeline = deals.filter((d) => d.stage !== 'Closed Lost').reduce((s, d) => s + Number(d.amount || 0), 0);
-  const weightedForecast = deals.reduce((s, d) => s + (Number(d.amount || 0) * Number(d.win_probability || 0)) / 100, 0);
-  const wonRevenue = deals.filter((d) => d.stage === 'Closed Won').reduce((s, d) => s + Number(d.amount || 0), 0);
 
   function move(dealId: string, stage: string) {
     if (stage === 'Closed Lost') {
@@ -67,16 +64,16 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
       {/* KPI Forecast Strip */}
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
         <div className="card">
-          <div className="muted" style={{ fontSize: 12 }}>OPEN + WON PIPELINE</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>₹{totalPipeline.toLocaleString('en-IN')}</div>
+          <div className="muted" style={{ fontSize: 12 }}>OPEN PIPELINE</div>
+          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4 }}>{forecastLabel(deals, 'pipeline')}</div>
         </div>
         <div className="card">
-          <div className="muted" style={{ fontSize: 12 }}>WEIGHTED FORECAST</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4, color: '#2563eb' }}>₹{Math.round(weightedForecast).toLocaleString('en-IN')}</div>
+          <div className="muted" style={{ fontSize: 12 }}>WEIGHTED OPEN FORECAST</div>
+          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4, color: '#2563eb' }}>{forecastLabel(deals, 'weighted')}</div>
         </div>
         <div className="card">
           <div className="muted" style={{ fontSize: 12 }}>CLOSED WON</div>
-          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4, color: '#16a34a' }}>₹{wonRevenue.toLocaleString('en-IN')}</div>
+          <div style={{ fontSize: 22, fontWeight: 700, marginTop: 4, color: '#16a34a' }}>{forecastLabel(deals, 'won')}</div>
         </div>
         <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span className="muted" style={{ fontSize: 12 }}>VIEW</span>
@@ -91,18 +88,17 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(210px, 1fr))', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>
           {DEAL_STAGES.map((st) => {
             const colDeals = deals.filter((d) => d.stage === st);
-            const colSum = colDeals.reduce((s, d) => s + Number(d.amount || 0), 0);
             return (
               <div key={st} className="card stack" style={{ padding: 10, background: '#f8fafc', gap: 8 }}>
                 <div>
                   <strong style={{ fontSize: 13 }}>{st}</strong>
-                  <div className="muted" style={{ fontSize: 11 }}>{colDeals.length} · ₹{colSum.toLocaleString('en-IN')}</div>
+                  <div className="muted" style={{ fontSize: 11 }}>{colDeals.length} · {forecastLabel(colDeals, 'total')}</div>
                 </div>
                 {colDeals.map((d) => (
                   <div key={d.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: 10 }} className="stack">
                     <Link href={`/work/deals/${d.id}`} style={{ fontWeight: 600, fontSize: 13 }}>{d.title}</Link>
                     <div className="row" style={{ justifyContent: 'space-between', fontSize: 12 }}>
-                      <strong>₹{Number(d.amount).toLocaleString('en-IN')}</strong>
+                      <strong>{formatDeal(d)}</strong>
                       <span className="badge">{d.win_probability}%</span>
                     </div>
                     {d.stage === 'Closed Lost' && d.lost_reason && <p className="muted" style={{ margin: 0, fontSize: 12 }}>Lost: {d.lost_reason}</p>}
@@ -137,7 +133,7 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
               {deals.map((d) => (
                 <tr key={d.id} style={{ borderBottom: '1px solid var(--line, #f1f5f9)' }}>
                   <td style={{ padding: '10px 14px', fontWeight: 600 }}><Link href={`/work/deals/${d.id}`}>{d.title}</Link></td>
-                  <td style={{ padding: '10px 14px' }}>₹{Number(d.amount).toLocaleString('en-IN')}</td>
+                  <td style={{ padding: '10px 14px' }}>{formatDeal(d)}</td>
                   <td style={{ padding: '10px 14px' }}>{d.stage}</td>
                   <td style={{ padding: '10px 14px' }}>{d.win_probability}%</td>
                   <td style={{ padding: '10px 14px' }}>{d.expected_close_date || '—'}</td>

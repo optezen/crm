@@ -21,7 +21,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
   return (
     <div className="stack" style={{ gap: 20 }}>
       {/* Executive Header */}
-      <div className="top" style={{ alignItems: 'center' }}>
+      <div className="top" style={{ alignItems: 'center', marginBottom: 0 }}>
         <div>
           <span className="eyebrow">{businessName}</span>
           <h1 style={{ margin: '4px 0 4px', fontSize: 28, letterSpacing: '-0.02em' }}>{me ? `Welcome back, ${me}` : 'Dashboard'}</h1>
@@ -34,30 +34,32 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
         <nav className="quick" aria-label="Quick actions" style={{ margin: 0 }}>
           {leadsOn && <Link className="btn primary" href="/work/leads/new">+ New Lead</Link>}
           <Link className="btn" href="/work/deals">Deals Pipeline</Link>
-          {apptOn && <Link className="btn" href="/work/appointments/new">+ Appointment</Link>}
-          {billingOn && <Link className="btn" href="/work/billing/new">+ Invoice</Link>}
+          {apptOn && <Link className="btn" href="/work/appointments/new">+ Book appointment</Link>}
+          {billingOn && <Link className="btn" href="/work/billing/new">+ New invoice</Link>}
+          {custom.map(m => <Link className="btn" key={m.key} href={`/work/${m.key}/new`}>+ {m.label}</Link>)}
+          {builder && <Link className="btn" href="/builder/connections">Connections</Link>}
         </nav>
       </div>
 
       {/* 4-Card Executive KPI Strip */}
       <div className="kpi-grid">
-        <Link href="/work/leads" className="kpi-card">
+        {leadsOn && <Link href="/work/leads" className="kpi-card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="kpi-label">Total Leads</span>
             <span className="badge done">Active</span>
           </div>
           <div className="kpi-value">{d.leads_total}</div>
           <span className="muted" style={{ fontSize: 12 }}>{d.unassigned_leads} unassigned in queue</span>
-        </Link>
+        </Link>}
 
-        <Link href="/work/leads" className="kpi-card">
+        {leadsOn && <Link href="/work/leads?assignee=me" className="kpi-card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="kpi-label">My Assigned Leads</span>
             <span className="badge">Owned</span>
           </div>
           <div className="kpi-value">{d.my_leads}</div>
-          <span className="muted" style={{ fontSize: 12 }}>View board & follow-ups</span>
-        </Link>
+          <span className="muted" style={{ fontSize: 12 }}>View my leads</span>
+        </Link>}
 
         <Link href="/tasks" className="kpi-card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
@@ -68,7 +70,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
           <span className="muted" style={{ fontSize: 12 }}>Tasks scheduled across leads</span>
         </Link>
 
-        <Link href="/tasks" className="kpi-card">
+        <Link href="/tasks?view=overdue" className="kpi-card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <span className="kpi-label">Overdue Alerts</span>
             <span className={`badge ${d.overdue_tasks > 0 ? 'late' : 'done'}`}>{d.overdue_tasks > 0 ? 'Action needed' : 'On track'}</span>
@@ -172,7 +174,7 @@ export function HomeView({ d, businessName, me, manager, builder, leadsOn, tz, a
           </Card>
         )}
 
-        <Card title={`Real-Time Alerts${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app assignments, overdue follow-ups, and automation triggers.">
+        <Card title={`Notifications${d.unread ? ` (${d.unread} new)` : ''}`} description="In-app only. Includes assignments, overdue follow-ups and automation alerts.">
           {d.notifications.length === 0 ? (
             <p className="muted">Nothing new right now.</p>
           ) : (

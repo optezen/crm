@@ -2,7 +2,14 @@
 
 ## 1. Repository status
 
-Local `main` combines hosted forms (`3c9ee24`, `37428ef`) with upstream changes through `7ef8043`. Check `git status -sb` before continuing. Deployment status is unverified.
+The last verified Vercel production deployment for project `crm` was `b991496` on `crm-optizen.vercel.app`. The signed-in workspace was **Shakthi enterprise**. The older `optizen-staging.vercel.app` site showed **whymyads**. Their database mapping still needs verification. The local Vercel project link targets staging, and the CLI account checked during the audit lacked the CRM team. Check the project, team and database before deployment. Never assume a local link points to the live CRM.
+
+### Audit and next checks
+
+- Local browser audit initially passed 27 of 29 checks. The mobile workflow canvas was too narrow and dashboard shortcuts were missing. The updated production build passed all 29 browser checks and 304 application tests.
+- Verify the dashboard's assigned and overdue links, Account workspace selection for a multi-member user, and a mixed-currency deals board after deployment. The forecast separates currencies and covers the latest 200 visible deals. It weights only open amounts. The switcher only lists memberships on the current site.
+- Live workflow pending. Use clearly labeled test records in Shakthi enterprise, with no customer contact information. Check active automations before creating a lead. Verify follow-up, conversion, linked deal and closing. Keep customer messages and payments off.
+- Confirm the CRM project's public Supabase host before checking migration history, gateway registration and worker heartbeats. The live Connections page reported missing integration encryption, gateway and Meta settings. Staging env files are separate. No hosted migrations or provider configuration changes were made during this audit.
 
 **Before staging**, check the target's migration history. Upstream owns `0028_blueprints.sql`. The feature branch used the same number for hosted forms, now `0040_hosted_forms.sql`. If the old hosted-form migration was applied, stop and reconcile that database separately. Preserve the recorded checksums.
 

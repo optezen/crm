@@ -1,6 +1,34 @@
 # Background workers: setup, credentials, scaling, deployment, recovery
 
-Nothing in this repository deploys anything. Every command below is run by an operator, on purpose.
+## Supabase deployment
+
+The CRM can run without a separate worker host. Vercel serves the app. Supabase Cron runs automation every five seconds and maintenance every minute. A third job calls the crm-integrations Edge Function every minute via pg_net. Schedules affect every organization in the database. Do not also start the standalone workers below, especially when outbound delivery must stay disabled.
+
+1. Confirm the project against the production Vercel URL setting. Set REF to that project ID explicitly. The local CLI link may point elsewhere.
+2. For initial setup only, create two named Vault secrets in that project. Replace PROJECT_REF with the verified ID. Keep the plaintext token inside Vault. Only the digest goes into the Edge environment.
+
+```sql
+select vault.create_secret(encode(extensions.gen_random_bytes(32),'hex'),'crm_scheduler_token');
+select vault.create_secret('https://PROJECT_REF.supabase.co','crm_scheduler_url');
+select encode(sha256(convert_to(decrypted_secret,'UTF8')),'hex') as fingerprint
+from vault.decrypted_secrets where name='crm_scheduler_token';
+```
+
+3. Set CRM_SCHEDULER_SHA256 to that fingerprint in Supabase Edge Function secrets. The function checks the x-crm-scheduler token itself before creating the privileged client. Leave CRM_WHATSAPP_ENABLED, CRM_META_ENABLED and CRM_PAYMENTS_ENABLED unset for status processing only. Only enable each after separate approval and configuration. Meta and WhatsApp need the same encryption keyring as the app. Each enabled provider claims one item per minute. Review queued items before enabling delivery, as maintenance and automations can queue messages while delivery is off.
+4. Test and deploy from the repository root with the Supabase v3 CLI. The final command starts all jobs.
+
+```sh
+PG_LAYOUT=supabase node --test tests/scheduled-workers.test.mjs tests/concurrency/scheduled.test.mjs
+deno check --no-lock --node-modules-dir=none supabase/functions/crm-integrations/index.ts
+supabase functions deploy crm-integrations --remote="$REF" --no-verify-jwt --use-api
+supabase db query --remote="$REF" --file supabase/operations/workers.sql
+```
+
+Check Builder → Operations after one minute. All three heartbeats should be under two minutes old. Check cron.job_run_details for SQL failures. A successful pg_net enqueue alone does not verify delivery. Confirm HTTP 204 in net._http_response and a fresh integrations heartbeat. Monitor cron history size and Edge usage.
+
+To stop future ticks, run `supabase db query --remote="$REF" --file supabase/operations/stop-workers.sql` as the scheduling user. In-flight work can finish. Reapply workers.sql to resume. This leaves the function and Vault configuration intact.
+
+## Standalone worker alternative
 
 ## What runs, and why it is separate
 The web app (Vercel) answers requests. Three small always-on processes do the work that must not depend on a visitor:

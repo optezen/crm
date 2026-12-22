@@ -2,6 +2,7 @@
 // (INTEGRATION_ENCRYPTION_KEY, base64) and never in the database, so a database leak alone exposes no provider tokens.
 // Format: "v<keyVersion>:<iv>.<tag>.<ciphertext>" (base64url). Rotation: see docs/KEY_ROTATION.md. A Keyring holds the CURRENT key (used to encrypt) and PREVIOUS versions (decrypt only), so a rotation never
 // makes stored credentials unreadable while they are being re-encrypted.
+import { Buffer } from 'node:buffer';
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const KEY_VERSION = 1;

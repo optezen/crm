@@ -30,7 +30,7 @@ export default async function ContactDetailPage({
     listMembers(ctx),
     ctx.db.from('accounts').select('id, name').eq('organization_id', ctx.organizationId).order('name').limit(200),
     ctx.db.from('crm_lead_list').select('id, full_name, stage, source, created_at').eq('organization_id', ctx.organizationId).eq('contact_id', id).order('created_at', { ascending: false }).limit(20),
-    ctx.db.from('deals').select('id, title, stage, amount, currency, status, expected_close_date, created_at').eq('organization_id', ctx.organizationId).eq('contact_id', id).order('created_at', { ascending: false }).limit(20),
+    ctx.db.from('deals').select('id, title, stage, amount, currency, expected_close_date, created_at').eq('organization_id', ctx.organizationId).eq('contact_id', id).order('created_at', { ascending: false }).limit(20),
     ctx.db.from('tasks').select('id, title, due_date, status, task_status, priority, outcome, lead_id, completed_at, created_at').eq('organization_id', ctx.organizationId).eq('contact_id', id).order('due_date', { ascending: true }).limit(50),
     ctx.db.from('calls').select('id, direction, outcome, duration_sec, notes, created_at').eq('organization_id', ctx.organizationId).eq('contact_id', id).order('created_at', { ascending: false }).limit(30),
   ]);
@@ -41,7 +41,7 @@ export default async function ContactDetailPage({
   const ownerMap = new Map(members.map(m => [m.userId, m.email.split('@')[0]]));
   const accounts = (accountsRes.data ?? []) as { id: string; name: string }[];
   const leads = (leadsRes.data ?? []) as { id: string; full_name: string; stage: string; source: string | null; created_at: string }[];
-  const deals = (dealsRes.data ?? []) as { id: string; title: string; stage: string; amount: number; currency: string; status: string; expected_close_date: string | null; created_at: string }[];
+  const deals = (dealsRes.data ?? []) as { id: string; title: string; stage: string; amount: number; currency: string; expected_close_date: string | null; created_at: string }[];
   const tasks = (tasksRes.data ?? []) as { id: string; title: string; due_date: string; status: string; task_status: string; priority: string; outcome: string | null; completed_at: string | null; created_at: string }[];
   const calls = (callsRes.data ?? []) as { id: string; direction: string; outcome: string | null; duration_sec: number | null; notes: string | null; created_at: string }[];
 

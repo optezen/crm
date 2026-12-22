@@ -54,7 +54,7 @@ create or replace view public.crm_contact_list with (security_invoker = true) as
          a.name as account_name,
          (select count(*)::int from public.leads l where l.contact_id = c.id and l.organization_id = c.organization_id) as lead_count,
          (select count(*)::int from public.deals d where d.contact_id = c.id and d.organization_id = c.organization_id) as deal_count,
-         (select coalesce(sum(d.amount), 0)::numeric from public.deals d where d.contact_id = c.id and d.organization_id = c.organization_id and d.status = 'won') as won_amount
+         (select coalesce(sum(d.amount), 0)::numeric from public.deals d where d.contact_id = c.id and d.organization_id = c.organization_id and d.stage = 'Closed Won') as won_amount
   from public.contacts c
   left join public.accounts a on a.id = c.account_id and a.organization_id = c.organization_id;
 

@@ -34,7 +34,7 @@ export function LeadsTable({ rows, stages, owners, manager, sort, tools, range, 
   const all = rows.length > 0 && sel.size === rows.length;
   const toggle = (id: string) => setSel(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const [tag, setTag] = useState('');
-  const run = (ids: string[], op: { stage?: string; assignee?: string | null; tag?: string }) => start(async () => {
+  const run = (ids: string[], op: { stage?: string; assignee?: string | null; tag?: string; removeTag?: string; source?: string; delete?: boolean }) => start(async () => {
     const r = await bulkLeadsAction(ids, op); setMsg({ ok: !r?.error, text: r?.error ?? r?.ok ?? '' }); if (!r?.error) setSel(new Set());
   });
   const showDue = rows.some(r => r.due); const arrow = (k: string) => sort.by === k && <Icon name={sort.dir === 'asc' ? 'up' : 'down'} size={13} />;
@@ -44,7 +44,9 @@ export function LeadsTable({ rows, stages, owners, manager, sort, tools, range, 
       ? <div className="lt-bar bulk" role="region" aria-label="Bulk actions"><strong>{sel.size} selected</strong>
         <select className="input sm" aria-label="Move selected to stage" defaultValue="" disabled={pending} onChange={e => { if (e.target.value) { run([...sel], { stage: e.target.value }); e.target.value = ''; } }}><option value="">Move to stage</option>{stages.map(s => <option key={s}>{s}</option>)}</select>
         {manager && <select className="input sm" aria-label="Assign selected to" defaultValue="" disabled={pending} onChange={e => { if (e.target.value) { run([...sel], { assignee: e.target.value === '__none' ? null : e.target.value }); e.target.value = ''; } }}><option value="">Assign to</option><option value="__none">Unassigned</option>{owners.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>}
-        <form className="lt-tag" onSubmit={e => { e.preventDefault(); if (tag.trim()) { run([...sel], { tag }); setTag(''); } }}><label className="sr-only" htmlFor="bulk-tag">Tag to add</label><input id="bulk-tag" className="input sm" placeholder="Tag" maxLength={30} value={tag} onChange={e => setTag(e.target.value)} /><button className="btn sm" disabled={pending || !tag.trim()}>Add tag</button></form>
+        <select className="input sm" aria-label="Set source for selected" defaultValue="" disabled={pending} onChange={e => { if (e.target.value) { run([...sel], { source: e.target.value }); e.target.value = ''; } }}><option value="">Set source</option><option value="manual">Manual</option><option value="website">Website</option><option value="whatsapp">WhatsApp</option><option value="meta">Meta Ads</option><option value="referral">Referral</option><option value="call">Phone Call</option></select>
+        <form className="lt-tag" onSubmit={e => { e.preventDefault(); if (tag.trim()) { run([...sel], { tag }); setTag(''); } }}><label className="sr-only" htmlFor="bulk-tag">Tag to add</label><input id="bulk-tag" className="input sm" placeholder="Tag" maxLength={30} value={tag} onChange={e => setTag(e.target.value)} /><button className="btn sm" disabled={pending || !tag.trim()}>Add tag</button><button type="button" className="btn quiet sm" disabled={pending || !tag.trim()} onClick={() => { if (tag.trim()) { run([...sel], { removeTag: tag }); setTag(''); } }}>Remove</button></form>
+        {manager && <button className="btn sm" style={{ color: 'var(--red)' }} disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} lead(s)? This cannot be undone.`)) run([...sel], { delete: true }); }}>Delete</button>}
         <button className="btn quiet sm push" onClick={() => setSel(new Set())}>Cancel</button></div>
       : <div className="lt-bar">{lead}<span className="push" />{tools}{rows.length > 0 && columns}</div>}
     {msg && <p className={`lt-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}

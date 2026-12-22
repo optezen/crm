@@ -7,6 +7,7 @@ import { PAGE_SIZE, SOURCE_LABEL, type LeadListParams } from '../../../../lib/cr
 import { LeadsTable } from '../../../../components/crm/LeadsTable';
 import { FilterTools, LeadFilterBar } from '../../../../components/crm/LeadFilterBar';
 import { ModuleBar } from '../../../../components/crm/ModuleBar';
+import { SavedViewsBar, type SavedViewItem } from '../../../../components/crm/SavedViewsBar';
 import { Menu } from '../../../../components/ui/Menu';
 import { Notice } from '../../../../components/ui/Notice';
 
@@ -17,7 +18,13 @@ const ago = (iso: string) => { const m = Math.max(0, Math.round((Date.now() - ne
 export default async function Leads({ searchParams }: { searchParams: SP }) {
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
   const params = parseListParams(await searchParams, ctx.stages);
-  const [res, mem, counts] = await Promise.all([listLeads(ctx, params), listMembers(ctx), stageCounts(ctx)]);
+  const [res, mem, counts, viewsRes] = await Promise.all([
+    listLeads(ctx, params),
+    listMembers(ctx),
+    stageCounts(ctx),
+    ctx.db.from('saved_views').select('id, name, query_string, is_shared, created_by').eq('organization_id', ctx.organizationId).eq('module', 'leads').order('created_at'),
+  ]);
+  const customViews = (viewsRes.data ?? []) as SavedViewItem[];
   if (!res.ok) return <Notice title="Leads could not be loaded">{res.error}</Notice>;
   const members = mem.ok ? mem.value : [];
   const manager = isManager(ctx.role);
@@ -45,10 +52,18 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   return <div className="stack">
     <ModuleBar title="Leads" meta={`${total.toLocaleString('en-IN')} ${filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}`} view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link>{manager && <a className="btn" href={exportHref}>Export</a>}<Link className="btn primary" href="/work/leads/new">New lead</Link></>} />
 
-    <nav className="views" aria-label="Saved views">
-      <Link href={qs(clear)} aria-current={!filtered ? 'page' : undefined}>All leads{counts.ok && <span>{sum.toLocaleString('en-IN')}</span>}</Link>
-      {views.map(([l, v, cur]) => <Link key={l} href={qs({ ...clear, ...v })} aria-current={cur && !params.q ? 'page' : undefined}>{l}</Link>)}
-    </nav>
+    <SavedViewsBar
+      module="leads"
+      basePath="/work/leads"
+      presets={[
+        { label: `All leads${counts.ok ? ` (${sum.toLocaleString('en-IN')})` : ''}`, href: qs(clear), active: !filtered },
+        ...views.map(([l, v, cur]) => ({ label: l, href: qs({ ...clear, ...v }), active: cur && !params.q })),
+      ]}
+      customViews={customViews}
+      currentQuery={qs({ page: null }).slice('/work/leads'.length).replace(/^\?/, '')}
+      currentUserId={ctx.userId}
+      manager={manager}
+    />
 
     <LeadFilterBar params={params} members={members} currentUserId={ctx.userId} timeZone={ctx.timeZone ?? 'UTC'} stages={[...ctx.stages]} counts={counts.ok ? counts.value : null}>
       <LeadsTable lead={<FilterTools />} range={`${((page - 1) * PAGE_SIZE + 1).toLocaleString('en-IN')} to ${Math.min(page * PAGE_SIZE, total).toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}`}

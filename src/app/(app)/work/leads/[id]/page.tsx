@@ -27,15 +27,22 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en
 export default async function LeadDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
   const { id } = await params; const history = (await searchParams).tab === 'history';
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
-  const [res, mem, activeBp, conversion, origin] = await Promise.all([
+  const [res, mem, activeBp, conversion, origin, callsRes, neighborsRes] = await Promise.all([
     getLead(ctx, id),
     listMembers(ctx),
     getActiveBlueprintForModule(ctx.organizationId, 'leads'),
-    ctx.db.from('deals').select('id').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at').limit(1).maybeSingle(),
+    ctx.db.from('deals').select('id, title, stage, amount, currency').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at').limit(1).maybeSingle(),
     ctx.db.from('lead_attribution').select('page_url').eq('organization_id', ctx.organizationId).eq('lead_id', id).maybeSingle(),
+    ctx.db.from('calls').select('id, direction, outcome, duration_sec, notes, created_at').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at', { ascending: false }).limit(20),
+    ctx.db.from('crm_lead_list').select('id').eq('organization_id', ctx.organizationId).order('created_at', { ascending: false }).limit(100),
   ]);
   if (!res.ok) notFound();
   const { lead, activities, tasks } = res.value;
+  const calls = (callsRes.data ?? []) as { id: string; direction: string; outcome: string | null; duration_sec: number | null; notes: string | null; created_at: string }[];
+  const navIds = (neighborsRes.data ?? []).map(x => x.id as string);
+  const idx = navIds.indexOf(id);
+  const prevId = idx > 0 ? navIds[idx - 1] : null;
+  const nextId = idx >= 0 && idx < navIds.length - 1 ? navIds[idx + 1] : null;
   const members: MemberRow[] = mem.ok ? mem.value : [];
   const manager = isManager(ctx.role);
   const name = (uid: string | null) => uid === null ? 'Unassigned' : uid === ctx.userId ? 'you' : members.find(m => m.userId === uid)?.email.split('@')[0]!.replace(/^./, c => c.toUpperCase()) ?? 'a former member';
@@ -68,6 +75,9 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
   const page = src?.page_url && /^https?:\/\//i.test(src.page_url) ? src.page_url : null;
   return <div className="stack ld">
     <PageHeader title={lead.fullName} back={{ href: '/work/leads', label: 'Leads' }} badge={lead.tags?.length ? <span className="tags">{lead.tags.map(t => <span key={t} className="tag-chip">{t}</span>)}</span> : undefined} actions={<>
+      {prevId && <Link className="btn quiet sm" href={`/work/leads/${prevId}`} aria-label="Previous lead" title="Previous lead">← Prev</Link>}
+      {nextId && <Link className="btn quiet sm" href={`/work/leads/${nextId}`} aria-label="Next lead" title="Next lead">Next →</Link>}
+      <Link className="btn quiet sm" href={`/work/contacts/${lead.contactId}`}>Contact</Link>
       {phone && <a className="btn primary" href={`tel:${phone}`}><Icon name="phone" size={17} />Call</a>}
       {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={17} />WhatsApp</a>}
       {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={17} />Email</a>}
@@ -100,6 +110,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         isOwner={lead.assignedTo === ctx.userId}
         existingFields={{ summary: lead.summary ?? '', assigned_to: lead.assignedTo ?? '' }}
         allowedStates={ctx.stages}
+        owners={members.map(m => ({ id: m.userId, label: m.userId === ctx.userId ? `Me (${m.email})` : m.email }))}
       />
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
@@ -145,6 +156,18 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
           </ActionForm>
         </div>
       </div></details>}
+    </Card>
+    <Card title={`Calls (${calls.length})`}>
+      {calls.length === 0 ? <p className="muted">No calls logged yet.</p> : (
+        <ul className="ld-notes">
+          {calls.map(c => (
+            <li key={c.id}>
+              <p><strong>{c.direction}</strong>{c.outcome ? ` · ${c.outcome}` : ''}{c.duration_sec ? ` · ${c.duration_sec}s` : ''}{c.notes ? ` — ${c.notes}` : ''}</p>
+              <small className="muted"><LocalTime iso={c.created_at} /></small>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
     <Card title="Notes">
       <ActionForm action={addNoteAction} submit="Save note" resetOnSuccess>

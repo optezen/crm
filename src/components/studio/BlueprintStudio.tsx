@@ -9,6 +9,7 @@ import { publishBlueprintAction, saveBlueprintAction, toggleBlueprintAction } fr
 import { Dialog } from '../ui/Dialog';
 import { Icon, type Tone } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
+import { BlueprintCanvas } from './BlueprintCanvas';
 
 const ALL_ROLES: BlueprintRole[] = ['owner', 'admin', 'manager', 'employee'];
 const TONES: Tone[] = ['blue', 'sky', 'cyan', 'navy', 'steel', 'aqua'];
@@ -114,6 +115,7 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
       <p className="say">Each card is a stage. Under it you see where a lead can go next. Press a place to choose its rules.</p>
       {!check.ok && <section className="fix" role="alert"><strong>Fix this first</strong><ul>{check.errors.map(e => <li key={e}><span>{plain(e)}</span></li>)}</ul></section>}
 
+      <BlueprintCanvas definition={def} selectedTransitionId={openMove} onSelectTransition={id => { setOpenMove(id); focusNext.current = `move-${id}`; }} />
       <ol className="flow" aria-label="Stages">{def.states.map(stage)}</ol>
       <form className="pick" style={{ margin: 0 }} onSubmit={e => { e.preventDefault(); addStage(); }}><div className="inline"><div className="field"><label htmlFor="new-stage">Add another stage</label><input id="new-stage" className="input" placeholder="Stage name" value={newStage} maxLength={60} onChange={e => setNewStage(e.target.value)} /></div><button className="btn" disabled={!newStage.trim() || def.states.length >= 20}><Icon name="plus" />Add stage</button></div></form>
       <section className={`step${openCommon ? ' open' : ''}`} aria-label="From any stage"><div className="step-top"><div className="step-open"><span className="tile lg plain" aria-hidden="true"><Icon name="overview" size={26} /></span><span className="step-text"><span className="step-title">From any stage</span><span className="step-sub">These buttons always show, wherever the lead is</span></span></div></div>

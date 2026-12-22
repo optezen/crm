@@ -48,16 +48,45 @@ export async function importLeadsAction(_: FormState, f: FormData): Promise<Form
 }
 
 /** Bulk or in-place change on up to 100 leads from the list. Each lead goes through the same RPC as the detail page (permissions, activity log, events), 10 at a time. */
-export async function bulkLeadsAction(ids: string[], op: { stage?: string; assignee?: string | null; tag?: string }): Promise<FormState> {
+export async function bulkLeadsAction(
+  ids: string[],
+  op: { stage?: string; assignee?: string | null; tag?: string; removeTag?: string; source?: string; delete?: boolean }
+): Promise<FormState> {
   const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) return { error: 'Select between 1 and 100 leads.' };
   let done = 0; const bad: string[] = [];
-  // adding a tag keeps each lead's other tags, so read them first (the list view applies the same row security as the lead page)
-  const tag = typeof op.tag === 'string' ? op.tag.trim().replace(/\s+/g, ' ') : '';
-  if (op.tag !== undefined && (!tag || tag.length > 30)) return { error: 'Enter a tag of up to 30 characters.' };
-  const current = new Map<string, string[]>(); if (tag) for (const l of (await c.db.from('crm_lead_list').select('id, tags').eq('organization_id', c.organizationId).in('id', ids)).data ?? []) current.set(l.id, l.tags ?? []);
+
+  if (op.delete) {
+    for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(async id => {
+      const { error } = await c.db.rpc('crm_delete_lead', { p_org: c.organizationId, p_lead: id });
+      if (!error) done++; else bad.push(error.message);
+    }));
+    revalidatePath('/work', 'layout');
+    if (done === 0) return { error: bad[0] ?? 'No leads deleted.' };
+    return { ok: `${done} lead${done === 1 ? '' : 's'} deleted.${bad.length ? ` ${bad.length} skipped: ${bad[0]}` : ''}` };
+  }
+
+  if (op.source) {
+    for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(async id => {
+      const { error } = await c.db.rpc('crm_set_lead_source', { p_org: c.organizationId, p_lead: id, p_source: op.source });
+      if (!error) done++; else bad.push(error.message);
+    }));
+    revalidatePath('/work', 'layout');
+    if (done === 0) return { error: bad[0] ?? 'Nothing changed.' };
+    return { ok: `${done} lead${done === 1 ? '' : 's'} updated.${bad.length ? ` ${bad.length} could not be changed: ${bad[0]}` : ''}` };
+  }
+
+  // adding/removing a tag keeps each lead's other tags, so read them first
+  const tag = typeof (op.tag ?? op.removeTag) === 'string' ? (op.tag ?? op.removeTag)!.trim().replace(/\s+/g, ' ') : '';
+  if ((op.tag !== undefined || op.removeTag !== undefined) && (!tag || tag.length > 30)) return { error: 'Enter a tag of up to 30 characters.' };
+  const current = new Map<string, string[]>();
+  if (tag) for (const l of (await c.db.from('crm_lead_list').select('id, tags').eq('organization_id', c.organizationId).in('id', ids)).data ?? []) current.set(l.id, l.tags ?? []);
   for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map(async id => {
-    const r = tag ? await crm.setTags(c, id, [...(current.get(id) ?? []), tag]) : op.stage !== undefined ? await crm.setStage(c, id, op.stage) : await crm.assignLead(c, id, op.assignee ?? null);
+    const r = op.removeTag
+      ? await crm.setTags(c, id, (current.get(id) ?? []).filter(t => t.toLowerCase() !== tag.toLowerCase()))
+      : tag ? await crm.setTags(c, id, [...(current.get(id) ?? []), tag])
+        : op.stage !== undefined ? await crm.setStage(c, id, op.stage)
+          : await crm.assignLead(c, id, op.assignee ?? null);
     if (r.ok) done++; else bad.push(r.error);
   }));
   revalidatePath('/work', 'layout');

@@ -57,7 +57,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
         footer={pageCount > 1 ? <nav className="row" aria-label="Pages" style={{ gap: 6 }}><span>Page {page} of {pageCount}</span><Link className="btn sm" aria-disabled={page <= 1} href={qs({ page: Math.max(1, page - 1) })}>Previous</Link><Link className="btn sm" aria-disabled={page >= pageCount} href={qs({ page: Math.min(pageCount, page + 1) })}>Next</Link></nav> : null}
         sort={{ by: params.sort ?? 'created', dir: params.dir ?? 'desc', name: sortHref('name'), updated: sortHref('updated') }} stages={[...ctx.stages]} manager={manager} owners={members.map(m => ({ id: m.userId, label: label(m) }))}
         rows={rows.map(r => ({ id: r.id, name: r.fullName, summary: r.summary, phone: r.phone, email: r.email, hidden: r.contactHidden, stage: r.stage, source: SOURCE_LABEL[r.source], owner: who(r.assignedTo), ago: ago(r.updatedAt), tasks: r.openTasks, due: chip(r.nextDue),
-          tags: r.tags, calls: r.callAttempts, lastCall: r.lastCalledAt ? stamp(r.lastCalledAt) : null, campaign: r.utm?.campaign, ad: r.utm?.content, created: stamp(r.createdAt) }))} />
+          tags: r.tags, calls: r.callAttempts, lastCall: r.lastCalledAt ? stamp(r.lastCalledAt) : null, campaign: r.utm?.campaign, ad: r.utm?.content, created: short(localDay(new Date(r.createdAt), ctx.timeZone)) }))} />
     </LeadFilterBar>
   </div>;
 }

@@ -13,7 +13,7 @@ const none = null;
 /** One optional column's cell. */
 function cell(r: LeadRowView, k: string): ReactNode {
   switch (k) {
-    case 'tags': return r.tags?.length ? <span className="tags" title={r.tags.join(', ')}>{r.tags.map(t => <span key={t} className="tag-chip">{t}</span>)}</span> : none;
+    case 'tags': return r.tags?.length ? <span className="tags" title={r.tags.join(', ')}>{r.tags.slice(0, 2).map(t => <span key={t} className="tag-chip">{t}</span>)}{r.tags.length > 2 && <span className="muted small">+{r.tags.length - 2}</span>}</span> : none;
     case 'email': return r.hidden ? <span className="muted">Hidden</span> : r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : none;
     case 'owner': return r.owner; case 'source': return r.source; case 'notes': return r.summary ?? '';
     case 'calls': return r.calls ?? 0; case 'lastCall': return r.lastCall ?? none;
@@ -58,8 +58,7 @@ export function LeadsTable({ rows, stages, owners, manager, sort, tools, range, 
         {showDue && <td>{r.due ? <span className={`due-chip ${r.due.tone}`}>{r.due.text}</span> : null}</td>}
         <td>{r.hidden ? <span className="muted">Hidden</span> : <span className="lt-act">
           {r.phone ? <><span className="lt-ph">{r.phone}</span><a className="ic call" href={`tel:${r.phone}`} aria-label={`Call ${r.name}`} title="Call"><Icon name="phone" size={15} /></a>
-            <a className="ic" href={wa(r.phone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.name}`} title="WhatsApp"><Icon name="message" size={16} /></a></> : null}
-          {r.email && !on('email') && <a className="ic" href={`mailto:${r.email}`} aria-label={`Email ${r.name}`} title={r.email}><Icon name="mail" size={16} /></a>}</span>}</td>
+            <a className="ic" href={wa(r.phone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp ${r.name}`} title="WhatsApp"><Icon name="message" size={16} /></a></> : null}</span>}</td>
         <td><select className="input lt-stage" aria-label={`Stage of ${r.name}`} value={r.stage} disabled={pending} onChange={e => run([r.id], { stage: e.target.value })}>{[...new Set([r.stage, ...stages])].map(s => <option key={s}>{s}</option>)}</select></td>
         {COLS.filter(([k]) => on(k)).map(([k]) => <td key={k} className={k === 'notes' ? 'lt-notes' : k === 'calls' ? 'right' : k === 'updated' || k === 'created' || k === 'lastCall' ? 'muted' : undefined}>{cell(r, k)}</td>)}</tr>)}</tbody></table></div>
     <div className="lt-foot"><span>{range && `Showing ${range}`}</span>{footer}</div></>}

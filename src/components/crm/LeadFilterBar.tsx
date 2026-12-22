@@ -29,7 +29,7 @@ export function LeadFilterBar({ params, members, currentUserId, timeZone, stages
   const [narrow, setNarrow] = useState(false); useEffect(() => { const m = matchMedia('(max-width: 860px)'); setNarrow(m.matches); const on = () => setNarrow(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
   const shown = open === 'open' || (open === 'auto' && !narrow);
   useEffect(() => { try { const v = localStorage.getItem('lead-filters'); if (v === 'closed' && matchMedia('(min-width: 861px)').matches) setOpen('closed'); } catch {} }, []);
-  const toggle = () => { const next = shown ? 'closed' : 'open'; setOpen(next); if (!narrow) try { localStorage.setItem('lead-filters', next); } catch {} };
+  const toggle = () => { const small = matchMedia('(max-width: 860px)').matches; const next = open === 'open' || (open === 'auto' && !small) ? 'closed' : 'open'; setOpen(next); if (!small) try { localStorage.setItem('lead-filters', next); } catch {} };
   const apply = () => { const f = form.current; if (!f) return; const u = new URLSearchParams(); for (const [k, v] of new FormData(f)) { const s = String(v).trim(); if (s) u.append(k, s); } const q = u.toString(); start(() => router.push(q ? `/work/leads?${q}` : '/work/leads')); };
   const auto = { onChange: (e: React.ChangeEvent<HTMLElement>) => { if (!(e.target instanceof HTMLInputElement && ['search', 'text', 'date'].includes(e.target.type))) apply(); } };
   const n = leadFilterCount(params), chosenStages = params.stages?.length ? params.stages : params.stage ? [params.stage] : [], chosenSources = params.sources?.length ? params.sources : params.source ? [params.source] : [];

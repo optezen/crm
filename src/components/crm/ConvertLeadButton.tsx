@@ -25,7 +25,7 @@ export function ConvertLeadButton({ leadId, leadName }: { leadId: string; leadNa
     });
   }
 
-  return <><button type="button" className="btn primary" onClick={() => setOpen(true)}>Convert to deal</button>
+  return <><button type="button" className="btn" onClick={() => setOpen(true)}>Convert to deal</button>
     <Dialog open={open} onClose={() => setOpen(false)} label="Convert lead to deal"><form className="stack" onSubmit={handleConvert}>
       <div><h2>Convert {leadName}</h2><p className="muted">Creates an account and its first deal. The lead stays on record.</p></div>
       <div className="field"><label htmlFor="cv-account">Company name</label><input id="cv-account" className="input" value={accountName} maxLength={120} required onChange={e => setAccountName(e.target.value)} /></div>

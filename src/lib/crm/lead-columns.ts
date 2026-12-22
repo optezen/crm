@@ -12,7 +12,7 @@ export const LEAD_OPTIONAL_COLUMNS = [
   ['updated', 'Last changed'],
 ] as const;
 
-export const DEFAULT_LEAD_COLUMNS = ['tags', 'owner', 'source', 'created'] as const;
+export const DEFAULT_LEAD_COLUMNS = ['tags', 'owner', 'created'] as const;
 
 const validColumns = new Set<string>(LEAD_OPTIONAL_COLUMNS.map(([key]) => key));
 

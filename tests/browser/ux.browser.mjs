@@ -172,6 +172,7 @@ test('[browser][fixture data] lead list: filter panel beside the table, ticking 
   assert.deepEqual(await axe(page), []);
   await page.locator('.table-wrap').first().evaluate(e => { e.scrollLeft = 2000; }); const box = await t.getByRole('link', { name: 'Asha Rao', exact: true }).boundingBox(); const wrap = await page.locator('.table-wrap').first().boundingBox(); assert.ok(box.x >= wrap.x && box.x < wrap.x + 120, 'the name stays in view when the table slides');
   await page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(!(await panel.isVisible()), 'the panel can be hidden'); await page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(await panel.isVisible());
+  await panel.locator('summary', { hasText: 'Date added' }).click(); const edge = await panel.boundingBox(); for (const l of ['From', 'To']) { const d = await panel.getByLabel(l, { exact: true }).first().boundingBox(); assert.ok(d.x + d.width <= edge.x + edge.width, 'date boxes stay inside the panel'); }
   await panel.locator('summary', { hasText: 'Next to-do' }).click();
   // The signed-out fixture redirects to login, so assert the actual filter request before that redirect.
   const navigation = page.waitForRequest(req => new URL(req.url()).pathname === '/work/leads' && new URL(req.url()).searchParams.has('todo'));
@@ -179,7 +180,7 @@ test('[browser][fixture data] lead list: filter panel beside the table, ticking 
   const u = new URL((await navigation).url()); assert.deepEqual([u.searchParams.getAll('stage'), u.searchParams.get('todo')], [['New'], 'late'], 'one tap filters, keeping the other filters');
   await close();
   const m = await open('/ux-fixtures/leads', { width: 390, height: 844 }, { touch: true }); const p2 = m.page.locator('#lead-filters');
-  assert.ok(!(await p2.isVisible()), 'hidden on a phone at first'); await m.page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(await p2.isVisible()); assert.ok((await overflow(m.page)) <= 0, 'no sideways scroll on a phone');
+  assert.ok(!(await p2.isVisible()), 'hidden on a phone at first'); await m.page.locator('[aria-controls=lead-filters][aria-expanded=false]').waitFor(); await m.page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(await p2.isVisible()); assert.ok((await overflow(m.page)) <= 0, 'no sideways scroll on a phone');
   const b = await p2.getByRole('checkbox', { name: /^New/ }).locator('xpath=..').boundingBox(); assert.ok(b.height >= 44, 'filter rows are big enough to tap'); await m.close();
 });
 

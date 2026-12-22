@@ -28,8 +28,8 @@ export const updateLeadAction = async (_: FormState, f: FormData) => run(f, 'Sav
 export const setStageAction = async (_: FormState, f: FormData) => run(f, 'Stage updated.', c => crm.setStage(c, str(f, 'leadId'), f.get('stage')));
 export const assignAction = async (_: FormState, f: FormData) => run(f, 'Assignment updated.', c => crm.assignLead(c, str(f, 'leadId'), str(f, 'assigneeId') || null));
 export const addNoteAction = async (_: FormState, f: FormData) => run(f, 'Note added.', c => crm.addNote(c, str(f, 'leadId'), f.get('note')));
-export const createTaskAction = async (_: FormState, f: FormData) => run(f, 'Follow-up added.', c => crm.createTask(c, body(f)));
-export const completeTaskAction = async (_: FormState, f: FormData) => run(f, 'Task completed.', c => crm.completeTask(c, str(f, 'taskId'), f.get('outcome')));
+export const createTaskAction = async (_: FormState, f: FormData) => run(f, 'To-do added.', c => crm.createTask(c, body(f)));
+export const completeTaskAction = async (_: FormState, f: FormData) => run(f, 'To-do finished.', c => crm.completeTask(c, str(f, 'taskId'), f.get('outcome')));
 export const setConsentAction = async (_: FormState, f: FormData) => run(f, 'Consent saved.', c => setConsent(c, str(f, 'contactId'), f.get('status'), f.get('note'), f.get('confirm') === 'on'));
 
 /** Bulk import: every row goes through the same createLead path as the form (validation, dedupe, RLS, activity log, automation events). 10 at a time. */

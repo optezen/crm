@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getWorkspaceState } from '../../lib/workspace/service';
 import { providerFor } from '../../lib/ai/anthropic';
+import { BusinessPrompt } from './BusinessPrompt';
 import { AiArchitectWizard } from './AiArchitectWizard';
 
 export default async function OnboardingPage({
@@ -14,22 +15,13 @@ export default async function OnboardingPage({
 
   if (s.status === 'ready' && !isPreview) redirect('/work');
 
-  const blocked =
-    s.status === 'no-organization' || s.status === 'ready'
-      ? undefined
-      : s.status === 'unauthenticated'
-        ? 'Sign in before creating a workspace.'
-        : s.status === 'unconfigured'
-          ? 'Supabase is not configured on this deployment.'
-          : 'Could not verify your workspace access. Refresh and try again.';
+  if (s.status === 'unauthenticated') redirect('/login?next=/onboarding');
+  if (s.status === 'no-organization') return <BusinessPrompt />;
+  if (s.status !== 'ready') return <BusinessPrompt blocked={s.status === 'unconfigured'
+    ? 'Supabase is not configured on this deployment.'
+    : 'Could not verify your workspace access. Refresh and try again.'} />;
 
-  return (
-    <AiArchitectWizard
-      blocked={blocked}
-      aiAvailable={Boolean(providerFor())}
-      previewOrgName={s.status === 'ready' ? s.config.businessName : undefined}
-    />
-  );
+  return <AiArchitectWizard aiAvailable={Boolean(providerFor())} previewOrgName={s.config.businessName} />;
 }
 
 export const dynamic = 'force-dynamic';

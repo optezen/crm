@@ -1,0 +1,36 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background: white;
+  color: #172139;
+  color-scheme: light;
+}
+.prompt { width: min(100%, 660px); min-width: 0; text-align: center; }
+.prompt h1 { font-size: clamp(26px, 4vw, 38px); line-height: 1.16; letter-spacing: -.04em; margin: 0; }
+.prompt label { color: inherit; font: inherit; }
+.prompt p { margin: 12px auto 26px; color: #56627a; line-height: 1.55; font-size: 16px; }
+.box { border: 1px solid #ced6e2; border-radius: 20px; box-shadow: 0 8px 32px #1721390c; padding: 18px; }
+.box:focus-within { border-color: #3e68c9; box-shadow: 0 0 0 3px #3061dd17; }
+.box textarea {
+  background: white; color: #172139; font: inherit; font-size: 17px; line-height: 1.6;
+  width: 100%; padding: 2px; resize: vertical; min-height: 128px;
+  border: 0; outline: none; box-shadow: none;
+}
+.box textarea::placeholder { color: #6a7488; }
+.footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.note, .footer { color: #59667a; font-size: 13px; }
+.note { margin-top: 16px; line-height: 1.5; }
+.footer button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 12px; cursor: pointer;
+  background: #2156c6; color: white; border: 0; border-radius: 12px; min-height: 46px; padding: 0 18px;
+  font-size: 15px; font-weight: 600;
+}
+.footer button:hover:enabled { background: #17439e; }
+.footer button:disabled { cursor: default; background: #e8edf5; color: #53617a; }
+.footer button span { font-size: 20px; }
+@media (max-width: 430px) {
+  .footer button { width: 100%; }
+  .box { padding: 14px; }
+}

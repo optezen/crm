@@ -161,3 +161,16 @@ test('[browser] WhatsApp signup validates the PIN and recovers from Meta cancell
     assert.equal(await page.getByLabel('Template name').inputValue(), 'welcome');
   } finally { await close(); }
 });
+
+test('[browser] first dashboard asks only for the business description', async () => {
+  for (const width of [360, 1280]) {
+    const { page, close } = await open('/ux-fixtures/business-prompt', { width, height: 740 });
+    try {
+      assert.deepEqual(await axe(page), []);
+      assert.equal(await page.getByRole('textbox').count(), 1);
+      await page.getByLabel('Tell us about your business').fill('Bloom is a florist.');
+      assert.ok(await page.getByRole('button', { name: 'Create my dashboard' }).isVisible());
+      assert.ok(await overflow(page) <= 0);
+    } finally { await close(); }
+  }
+});

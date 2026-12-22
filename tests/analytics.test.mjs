@@ -355,3 +355,27 @@ test('product custom fields (the product form): configured in Builder, validated
   await ok(call(o.owner, 'save_workspace_draft', { p_org: o.org, p_definition: { ...cfg, operations: { ...cfg.operations, inventory: { ...cfg.operations.inventory, fields: [cfg.operations.inventory.fields[1]] } } } })); await bad(call(o.owner, 'publish_workspace_config', { p_org: o.org }), '22023', /cannot be removed/);
   assert.equal((await q('select count(*)::int n from public.products where id=$1 and custom ? $2', [id1, 'colour']))[0].n, 1, 'stored values are never silently changed');
 });
+
+test('one description creates a personal dashboard with working queries on a new workspace', async () => {
+  const { localSetup, starterDashboard, suggestSetup } = await import('../src/lib/workspace/first-dashboard.ts');
+  const florist = localSetup('We’re Bloom, a floral studio.');
+  assert.equal(florist.businessName, 'Bloom');
+  assert.equal(florist.objects[0].key, 'events');
+  const provider = { complete: async () => ({ content: [{ type: 'tool_use', input: {
+    name: 'Atlas', stages: ['Enquiry', 'Survey', 'Installed', 'Lost'],
+    records: [{ label: 'Installations', fields: [{ label: 'Site', kind: 'text' }, { label: 'Survey date', kind: 'date' }] }],
+  } }], usage: { inputTokens: 12, outputTokens: 80 } }) };
+  const description = 'Atlas installs solar panels.';
+  const { config } = await suggestSetup(provider, description, localSetup(description));
+  assert.equal(config.objects[0].key, 'installations');
+  for (const [idx, definition] of [florist, config, localSetup('A dental clinic'), localSetup('Property sales'), localSetup('Salon'), localSetup('A consultancy')].entries()) {
+    const owner = id('b' + idx);
+    await db.query('insert into auth.users values ($1,$2)', [owner, 'starter' + idx + '@example.test']);
+    const org = await ok(call(owner, 'create_workspace', { p_name: definition.businessName, p_description: definition.description, p_preset: null, p_definition: definition }));
+    const board = starterDashboard(definition);
+    const saved = await ok(call(owner, 'dashboard_save', { p_org: org, ...board }));
+    assert.ok(saved.id);
+    for (const widget of board.p_widgets) await val(owner, org, widget.query);
+    assert.equal(Number((await val(owner, org, board.p_widgets[0].query))[0].value), 0);
+  }
+});

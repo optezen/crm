@@ -34,6 +34,13 @@ export const plans = [
                 { key: 'visit_date', label: 'Site Visit Date', kind: 'date' },
               ]
   } ] },
+  { terms: ['florist', 'floral', 'wedding', 'event planner'], stages: ['Enquiry', 'Consultation', 'Quote sent', 'Booked', 'Delivered', 'Lost'], modules: [
+    { key: 'events', label: 'Events', fields: [
+      { key: 'event_name', label: 'Event name', kind: 'text', required: true },
+      { key: 'delivery_date', label: 'Delivery date', kind: 'date' },
+      { key: 'status', label: 'Status', kind: 'choice', options: ['Planning', 'Confirmed', 'Delivered'] },
+    ] },
+  ] },
   { terms: [], stages: ['New', 'Contacted', 'Qualified', 'Demo', 'Proposal', 'Won', 'Lost'], modules: [
             {
               key: 'projects',

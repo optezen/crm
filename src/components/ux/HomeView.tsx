@@ -11,13 +11,13 @@ const fmtDate = (d: string) => new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleD
 const fmtTime = (iso: string, tz: string) => new Date(iso).toLocaleTimeString('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' });
 const n = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-export type HomeProps = { d: Home; me: string | undefined; manager: boolean; builder: boolean; leadsOn: boolean; tz: string; apptOn: boolean; custom: { key: string; label: string }[]; stages: string[]; counts: Record<string, number> | null };
+export type HomeProps = { businessName?: string; d: Home; me: string | undefined; manager: boolean; builder: boolean; leadsOn: boolean; tz: string; apptOn: boolean; custom: { key: string; label: string }[]; stages: string[]; counts: Record<string, number> | null };
 
 const Figure = ({ href, label, value, note, late }: { href: string; label: string; value: number; note: string; late?: boolean }) => <Link href={href}><span className="fl">{label}</span><span className={`fv${late ? ' danger-text' : ''}`}>{value}</span><span className="fs">{note}</span></Link>;
 const All = ({ href, children }: { href: string; children: ReactNode }) => <Link href={href}>{children}</Link>;
 
 /** Home: what needs doing today on the left, what is happening on the right. */
-export function HomeView({ d, me, manager, builder, leadsOn, tz, apptOn, custom, stages, counts }: HomeProps) {
+export function HomeView({ businessName, d, me, manager, builder, leadsOn, tz, apptOn, custom, stages, counts }: HomeProps) {
   const steps = builder ? [
     { done: d.leads_total > 0, label: 'Add your first lead', href: '/work/leads/new', show: leadsOn },
     { done: d.members > 1, label: 'Invite your team', href: '/team', show: true },
@@ -27,12 +27,15 @@ export function HomeView({ d, me, manager, builder, leadsOn, tz, apptOn, custom,
   const most = Math.max(1, ...stages.map(st => counts?.[st] ?? 0));
 
   return <div className="stack">
-    <PageHeader title="Home" description={me ? `Signed in as ${me}` : undefined} actions={<nav className="row" aria-label="Quick actions">
+    <PageHeader title={businessName || "Home"} description={me ? `Signed in as ${me}` : undefined} actions={<nav className="row" aria-label="Quick actions">
       {builder && <Link className="btn" href="/builder/connections">Connections</Link>}
       {apptOn && <Link className="btn" href="/work/appointments/new">Book appointment</Link>}
       {leadsOn && <Link className="btn primary" href="/work/leads/new">New lead</Link>}
     </nav>} />
 
+    {custom.length > 0 && <nav aria-label="Business records" className="row">
+      {custom.map(m => <Link className="btn" key={m.key} href={`/work/${m.key}`}>{m.label}</Link>)}
+    </nav>}
     <div className="figures">
       <Figure href="/tasks?view=overdue" label="Overdue follow-ups" value={d.overdue_tasks} note={d.overdue_tasks > 0 ? 'Past their due date' : 'Nothing overdue'} late={d.overdue_tasks > 0} />
       <Figure href="/tasks" label="Open follow-ups" value={d.open_tasks} note="Assigned to you" />

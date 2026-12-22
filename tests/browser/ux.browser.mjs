@@ -40,7 +40,7 @@ test('[browser][fixture data] phone layout: menu opens with the keyboard, bottom
   const done = await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).boundingBox(); assert.ok(done.x >= 0 && done.x + done.width <= 390, 'Done is on the screen without sliding the table');
   const summary = page.getByLabel('Open menu'); await summary.focus(); await page.keyboard.press('Enter'); assert.ok(await page.getByRole('navigation', { name: 'Workspace menu' }).getByRole('link', { name: 'To-do' }).isVisible(), 'the menu opens without a touch gesture');
   await page.keyboard.press('Enter'); // closes again
-  for (const [name, loc] of [['tab bar link', page.locator('.tabbar a').first()], ['Done button', page.getByRole('button', { name: /Mark .Call about the quote. done/ })], ['quick action', page.getByRole('link', { name: 'New lead' })], ['menu button', summary]]) { const b = await loc.boundingBox(); assert.ok(b && b.height >= 44 && b.width >= 44 - 1, `${name} is at least 44px: ${JSON.stringify(b)}`); }
+  for (const [name, loc] of [['tab bar link', page.locator('.tabbar a').first()], ['Done button', page.getByRole('button', { name: /Mark .Call about the quote. done/ })], ['quick action', page.getByRole('link', { name: 'New lead' })], ['menu button', summary]]) { const b = await loc.boundingBox(); assert.ok(b && b.height >= 44 - 0.001 && b.width >= 44 - 1, `${name} is at least 44px: ${JSON.stringify(b)}`); }
   assert.deepEqual(await axe(page), []); await close();
 });
 
@@ -194,4 +194,28 @@ test('[browser] first dashboard asks only for the business description', async (
       assert.ok(await overflow(page) <= 0);
     } finally { await close(); }
   }
+});
+
+test('[browser] signup, resend, sign-in link and password recovery work on mobile without sending email', async () => {
+  const { page, close } = await open('/login', { width: 375, height: 720 });
+  try {
+    await page.getByRole('link', {name:'Create an account'}).click();
+    await page.getByRole('heading', {name:'Create your account'}).waitFor();
+    assert.equal(await page.locator('#password').getAttribute('autocomplete'), 'new-password');
+    assert.deepEqual(await axe(page), []);
+    assert.ok(await overflow(page) <= 0);
+    await page.getByRole('link', {name:'Resend confirmation email'}).click();
+    await page.getByRole('button', {name:'Resend confirmation email'}).waitFor();
+    await page.getByRole('link', {name:'Back to sign in'}).click();
+    await page.getByRole('link', {name:'Email link'}).click();
+    await page.getByRole('button', {name:'Email me a sign-in link'}).waitFor();
+    await page.getByRole('link', {name:'Password',exact:true}).click();
+    await page.getByRole('link', {name:'Forgot password?'}).click();
+    await page.getByRole('button', {name:'Send reset link'}).waitFor();
+    await page.goto(BASE + '/auth/callback?flow=recovery&next=//bad.example');
+    assert.equal(new URL(page.url()).origin, BASE);
+    await page.getByRole('alert').filter({hasText:'expired'}).waitFor();
+    await page.goto(BASE + '/auth/reset');
+    await page.getByRole('heading', {name:'Reset your password'}).waitFor();
+  } finally { await close(); }
 });

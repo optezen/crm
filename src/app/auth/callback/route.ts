@@ -1,12 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { supabaseConfigured, supabaseServer } from '../../../lib/supabase/server';
 import { safeNext } from '../../../lib/ux/nav';
+import { loginPath } from '../../../lib/auth/email';
 
 export async function GET(req: NextRequest) {
-  const code = req.nextUrl.searchParams.get('code');
+  const params = req.nextUrl.searchParams;
+  const code = params.get('code');
+  const next = safeNext(params.get('next')) ?? '/work';
+  const recovery = params.get('flow') === 'recovery';
+  const go = (path: string) => NextResponse.redirect(new URL(path, req.url), {
+    headers: { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' },
+  });
   if (code && supabaseConfigured()) {
     const { error } = await (await supabaseServer()).auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(safeNext(req.nextUrl.searchParams.get('next')) ?? '/work', req.url));
+    if (!error) return go(recovery ? '/auth/reset?next=' + encodeURIComponent(next) : next);
   }
-  return NextResponse.redirect(new URL('/login', req.url));
+  return go(loginPath(recovery ? 'forgot' : 'signin', next, true));
 }

@@ -1,56 +1,24 @@
 'use client';
 import Link from 'next/link';
-import { useState, useTransition } from 'react';
+import { Fragment, useState, useTransition, type ReactNode } from 'react';
 import { bulkTasksAction } from '../../app/(app)/tasks/actions';
+import { DUE_BUCKETS, TASK_PRIORITIES, TASK_STATUSES, taskPriorityLabel, type DueBucket } from '../../lib/crm/task-labels';
 import { TaskDone } from '../ux/TaskDone';
 
 export type TaskRowView = {
-  id: string;
-  title: string;
-  dueDate: string;
-  dueLabel: string;
-  late: boolean;
-  status: string;
-  taskStatus: string;
-  priority: string;
-  outcome: string | null;
-  ownerName: string;
-  relatedHref: string | null;
-  relatedName: string | null;
-  relatedType: string | null;
-  tags: string[];
+  id: string; title: string; dueDate: string; dueLabel: string; bucket: DueBucket; status: string; taskStatus: string; priority: string; outcome: string | null; ownerName: string;
+  relatedHref: string | null; relatedName: string | null; relatedType: string | null; tags: string[];
 };
 
-const STATUSES = [
-  ['not_started', 'Not Started'],
-  ['in_progress', 'In Progress'],
-  ['waiting', 'Waiting'],
-  ['deferred', 'Deferred'],
-  ['completed', 'Completed'],
-] as const;
+const chipTone = (b: DueBucket) => b === 'late' ? 'late' : b === 'today' ? 'today' : b === 'done' ? 'plain' : 'later';
+const Priority = ({ p }: { p: string }) => <span className={`prio p-${p}`}>{taskPriorityLabel(p)}</span>;
+const STAGE_COLOR: Record<string, string> = { not_started: 'var(--steel)', in_progress: 'var(--blue)', waiting: 'var(--wait)', deferred: 'var(--line-strong)', completed: 'var(--good)' };
 
-const PRIORITIES = [
-  ['highest', 'Highest'],
-  ['high', 'High'],
-  ['normal', 'Normal'],
-  ['low', 'Low'],
-] as const;
-
-const PRIO_COLOR: Record<string, string> = {
-  highest: 'var(--red)',
-  high: 'var(--amber)',
-  normal: 'var(--accent-ink)',
-  low: 'var(--muted)',
-};
-
-export function TasksBoard({
-  rows, mode, owners, manager,
-}: {
-  rows: TaskRowView[];
-  mode: 'list' | 'kanban';
-  owners: { id: string; label: string }[];
-  manager: boolean;
+/** To-dos as a list under date headings (Late, Today, Tomorrow...), or as a board with one column per status. */
+export function TasksBoard({ rows, mode, owners, manager, showOwner, lead, range, footer }: {
+  rows: TaskRowView[]; mode: 'list' | 'kanban'; owners: { id: string; label: string }[]; manager: boolean; showOwner: boolean; lead?: ReactNode; range?: string; footer?: ReactNode;
 }) {
+  const [drag, setDrag] = useState<string | null>(null), [over, setOver] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -64,124 +32,58 @@ export function TasksBoard({
     if (!r?.error) setSel(new Set());
   });
 
-  if (mode === 'kanban') {
-    return (
-      <div className="stack">
-        {msg && <p className={`lt-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(220px, 1fr))', gap: 12, overflowX: 'auto', alignItems: 'start' }}>
-          {STATUSES.map(([key, label]) => {
-            const items = rows.filter(r => (r.taskStatus || (r.status === 'done' ? 'completed' : 'not_started')) === key);
-            return (
-              <section key={key} className="card stack" style={{ padding: 12, gap: 10, background: 'var(--sunken)' }} aria-label={label}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong className="small">{label}</strong>
-                  <span className="badge">{items.length}</span>
-                </div>
-                {items.length === 0 ? <p className="small muted" style={{ margin: 0 }}>No tasks</p> : items.map(t => (
-                  <article key={t.id} className="card stack" style={{ padding: 10, gap: 6 }}>
-                    <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
-                      <Link href={`/tasks/${t.id}`} style={{ fontWeight: 600, fontSize: 13.5 }}>{t.title}</Link>
-                      <span className="small" style={{ color: PRIO_COLOR[t.priority] ?? 'var(--muted)', fontWeight: 600 }}>{t.priority}</span>
-                    </div>
-                    {t.relatedHref && t.relatedName && (
-                      <Link href={t.relatedHref} className="small muted">{t.relatedType}: {t.relatedName}</Link>
-                    )}
-                    <div className="row small" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className={t.late ? 'due late' : 'muted'}>{t.dueLabel}</span>
-                      <span className="muted">{t.ownerName}</span>
-                    </div>
-                    <select
-                      className="input sm"
-                      aria-label={`Move ${t.title} to status`}
-                      value={key}
-                      disabled={pending}
-                      onChange={e => run([t.id], { taskStatus: e.target.value })}
-                    >
-                      {STATUSES.map(([sk, sl]) => <option key={sk} value={sk}>{sl}</option>)}
-                    </select>
-                  </article>
-                ))}
-              </section>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
+  const move = (id: string, taskStatus: string) => { if (rows.find(r => r.id === id)?.taskStatus !== taskStatus) run([id], { taskStatus }); };
+  const message = msg && <p className={`lt-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>;
+  const nothing = <div className="empty-state"><strong>Nothing here</strong><p>You have no to-dos in this view.</p></div>;
 
-  return (
-    <div className="lt-card">
-      {sel.size > 0 && (
-        <div className="lt-bar bulk" role="region" aria-label="Bulk task actions">
-          <strong>{sel.size} selected</strong>
-          <select className="input sm" defaultValue="" disabled={pending} aria-label="Set status" onChange={e => { if (e.target.value) { run([...sel], { taskStatus: e.target.value }); e.target.value = ''; } }}>
-            <option value="">Set status</option>
-            {STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-          <select className="input sm" defaultValue="" disabled={pending} aria-label="Set priority" onChange={e => { if (e.target.value) { run([...sel], { priority: e.target.value }); e.target.value = ''; } }}>
-            <option value="">Set priority</option>
-            {PRIORITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </select>
-          {manager && (
-            <select className="input sm" defaultValue="" disabled={pending} aria-label="Reassign tasks" onChange={e => { if (e.target.value) { run([...sel], { ownerId: e.target.value }); e.target.value = ''; } }}>
-              <option value="">Assign owner</option>
-              {owners.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-            </select>
-          )}
-          <button className="btn sm" style={{ color: 'var(--red)' }} disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} task(s)?`)) run([...sel], { delete: true }); }}>
-            Delete
-          </button>
-          <button className="btn quiet sm push" onClick={() => setSel(new Set())}>Cancel</button>
-        </div>
-      )}
-      {msg && <p className={`lt-msg ${msg.ok ? 'ok' : 'err'}`} role="status">{msg.text}</p>}
-      <div className="table-wrap" role="region" aria-label="To-dos" tabIndex={0}>
-        <table className="lt-table">
-          <thead>
-            <tr>
-              <th className="lt-chk" scope="col"><input type="checkbox" aria-label="Select all tasks" checked={all} onChange={() => setSel(all ? new Set() : new Set(rows.map(r => r.id)))} /></th>
-              <th scope="col" className="lt-stick">Subject</th>
-              <th scope="col">Due Date</th>
-              <th scope="col">Status</th>
-              <th scope="col">Priority</th>
-              <th scope="col">Related To</th>
-              <th scope="col">Owner</th>
-              <th scope="col">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(t => (
-              <tr key={t.id} className={sel.has(t.id) ? 'sel' : undefined}>
-                <td className="lt-chk"><input type="checkbox" aria-label={`Select ${t.title}`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /></td>
-                <td className="lt-stick">
-                  <Link href={`/tasks/${t.id}`} className="lt-name">{t.title}</Link>
-                  {t.tags.length > 0 && (
-                    <span className="tags" style={{ marginLeft: 6 }}>
-                      {t.tags.slice(0, 2).map(tg => <span key={tg} className="tag-chip">{tg}</span>)}
-                    </span>
-                  )}
-                </td>
-                <td><span className={t.late ? 'due-chip late' : 'muted'}>{t.dueLabel}{t.late ? ' · late' : ''}</span></td>
-                <td>
-                  <select
-                    className="input lt-stage"
-                    aria-label={`Status of ${t.title}`}
-                    value={t.taskStatus || (t.status === 'done' ? 'completed' : 'not_started')}
-                    disabled={pending}
-                    onChange={e => run([t.id], { taskStatus: e.target.value })}
-                  >
-                    {STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                  </select>
-                </td>
-                <td><span style={{ color: PRIO_COLOR[t.priority] ?? 'inherit', fontWeight: 600, textTransform: 'capitalize' }}>{t.priority}</span></td>
-                <td>{t.relatedHref && t.relatedName ? <Link href={t.relatedHref}>{t.relatedName}</Link> : <span className="muted">—</span>}</td>
-                <td className="muted">{t.ownerName}</td>
-                <td>{t.status === 'open' ? <TaskDone taskId={t.id} title={t.title} /> : <span className="small muted">{t.outcome || 'Completed'}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+  if (mode === 'kanban') return <div className="lt-card">
+    <div className="lt-bar">{lead}</div>{message}
+    {rows.length === 0 ? nothing : <div className="kanban tk-board">{TASK_STATUSES.map(([key, label]) => { const items = rows.filter(r => r.taskStatus === key); return <section key={key} className={`kanban-col${over === key ? ' over' : ''}`} style={{ ['--stage' as string]: STAGE_COLOR[key] }} aria-label={`${label}, ${items.length} to-dos`}
+      onDragOver={e => { e.preventDefault(); setOver(key); }} onDragLeave={() => setOver(o => (o === key ? null : o))} onDrop={e => { e.preventDefault(); setOver(null); if (drag) move(drag, key); setDrag(null); }}>
+      <div className="row between"><strong>{label}</strong><span className="tag">{items.length}</span></div>
+      {items.map(t => <article key={t.id} className="kanban-card" draggable onDragStart={e => { setDrag(t.id); e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => { setDrag(null); setOver(null); }}>
+        <Link href={`/tasks/${t.id}`}>{t.title}</Link>
+        {t.relatedHref && t.relatedName && <Link href={t.relatedHref} className="tk-for">{t.relatedName}</Link>}
+        <div className="row between"><span className={`due-chip ${chipTone(t.bucket)}`}>{t.dueLabel}</span><Priority p={t.priority} /></div>
+        {showOwner && <span className="muted small">{t.ownerName}</span>}
+        <select aria-label={`Status of ${t.title}`} value={key} disabled={pending} onChange={e => move(t.id, e.target.value)}>{TASK_STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      </article>)}
+      {items.length === 0 && <span className="muted small">Nothing here</span>}
+    </section>; })}</div>}
+    {range && <div className="lt-foot"><span>{range}</span></div>}
+  </div>;
+
+  const picker = (label: string, options: readonly (readonly [string, string])[], use: (v: string) => void) => <select className="input sm" value="" disabled={pending} aria-label={label} onChange={e => { if (e.target.value) use(e.target.value); }}><option value="">{label}</option>{options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
+  const span = showOwner ? 7 : 6;
+  return <div className="lt-card">
+    {sel.size > 0 ? <div className="lt-bar bulk" role="region" aria-label="Change the chosen to-dos">
+      <strong>{sel.size} selected</strong>
+      {picker('Set status', TASK_STATUSES, v => run([...sel], { taskStatus: v }))}
+      {picker('Set priority', TASK_PRIORITIES, v => run([...sel], { priority: v }))}
+      {manager && picker('Give to', owners.map(o => [o.id, o.label] as const), v => run([...sel], { ownerId: v }))}
+      <button type="button" className="btn sm danger" disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} ${sel.size === 1 ? 'to-do' : 'to-dos'}? This cannot be undone.`)) run([...sel], { delete: true }); }}>Delete</button>
+      <button type="button" className="btn quiet sm push" onClick={() => setSel(new Set())}>Cancel</button>
+    </div> : <div className="lt-bar">{lead}</div>}
+    {message}
+    {rows.length === 0 ? nothing : <>
+      <div className="table-wrap" role="region" aria-label="To-dos" tabIndex={0}><table className="lt-table tk-table">
+        <thead><tr>
+          <th className="lt-chk" scope="col"><input type="checkbox" aria-label="Select all to-dos on this page" checked={all} onChange={() => setSel(all ? new Set() : new Set(rows.map(r => r.id)))} /></th>
+          <th scope="col">To-do</th><th scope="col">When</th><th scope="col">Priority</th><th scope="col">Status</th>{showOwner && <th scope="col">Owner</th>}<th scope="col"><span className="sr-only">Finish</span></th>
+        </tr></thead>
+        <tbody>{DUE_BUCKETS.map(([bucket, title]) => { const items = rows.filter(r => r.bucket === bucket); if (!items.length) return null; return <Fragment key={bucket}>
+          <tr className={`tk-group ${bucket}`}><th colSpan={span} scope="colgroup">{title}<span>{items.length}</span></th></tr>
+          {items.map(t => <tr key={t.id} className={sel.has(t.id) ? 'sel' : undefined}>
+            <td className="lt-chk"><input type="checkbox" aria-label={`Select ${t.title}`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /></td>
+            <td className="tk-what"><Link href={`/tasks/${t.id}`} className="lt-name">{t.title}</Link>{t.relatedHref && t.relatedName && <Link href={t.relatedHref} className="tk-for">{t.relatedName}</Link>}{t.tags.length > 0 && <span className="tags">{t.tags.slice(0, 2).map(x => <span key={x} className="tag-chip">{x}</span>)}</span>}</td>
+            <td><span className={`due-chip ${chipTone(t.bucket)}`}>{t.dueLabel}</span></td>
+            <td><Priority p={t.priority} /></td>
+            <td><select className="input lt-stage" aria-label={`Status of ${t.title}`} value={t.taskStatus} disabled={pending} onChange={e => move(t.id, e.target.value)}>{TASK_STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
+            {showOwner && <td>{t.ownerName}</td>}
+            <td className="tk-end">{t.status === 'open' ? <TaskDone taskId={t.id} title={t.title} compact /> : <span className="muted">{t.outcome || 'Done'}</span>}</td>
+          </tr>)}</Fragment>; })}</tbody>
+      </table></div>
+      <div className="lt-foot"><span>{range}</span>{footer}</div>
+    </>}
+  </div>;
 }

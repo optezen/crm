@@ -18,7 +18,7 @@ export async function saveReportAction(_: FormState, f: FormData): Promise<FormS
   const groupField = str(f, 'groupBy');
   const metricOp = str(f, 'metricOp') || 'count';
   const metricField = str(f, 'metricField') || undefined;
-  const dateField = str(f, 'dateField') || 'created_at';
+  const dateField = f.has('dateField') ? str(f, 'dateField') : 'created_at'; // blank: this kind of record has no date to filter on
   const range = str(f, 'range') || 'this_month';
   const isShared = f.get('isShared') === 'on';
 

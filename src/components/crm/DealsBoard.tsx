@@ -10,12 +10,13 @@ import { Dialog } from '../ui/Dialog';
 export interface DealRow { id: string; title: string; amount: number; currency: string; stage: string; win_probability: number; expected_close_date: string | null; lost_reason?: string | null }
 
 const DEAL_STAGES = ['Qualification', 'Discovery', 'Proposal', 'Negotiation', 'Closed Won', 'Closed Lost'];
-const TONE: Record<string, string> = { 'Closed Won': 'var(--green)', 'Closed Lost': 'var(--red)' };
+const TONE: Record<string, string> = { Qualification: 'var(--aqua)', Discovery: 'var(--sky)', Proposal: 'var(--blue)', Negotiation: 'var(--navy)', 'Closed Won': 'var(--green)', 'Closed Lost': 'var(--red)' };
 
 export function DealsBoard({ deals }: { deals: DealRow[] }) {
   const router = useRouter(); const [view, setView] = useState<'board' | 'list'>('board'); const [isPending, startTransition] = useTransition();
   const [lossPending, setLossPending] = useState<DealRow | null>(null); const [lossReason, setLossReason] = useState(''); const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState<string | null>(null); const [over, setOver] = useState<string | null>(null);
+  const sum = (list: DealRow[], m: Parameters<typeof forecastLabel>[1]) => { const t = forecastLabel(list, m); return t === '—' ? '0' : t; };
   const open = deals.filter(d => !d.stage.startsWith('Closed')), won = deals.filter(d => d.stage === 'Closed Won');
 
   function move(dealId: string, stage: string) {
@@ -34,15 +35,15 @@ export function DealsBoard({ deals }: { deals: DealRow[] }) {
   const stageSelect = (d: DealRow) => <select aria-label={`Move ${d.title}`} disabled={isPending} value={d.stage} onChange={e => move(d.id, e.target.value)}>{DEAL_STAGES.map(s => <option key={s}>{s}</option>)}</select>;
 
   return <div className="stack">
-    <div className="figures">
-      <div><span className="fl">Open pipeline</span><span className="fv">{forecastLabel(deals, 'pipeline')}</span><span className="fs">{open.length} open {open.length === 1 ? 'deal' : 'deals'}</span></div>
-      <div><span className="fl">Weighted forecast</span><span className="fv">{forecastLabel(deals, 'weighted')}</span><span className="fs">Open value adjusted for win probability</span></div>
-      <div><span className="fl">Won</span><span className="fv">{forecastLabel(deals, 'won')}</span><span className="fs">{won.length} closed {won.length === 1 ? 'deal' : 'deals'}</span></div>
+    <div className="lt-card deal-strip">
+      <dl><div><dt>Open deals</dt><dd>{sum(deals, 'pipeline')}<small>{open.length} {open.length === 1 ? 'deal' : 'deals'}</small></dd></div>
+        <div><dt>Likely to come in</dt><dd>{sum(deals, 'weighted')}<small>Open deals times their chance</small></dd></div>
+        <div><dt>Won</dt><dd>{sum(deals, 'won')}<small>{won.length} {won.length === 1 ? 'deal' : 'deals'}</small></dd></div></dl>
+      <div className="seg" role="group" aria-label="Deal view">{(['board', 'list'] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === 'board' ? 'Board' : 'List'}</button>)}</div>
     </div>
-    <div className="row between"><div className="seg" role="group" aria-label="Deal view">{(['board', 'list'] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === 'board' ? 'Board' : 'List'}</button>)}</div>
-      {error && !lossPending && <p className="err" role="alert">{error}</p>}</div>
+    {error && !lossPending && <p className="err" role="alert">{error}</p>}
 
-    {view === 'board' ? <div className="kanban">{DEAL_STAGES.map(st => { const col = deals.filter(d => d.stage === st); return <section key={st} className={`kanban-col${over === st ? ' over' : ''}`} style={{ ['--stage' as string]: TONE[st] }} aria-label={`${st}, ${col.length} deals`}
+    {view === 'board' ? <div className="kanban deal-board">{DEAL_STAGES.map(st => { const col = deals.filter(d => d.stage === st); return <section key={st} className={`kanban-col${over === st ? ' over' : ''}`} style={{ ['--stage' as string]: TONE[st] }} aria-label={`${st}, ${col.length} deals`}
       onDragOver={e => { e.preventDefault(); setOver(st); }} onDragLeave={() => setOver(o => (o === st ? null : o))} onDrop={e => { e.preventDefault(); setOver(null); if (drag) move(drag, st); setDrag(null); }}>
       <div className="row between"><strong>{st}</strong><span className="tag">{col.length}</span></div>
       {col.length > 0 && <span className="muted small num" style={{ padding: '0 2px' }}>{forecastLabel(col, 'total')}</span>}

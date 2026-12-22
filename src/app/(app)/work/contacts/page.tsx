@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { getCrmContext } from '../../../../lib/crm/context';
 import { listMembers } from '../../../../lib/crm/service';
 import { ContactsTable, type ContactRowView } from '../../../../components/crm/ContactsTable';
+import { ListFilters, ListFilterTools } from '../../../../components/crm/ListFilters';
 import { SavedViewsBar, type SavedViewItem } from '../../../../components/crm/SavedViewsBar';
-import { Icon } from '../../../../components/ui/Icon';
 import { Notice } from '../../../../components/ui/Notice';
 import { PageHeader } from '../../../../components/ui/PageHeader';
 
@@ -97,31 +97,26 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
   }));
 
   const presets = [
-    { label: 'All Contacts', href: '/work/contacts', active: view === 'all' && !q && !owner && !accountId && !tag && !source },
-    { label: 'My Contacts', href: href({ view: 'mine', page: '1' }), active: view === 'mine' },
-    { label: 'With Deals', href: href({ view: 'deals', page: '1' }), active: view === 'deals' },
-    { label: 'Paid Customers', href: href({ view: 'paid', page: '1' }), active: view === 'paid' },
-    { label: 'New This Week', href: href({ view: 'recent', page: '1' }), active: view === 'recent' },
+    { label: 'All contacts', href: '/work/contacts', active: view === 'all' },
+    { label: 'My contacts', href: href({ view: 'mine', page: '1' }), active: view === 'mine' },
+    { label: 'With deals', href: href({ view: 'deals', page: '1' }), active: view === 'deals' },
+    { label: 'Customers who paid', href: href({ view: 'paid', page: '1' }), active: view === 'paid' },
+    { label: 'New this week', href: href({ view: 'recent', page: '1' }), active: view === 'recent' },
   ];
 
   const startRow = total === 0 ? 0 : (page - 1) * PAGE + 1;
   const endRow = Math.min(total, page * PAGE);
-  const filterCount = [q, owner, accountId, tag, source].filter(Boolean).length;
 
   return (
     <div className="stack">
       <PageHeader
         title="Contacts"
-        badge={!error && <span className="muted">{total.toLocaleString()} {total === 1 ? 'contact' : 'contacts'}</span>}
+        badge={!error && <span className="muted">{total.toLocaleString('en-IN')} {total === 1 ? 'contact' : 'contacts'}</span>}
         actions={
-          <span className="row" style={{ gap: 8 }}>
-            {manager && (
-              <a className="btn" href={`/work/contacts/export${currentQuery ? `?${currentQuery}` : ''}`}>
-                <Icon name="download" size={15} />Export CSV
-              </a>
-            )}
-            <Link href="/work/contacts/new" className="btn primary">Create Contact</Link>
-          </span>
+          <>
+            {manager && <a className="btn" href={`/work/contacts/export${currentQuery ? `?${currentQuery}` : ''}`}>Export</a>}
+            <Link href="/work/contacts/new" className="btn primary">New contact</Link>
+          </>
         }
       />
 
@@ -138,63 +133,40 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
       {error ? (
         <Notice title="Contacts could not be loaded">
           {error.message.includes('crm_contact_list')
-            ? 'Database migration 0050_zoho_records_parity.sql is required for the upgraded Contacts view.'
+            ? 'The database needs an update first. Ask whoever looks after it to apply migration 0050.'
             : 'Refresh the page. If this continues, check your workspace access.'}
         </Notice>
       ) : (
-        <div className="lf-grid" style={{ display: 'grid', gridTemplateColumns: '250px minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
-          <aside className="card stack" style={{ padding: 14, gap: 12 }} aria-label="Filter contacts">
-            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <strong className="small">Filter Contacts by {filterCount > 0 && <span className="count">{filterCount}</span>}</strong>
-              {filterCount > 0 && <Link href="/work/contacts" className="small">Reset</Link>}
-            </div>
-            <form method="get" action="/work/contacts" className="stack" style={{ gap: 10 }}>
-              {view !== 'all' && <input type="hidden" name="view" value={view} />}
-              <label className="field small">
-                <span>Search</span>
-                <input className="input sm" name="q" defaultValue={q} placeholder="Name, title, account..." />
-              </label>
-              <label className="field small">
-                <span>Contact Owner</span>
-                <select className="input sm" name="owner" defaultValue={owner}>
-                  <option value="">Any owner</option>
-                  {members.map(m => <option key={m.userId} value={m.userId}>{m.email.split('@')[0]}</option>)}
-                </select>
-              </label>
-              <label className="field small">
-                <span>Account</span>
-                <select className="input sm" name="account" defaultValue={accountId}>
-                  <option value="">Any account</option>
-                  {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                </select>
-              </label>
-              <label className="field small">
-                <span>Tag</span>
-                <input className="input sm" name="tag" defaultValue={tag} placeholder="e.g. VIP" />
-              </label>
-              <label className="field small">
-                <span>Lead Source</span>
-                <input className="input sm" name="source" defaultValue={source} placeholder="e.g. Website" />
-              </label>
-              <button className="btn primary sm" type="submit">Apply filters</button>
-            </form>
-          </aside>
-
+        <ListFilters
+          what="contacts"
+          path="/work/contacts"
+          q={q}
+          placeholder="Search name, title or account"
+          keep={{ view: view === 'all' ? '' : view, sort: sortBy === 'name' ? 'name' : '', dir: dir === 'asc' ? 'asc' : '' }}
+          clearHref={href({ owner: null, account: null, tag: null, source: null, page: null })}
+          groups={[
+            { kind: 'select', name: 'owner', title: 'Owner', value: owner, options: [['', 'Anyone'], ...members.map(m => [m.userId, m.userId === ctx.userId ? 'Me' : m.email.split('@')[0]!] as [string, string])] },
+            { kind: 'select', name: 'account', title: 'Account', value: accountId, options: [['', 'Any account'], ...accounts.map(a => [a.id, a.name] as [string, string])] },
+            { kind: 'text', name: 'tag', title: 'Tag', value: tag, placeholder: 'For example VIP' },
+            { kind: 'text', name: 'source', title: 'Source', value: source, placeholder: 'For example Website' },
+          ]}
+        >
           <ContactsTable
             rows={rows}
             manager={manager}
+            lead={<ListFilterTools />}
             sort={{
               by: sortBy,
               dir,
               name: href({ sort: 'name', dir: sortBy === 'name' && dir === 'asc' ? 'desc' : 'asc', page: '1' }),
               created: href({ sort: 'created', dir: sortBy === 'created' && dir === 'desc' ? 'asc' : 'desc', page: '1' }),
             }}
-            range={total > 0 ? `${startRow}–${endRow} of ${total}` : undefined}
+            range={total > 0 ? `${startRow} to ${endRow} of ${total.toLocaleString('en-IN')}` : undefined}
             empty={
               <div className="empty-state">
-                <strong>No contacts match these filters</strong>
-                <p>Create a new contact or clear your active filters.</p>
-                <Link href="/work/contacts/new" className="btn primary">Create Contact</Link>
+                <strong>No contacts found</strong>
+                <p>Clear the filters, or add someone new.</p>
+                <Link href="/work/contacts" className="btn">Show all contacts</Link>
               </div>
             }
             footer={
@@ -207,7 +179,7 @@ export default async function ContactsPage({ searchParams }: { searchParams: Pro
               ) : null
             }
           />
-        </div>
+        </ListFilters>
       )}
     </div>
   );

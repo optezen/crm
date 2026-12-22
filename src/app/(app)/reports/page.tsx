@@ -4,11 +4,13 @@ import { supabaseServer } from '../../../lib/supabase/server';
 import { loadCatalog, runQuery } from '../../../lib/analytics/service';
 import { REPORTS, REPORT_GROUPS } from '../../../lib/analytics/reports';
 import { RANGES, type Op, type Query, type Range, type WidgetType } from '../../../lib/analytics/types';
-import { ActionForm } from '../../../components/ui/ActionForm';
-import { Card } from '../../../components/ui/Card';
+import { NewReport } from '../../../components/crm/NewReport';
+import { AutoForm } from '../../../components/ui/AutoForm';
+import { Icon } from '../../../components/ui/Icon';
+import { Menu } from '../../../components/ui/Menu';
 import { Chart, DataTable2 } from '../../../components/charts';
 import { PageHeader } from '../../../components/ui/PageHeader';
-import { deleteReportAction, saveReportAction, toggleReportFavoriteAction } from './actions';
+import { deleteReportAction, toggleReportFavoriteAction } from './actions';
 
 type SavedReportRow = {
   id: string;
@@ -23,18 +25,18 @@ type SavedReportRow = {
 };
 
 const CHART_TYPES: [WidgetType, string][] = [
-  ['bar', 'Bar Chart'],
-  ['line', 'Line Chart'],
-  ['pie', 'Pie Chart'],
+  ['bar', 'Bars'],
+  ['line', 'Line'],
+  ['pie', 'Pie'],
   ['funnel', 'Funnel'],
-  ['kpi', 'KPI'],
-  ['table', 'Tabular / Summary'],
+  ['kpi', 'One number'],
+  ['table', 'Table'],
 ];
 
 const FILTER_OPS: [Op, string][] = [
-  ['eq', 'equals'],
-  ['neq', 'not equal'],
-  ['gt', 'greater than'],
+  ['eq', 'is'],
+  ['neq', 'is not'],
+  ['gt', 'more than'],
   ['gte', 'at least'],
   ['lt', 'less than'],
   ['lte', 'at most'],
@@ -77,12 +79,44 @@ export default async function Reports({
   const search = (sp.q ?? '').trim().toLowerCase();
   const activeFolder = (sp.folder ?? '').trim();
 
-  const customFolders = [...new Set(savedReports.map(x => x.folder))];
-  const allFolders = [...REPORT_GROUPS, ...customFolders.filter(f => !(REPORT_GROUPS as readonly string[]).includes(f))];
+  const customFolders = [...new Set(savedReports.map(x => x.folder))].filter(f => !(REPORT_GROUPS as readonly string[]).includes(f));
 
   const activeCustom = sp.custom ? savedReports.find(x => x.id === sp.custom) ?? null : null;
-  const activeBuiltIn = !activeCustom ? (REPORTS.find(x => x.key === sp.r) ?? REPORTS[0]!) : null;
+  const activeBuiltIn = !activeCustom ? REPORTS.find(x => x.key === sp.r) ?? null : null;
 
+  // ----- the list of reports, by folder -----
+  if (!activeCustom && !activeBuiltIn) {
+    type Row = { key: string; href: string; name: string; text: string | null; folder: string; chart: WidgetType; fav: boolean | null; id: string | null };
+    const all: Row[] = [
+      ...savedReports.map(x => ({ key: x.id, href: `/reports?custom=${x.id}`, name: x.name, text: x.description, folder: x.folder, chart: x.chart_type, fav: x.is_favorite, id: x.id })),
+      ...REPORTS.map(x => ({ key: x.key, href: `/reports?r=${x.key}`, name: x.title, text: x.definition, folder: x.group, chart: x.chart as WidgetType, fav: null, id: null })),
+    ];
+    const inFolder = (f: string) => all.filter(x => !f || (f === 'favorites' ? x.fav : x.folder === f));
+    const rows = inFolder(activeFolder).filter(x => !search || x.name.toLowerCase().includes(search) || x.folder.toLowerCase().includes(search));
+    const folderHref = (f: string) => `/reports${f ? `?folder=${encodeURIComponent(f)}` : ''}`;
+    const folderLink = (f: string, label: string) => <Link key={f} href={folderHref(f)} aria-current={activeFolder === f ? 'page' : undefined}><span>{label}</span><small>{inFolder(f).length}</small></Link>;
+    return <div className="stack">
+      <PageHeader title="Reports" badge={<span className="muted">{all.length} reports</span>} actions={catalog && <NewReport sources={catalog.sources} charts={CHART_TYPES} folders={customFolders} canShare={manager} />} />
+      <div className="lib">
+        <nav className="card lib-folders" aria-label="Report folders">
+          {folderLink('', 'All reports')}{folderLink('favorites', 'Favourites')}
+          {customFolders.length > 0 && <><h2>Made by you</h2>{customFolders.map(f => folderLink(f, f))}</>}
+          <h2>Ready made</h2>{REPORT_GROUPS.map(g => folderLink(g, g))}
+        </nav>
+        <div className="lt-card">
+          <form className="lt-bar" action="/reports" role="search">{activeFolder && <input type="hidden" name="folder" value={activeFolder} />}
+            <strong>{activeFolder === 'favorites' ? 'Favourites' : activeFolder || 'All reports'}</strong><span className="push" />
+            <span className="lt-search"><Icon name="search" size={15} /><input className="input" type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search reports" aria-label="Search reports" /></span></form>
+          {rows.length === 0 ? <div className="empty-state"><strong>No reports here</strong><p>{activeFolder === 'favorites' ? 'Open one of your own reports and press the star to keep it here.' : 'Try another word or folder.'}</p></div>
+            : <div className="table-wrap" role="region" aria-label="Reports" tabIndex={0}><table className="lt-table lib-table"><thead><tr><th scope="col">Report</th><th scope="col">Folder</th><th scope="col">Shown as</th></tr></thead>
+              <tbody>{rows.map(x => <tr key={x.key}><td><span className="lib-name"><Icon name={x.chart === 'table' ? 'table' : 'chart'} size={17} /><span><Link href={x.href} className="lt-name">{x.name}</Link>{x.text && <small className="muted" title={x.text}>{x.text}</small>}</span>{x.fav && <Icon name="star" size={15} className="starred" />}</span></td>
+                <td>{x.folder}</td><td>{CHART_TYPES.find(([k]) => k === x.chart)?.[1]}</td></tr>)}</tbody></table></div>}
+        </div>
+      </div>
+    </div>;
+  }
+
+  // ----- one report, on its own page -----
   const baseQuery: Query = activeCustom ? structuredClone(activeCustom.query) : structuredClone(activeBuiltIn!.query);
   const range = RANGES.find(x => x.value === sp.range)?.value as Range | undefined;
   const chartOverride = CHART_TYPES.find(([k]) => k === sp.chart)?.[0];
@@ -105,202 +139,39 @@ export default async function Reports({
   const res = await runQuery(db, s.organizationId, runtimeQuery);
   const sourceMeta = catalog?.sources.find(src => src.source === runtimeQuery.source);
   const reportTitle = activeCustom ? activeCustom.name : activeBuiltIn!.title;
-  const reportDesc = activeCustom ? (activeCustom.description ?? `${activeCustom.folder} · Custom report`) : activeBuiltIn!.definition;
-
-  const filteredBuiltIns = REPORTS.filter(x =>
-    (!search || x.title.toLowerCase().includes(search) || x.group.toLowerCase().includes(search)) &&
-    (!activeFolder || activeFolder === 'favorites' ? activeFolder !== 'favorites' : x.group === activeFolder)
-  );
-  const filteredCustom = savedReports.filter(x =>
-    (!search || x.name.toLowerCase().includes(search) || x.folder.toLowerCase().includes(search)) &&
-    (!activeFolder || (activeFolder === 'favorites' ? x.is_favorite : x.folder === activeFolder))
-  );
+  const reportDesc = activeCustom ? (activeCustom.description ?? undefined) : activeBuiltIn!.definition;
 
   const canDeleteCustom = activeCustom && (activeCustom.created_by === s.userId || manager);
 
-  return (
-    <div className="stack">
-      <PageHeader
-        title="Reports"
-        badge={<span className="muted">{REPORTS.length + savedReports.length} reports</span>}
-        actions={
-          <form method="get" action="/reports" className="row" style={{ gap: 6 }}>
-            <input className="input sm" name="q" defaultValue={sp.q ?? ''} placeholder="Search all reports..." />
-            <select className="input sm" name="folder" defaultValue={activeFolder}>
-              <option value="">All Folders</option>
-              <option value="favorites">★ Favorites ({savedReports.filter(x => x.is_favorite).length})</option>
-              {allFolders.map(f => <option key={f} value={f}>{f}</option>)}
-            </select>
-            <button className="btn sm" type="submit">Go</button>
-          </form>
-        }
-      />
+  const both = res.ok && showDetails && chartType !== 'table' && chartType !== 'kpi';
+  const filterable = sourceMeta?.fields.filter(f => f.filterable) ?? [], filterOn = Boolean(filterField && filterOp && filterVal);
+  const folder = activeCustom ? activeCustom.folder : activeBuiltIn!.group;
 
-      <details className="card">
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>+ Create Custom Report</summary>
-        <div style={{ marginTop: 12 }}>
-          <ActionForm action={saveReportAction} submit="Save & Run Report">
-            <div className="grid2">
-              <label className="field"><span>Report name *</span><input className="input" name="name" required maxLength={100} placeholder="e.g. Leads by Stage This Month" /></label>
-              <label className="field"><span>Folder</span><input className="input" name="folder" defaultValue="Custom Reports" maxLength={60} /></label>
-              <label className="field">
-                <span>Data source</span>
-                <select className="input" name="source" defaultValue="leads">
-                  {(catalog?.sources ?? [{ source: 'leads', label: 'Leads' }, { source: 'tasks', label: 'Tasks' }]).map(src => (
-                    <option key={src.source} value={src.source}>{src.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>Chart / Layout</span>
-                <select className="input" name="chartType" defaultValue="bar">
-                  {CHART_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span>Group by field</span>
-                <input className="input" name="groupBy" defaultValue="stage" placeholder="e.g. stage, source, status, owner_id" />
-              </label>
-              <label className="field">
-                <span>Metric</span>
-                <select className="input" name="metricOp" defaultValue="count">
-                  <option value="count">Record Count</option>
-                  <option value="sum">Sum</option>
-                  <option value="avg">Average</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Period</span>
-                <select className="input" name="range" defaultValue="this_month">
-                  {RANGES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}
-                </select>
-              </label>
-              <label className="field"><span>Description</span><input className="input" name="description" maxLength={500} placeholder="Optional summary" /></label>
-            </div>
-            {manager && (
-              <label className="chk small">
-                <input type="checkbox" name="isShared" defaultChecked />
-                Share report with everyone in workspace
-              </label>
-            )}
-          </ActionForm>
-        </div>
-      </details>
-
-      <div className="reports">
-        <nav aria-label="Reports" className="sublist">
-          {filteredCustom.length > 0 && (
-            <div>
-              <h2>Custom Reports ({filteredCustom.length})</h2>
-              {filteredCustom.map(c => (
-                <Link key={c.id} href={`/reports?custom=${c.id}`} aria-current={activeCustom?.id === c.id ? 'page' : undefined}>
-                  {c.is_favorite ? '★ ' : ''}{c.name}
-                </Link>
-              ))}
-            </div>
-          )}
-          {REPORT_GROUPS.map(g => {
-            const items = filteredBuiltIns.filter(x => x.group === g);
-            if (!items.length) return null;
-            return (
-              <div key={g}>
-                <h2>{g}</h2>
-                {items.map(x => (
-                  <Link key={x.key} href={`/reports?r=${x.key}`} aria-current={activeBuiltIn?.key === x.key ? 'page' : undefined}>
-                    {x.title}
-                  </Link>
-                ))}
-              </div>
-            );
-          })}
-        </nav>
-
-        <Card
-          title={reportTitle}
-          description={reportDesc}
-          action={
-            <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {activeCustom && (
-                <form action={toggleReportFavoriteAction.bind(null, activeCustom.id)}>
-                  <button className="btn sm" type="submit" title="Toggle favorite">{activeCustom.is_favorite ? '★ Favorited' : '☆ Favorite'}</button>
-                </form>
-              )}
-              {canDeleteCustom && (
-                <form action={deleteReportAction.bind(null, activeCustom.id)}>
-                  <button className="btn sm" type="submit" style={{ color: 'var(--red)' }}>Delete</button>
-                </form>
-              )}
-              {res.ok && activeBuiltIn && (
-                <a className="btn primary sm" href={`/api/reports/export?r=${activeBuiltIn.key}${range ? `&range=${range}` : ''}`}>Export CSV</a>
-              )}
-            </span>
-          }
-        >
-          <div className="stack">
-            <form className="toolbar" action="/reports" style={{ flexWrap: 'wrap', gap: 8 }}>
-              {activeCustom ? <input type="hidden" name="custom" value={activeCustom.id} /> : <input type="hidden" name="r" value={activeBuiltIn!.key} />}
-              {baseQuery.date && (
-                <label className="row small" style={{ gap: 4, alignItems: 'center' }}>
-                  <span>Period</span>
-                  <select name="range" className="input sm" defaultValue={range ?? baseQuery.date.range}>
-                    {RANGES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className="row small" style={{ gap: 4, alignItems: 'center' }}>
-                <span>Chart</span>
-                <select name="chart" className="input sm" defaultValue={chartType}>
-                  {CHART_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                </select>
-              </label>
-              {sourceMeta && sourceMeta.fields.length > 0 && (
-                <>
-                  <select name="ff" className="input sm" aria-label="Filter field" defaultValue={filterField}>
-                    <option value="">Filter field…</option>
-                    {sourceMeta.fields.filter(f => f.filterable).map(f => <option key={f.field} value={f.field}>{f.label}</option>)}
-                  </select>
-                  <select name="fo" className="input sm" aria-label="Filter operator" defaultValue={filterOp ?? 'eq'}>
-                    {FILTER_OPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                  </select>
-                  <input name="fv" className="input sm" aria-label="Filter value" defaultValue={filterVal} placeholder="Value" style={{ width: 120 }} />
-                </>
-              )}
-              <button className="btn sm" type="submit">Apply</button>
-              <Link
-                className="btn quiet sm"
-                href={`/reports?${new URLSearchParams({
-                  ...(activeCustom ? { custom: activeCustom.id } : { r: activeBuiltIn!.key }),
-                  ...(range ? { range } : {}),
-                  ...(chartOverride ? { chart: chartOverride } : {}),
-                  details: showDetails ? '0' : '1',
-                }).toString()}`}
-              >
-                {showDetails ? 'Hide Details' : 'Show Details'}
-              </Link>
-            </form>
-
-            {res.ok ? (
-              <>
-                <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-                  <span>Total Rows: <strong>{res.result.row_count}</strong></span>
-                  <span>Time zone: {tz}</span>
-                </div>
-                <Chart
-                  type={chartType}
-                  result={res.result}
-                  funnelOrder={activeBuiltIn?.key === 'lead_funnel' ? s.config.pipeline.stages : undefined}
-                />
-                {showDetails && chartType !== 'table' && chartType !== 'kpi' && <DataTable2 result={res.result} />}
-                <p className="muted small">{res.result.definition.replaceAll(' · ', ', ')}.</p>
-              </>
-            ) : (
-              <p className={res.code === 'forbidden' ? 'muted' : 'err'} role="alert">
-                {res.code === 'forbidden' ? `Your role does not have access to this report. ${res.error}` : res.error}
-              </p>
-            )}
-          </div>
-        </Card>
-      </div>
+  return <div className="stack">
+    <PageHeader title={reportTitle} back={{ href: `/reports?folder=${encodeURIComponent(folder)}`, label: folder }} description={reportDesc} actions={<>
+      {activeCustom && <form action={toggleReportFavoriteAction.bind(null, activeCustom.id)}><button className="btn" type="submit" aria-pressed={activeCustom.is_favorite}><Icon name="star" size={16} className={activeCustom.is_favorite ? 'starred' : undefined} />{activeCustom.is_favorite ? 'Favourite' : 'Add to favourites'}</button></form>}
+      {canDeleteCustom && <Menu label="More" buttonClass="btn icon-only" summary={<Icon name="more" />}><form action={deleteReportAction.bind(null, activeCustom.id)}><button type="submit" className="danger">Delete this report</button></form></Menu>}
+      {res.ok && activeBuiltIn && <a className="btn primary" href={`/api/reports/export?r=${activeBuiltIn.key}${range ? `&range=${range}` : ''}`}>Export</a>}
+    </>} />
+    <div className="lt-card rp">
+      <AutoForm className="lt-bar" action="/reports" label="Change this report">
+        {activeCustom ? <input type="hidden" name="custom" value={activeCustom.id} /> : <input type="hidden" name="r" value={activeBuiltIn!.key} />}
+        {baseQuery.date && <label className="rp-pick"><span>Period</span><select name="range" data-auto className="input" defaultValue={range ?? baseQuery.date.range}>{RANGES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></label>}
+        <label className="rp-pick"><span>Shown as</span><select name="chart" data-auto className="input" defaultValue={chartType}>{CHART_TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        {filterable.length > 0 && <Menu panel align="left" buttonClass={`btn${filterOn ? ' on' : ''}`} summary={<><Icon name="filter" size={15} />Filter{filterOn && <span className="count">1</span>}</>}>
+          <div className="stack rp-filter">
+            <div className="field"><label htmlFor="rf-f">Only show rows where</label><select id="rf-f" name="ff" className="input" defaultValue={filterField}><option value="">Choose a field</option>{filterable.map(f => <option key={f.field} value={f.field}>{f.label}</option>)}</select></div>
+            <select name="fo" className="input" aria-label="How to compare" defaultValue={filterOp ?? 'eq'}>{FILTER_OPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <input name="fv" className="input" aria-label="Value" defaultValue={filterVal} placeholder="Value" />
+            <button className="btn primary sm" type="submit">Use filter</button></div></Menu>}
+        {filterOn && <Link className="small" href={`/reports?${new URLSearchParams({ ...(activeCustom ? { custom: activeCustom.id } : { r: activeBuiltIn!.key }), ...(range ? { range } : {}), ...(chartOverride ? { chart: chartOverride } : {}) })}`}>Remove filter</Link>}
+        {res.ok && <span className="push muted small">{res.result.row_count} {res.result.row_count === 1 ? 'row' : 'rows'}</span>}
+      </AutoForm>
+      {res.ok ? <div className={`rp-body${both ? ' two' : ''}`}>
+        <div className="rp-chart"><Chart type={chartType} result={res.result} funnelOrder={activeBuiltIn?.key === 'lead_funnel' ? s.config.pipeline.stages : undefined} /></div>
+        {both && <DataTable2 result={res.result} />}
+      </div> : <p className={`rp-msg ${res.code === 'forbidden' ? 'muted' : 'err'}`} role="alert">{res.code === 'forbidden' ? `Your role does not have access to this report. ${res.error}` : res.error}</p>}
+      {res.ok && <div className="lt-foot"><span>{res.result.definition.replaceAll(' · ', ', ')}. Times in {tz}.</span></div>}
     </div>
-  );
+  </div>;
 }

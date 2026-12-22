@@ -6,6 +6,9 @@ import { listDashboards, loadCatalog, loadDashboard, runQuery } from '../../../.
 import { RANGES, type Range, type Widget } from '../../../../lib/analytics/types';
 import { Chart } from '../../../../components/charts';
 import { DashboardEditor } from '../../../../components/DashboardEditor';
+import { AutoForm } from '../../../../components/ui/AutoForm';
+import { Icon } from '../../../../components/ui/Icon';
+import { Menu } from '../../../../components/ui/Menu';
 import { Card } from '../../../../components/ui/Card';
 import { Notice } from '../../../../components/ui/Notice';
 import { PageHeader } from '../../../../components/ui/PageHeader';
@@ -81,89 +84,33 @@ export default async function DashboardPage({
     })
   );
 
+  const items = d.widgets.map((w, i) => ({ w, r: results[i]!, key: w.id ?? String(i) }));
+  const numbers = items.filter(x => x.w.type === 'kpi'), charts = items.filter(x => x.w.type !== 'kpi').map(x => ({ ...x, span: Math.min(12, x.w.w) }));
+  // the numbers sit in their own row, so the last chart in each row grows to fill the space they left
+  for (let i = 0, used = 0; i < charts.length; i++) { used += charts[i]!.span; const next = charts[i + 1]; if (!next || used + next.span > 12) { charts[i]!.span += 12 - used; used = 0; } }
+  const problem = (r: Extract<(typeof results)[number], { ok: false }>) => <p className={r.code === 'forbidden' ? 'muted' : 'err'} role={r.code === 'forbidden' ? 'status' : 'alert'}>{r.code === 'forbidden' ? `You do not have access to this data. ${r.error}` : r.error}</p>;
+  const save = (w: Widget) => w.id && <a className="ic" href={`/api/reports/export?widget=${w.id}`} title="Export" aria-label={`Export ${w.title}`}><Icon name="download" size={16} /></a>;
+
   return (
     <div className="stack">
-      <PageHeader
-        title={d.name}
-        back={{ href: '/dashboards', label: 'Dashboards' }}
-        description={d.description || undefined}
-        badge={<span className="badge">{d.visibility === 'organization' ? 'Shared' : 'Only me'}</span>}
-        actions={
-          <span className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <form method="get" action={`/dashboards/${id}`} className="row" style={{ gap: 6 }}>
-              <select name="range" className="input sm" aria-label="Global period filter" defaultValue={globalRange ?? ''}>
-                <option value="">Default period</option>
-                {RANGES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}
-              </select>
-              <button className="btn sm" type="submit">Apply</button>
-            </form>
-            <Link className="btn sm" href={`/dashboards/${id}${globalRange ? `?range=${globalRange}` : ''}`}>Refresh</Link>
-            {canEdit && <Link className="btn primary sm" href={`/dashboards/${id}?edit=1`}>Edit / Add Component</Link>}
-          </span>
-        }
-      />
+      <PageHeader title={d.name} back={{ href: '/dashboards', label: 'Dashboards' }} description={d.description || undefined} actions={<>
+        {allDashboards.length > 1 && <Menu label="Open another dashboard" summary={<>Switch<Icon name="down" size={15} /></>}>{allDashboards.map(x => <Link key={x.id} href={`/dashboards/${x.id}`} aria-current={x.id === id ? 'page' : undefined}>{x.name}</Link>)}</Menu>}
+        <AutoForm action={`/dashboards/${id}`} label="Period"><select name="range" data-auto className="input" aria-label="Period for every chart" defaultValue={globalRange ?? ''}><option value="">Usual periods</option>{RANGES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></AutoForm>
+        {canEdit && <Link className="btn primary" href={`/dashboards/${id}?edit=1`}>Edit</Link>}
+      </>} />
 
-      {allDashboards.length > 1 && (
-        <nav className="tabs" aria-label="Switch dashboard">
-          {allDashboards.map(item => (
-            <Link key={item.id} href={`/dashboards/${item.id}`} aria-current={item.id === id ? 'page' : undefined}>
-              {item.name}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {d.widgets.length === 0 && <Notice title="This dashboard is empty">{canEdit ? 'Press Edit to add your first number or chart.' : 'Its owner has not added anything yet.'}</Notice>}
 
-      {d.widgets.length === 0 && (
-        <Notice title="This dashboard is empty">{canEdit ? 'Click Edit / Add Component to add widgets.' : 'Its owner has not added widgets yet.'}</Notice>
-      )}
+      {numbers.length > 0 && <div className="kpis">{numbers.map(({ w, r, key }) => {
+        const target = typeof w.options?.target === 'number' && w.options.target > 0 ? w.options.target : null, raw = r.ok ? r.result.rows[0]?.value : null, value = raw === null || raw === undefined ? null : Number(raw);
+        const pct = target !== null && value !== null ? Math.max(0, Math.round((value / target) * 100)) : null;
+        return <section key={key} className="kpi-tile" aria-label={w.title}><h2>{w.title}</h2>{r.ok ? <><strong>{value === null ? 'No data' : value.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</strong>
+          {pct !== null && <><div className={`meter${pct >= 100 ? ' full' : ''}`} role="img" aria-label={`${pct}% of the target`}><i style={{ width: `${Math.min(100, pct)}%` }} /></div><small>{pct}% of {target!.toLocaleString('en-IN')}</small></>}</> : problem(r)}{save(w)}</section>; })}</div>}
 
-      <div className="dash">
-        {d.widgets.map((w, i) => {
-          const r = results[i]!;
-          const targetVal = typeof w.options?.target === 'number' ? w.options.target : null;
-          const kpiVal = r.ok && w.type === 'kpi' && r.result.rows[0] ? Number(r.result.rows[0].value ?? 0) : null;
-          const pct = targetVal && kpiVal !== null && targetVal > 0 ? Math.min(100, Math.round((kpiVal / targetVal) * 100)) : null;
-
-          return (
-            <div key={w.id ?? i} style={{ gridColumn: `span ${Math.min(12, w.w)}` }}>
-              <Card
-                title={w.title}
-                action={
-                  r.ok && w.id ? (
-                    <a className="btn quiet sm" href={`/api/reports/export?widget=${w.id}`} title="Export widget CSV">CSV</a>
-                  ) : undefined
-                }
-              >
-                {r.ok ? (
-                  <>
-                    <Chart
-                      type={w.type}
-                      result={r.result}
-                      funnelOrder={w.type === 'funnel' && w.query.source === 'leads' && w.query.group_by?.[0]?.field === 'stage' ? s.config.pipeline.stages : undefined}
-                    />
-                    {pct !== null && (
-                      <div className="stack" style={{ gap: 4, marginTop: 8 }}>
-                        <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-                          <span>Target: {targetVal!.toLocaleString()}</span>
-                          <strong>{pct}% achieved</strong>
-                        </div>
-                        <div style={{ height: 8, borderRadius: 99, background: 'var(--sunken)', overflow: 'hidden' }}>
-                          <div style={{ width: `${pct}%`, height: '100%', background: pct >= 100 ? 'var(--good)' : 'var(--accent)' }} />
-                        </div>
-                      </div>
-                    )}
-                    {r.result.truncated && <p className="muted small">Showing the first {r.result.row_count} rows.</p>}
-                  </>
-                ) : (
-                  <p className={r.code === 'forbidden' ? 'muted' : 'err'} role={r.code === 'forbidden' ? 'status' : 'alert'}>
-                    {r.code === 'forbidden' ? `You do not have access to this data. ${r.error}` : r.error}
-                  </p>
-                )}
-              </Card>
-            </div>
-          );
-        })}
-      </div>
+      {charts.length > 0 && <div className="dash">{charts.map(({ w, r, key, span }) => <div key={key} style={{ gridColumn: `span ${span}` }}>
+        <Card title={w.title} action={r.ok ? save(w) : undefined}>{r.ok ? <>
+          <Chart type={w.type} result={r.result} funnelOrder={w.type === 'funnel' && w.query.source === 'leads' && w.query.group_by?.[0]?.field === 'stage' ? s.config.pipeline.stages : undefined} />
+          {r.result.truncated && <p className="muted small">Showing the first {r.result.row_count} rows.</p>}</> : problem(r)}</Card></div>)}</div>}
     </div>
   );
 }

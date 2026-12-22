@@ -1,7 +1,7 @@
-import Link from 'next/link';
 import { getCrmContext } from '../../../../../lib/crm/context';
 import { listMembers } from '../../../../../lib/crm/service';
 import { ActionForm } from '../../../../../components/ui/ActionForm';
+import { Field } from '../../../../../components/ui/Field';
 import { PageHeader } from '../../../../../components/ui/PageHeader';
 import { createContactAction } from '../actions';
 
@@ -17,39 +17,33 @@ export default async function NewContactPage() {
   const manager = ctx.role !== 'employee';
 
   return (
-    <div className="stack" style={{ maxWidth: 760 }}>
-      <PageHeader title="Create Contact" actions={<Link href="/work/contacts" className="btn">Back to Contacts</Link>} />
-      <div className="card">
-        <ActionForm action={createContactAction} submit="Create contact">
-          <div className="grid2">
-            <label className="field"><span>Full name *</span><input className="input" name="fullName" required maxLength={120} placeholder="e.g. Asha Rao" /></label>
-            <label className="field"><span>Title / Role</span><input className="input" name="title" maxLength={120} placeholder="e.g. Operations Director" /></label>
-            <label className="field"><span>Phone</span><input className="input" name="phone" type="tel" maxLength={30} placeholder="+91 98765 43210" /></label>
-            <label className="field"><span>Secondary phone</span><input className="input" name="secondaryPhone" type="tel" maxLength={30} /></label>
-            <label className="field"><span>Email</span><input className="input" name="email" type="email" maxLength={160} placeholder="asha@company.com" /></label>
-            <label className="field">
-              <span>Account</span>
-              <select className="input" name="accountId" defaultValue="">
-                <option value="">None</option>
-                {accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </label>
-            <label className="field"><span>Lead source</span><input className="input" name="leadSource" maxLength={60} placeholder="e.g. Website, Referral, WhatsApp" /></label>
-            {manager && (
-              <label className="field">
-                <span>Contact owner</span>
-                <select className="input" name="ownerId" defaultValue={ctx.userId}>
-                  {members.map(m => <option key={m.userId} value={m.userId}>{m.email.split('@')[0]}</option>)}
-                </select>
-              </label>
-            )}
-            <label className="field"><span>Mailing city</span><input className="input" name="mailingCity" maxLength={120} /></label>
-            <label className="field"><span>Mailing country</span><input className="input" name="mailingCountry" maxLength={120} /></label>
+    <div className="stack">
+      <PageHeader title="New contact" back={{ href: '/work/contacts', label: 'Contacts' }} />
+      <section className="card form-page">
+        <ActionForm action={createContactAction} submit="Save contact">
+          <h2>Who is it?</h2>
+          <div className="form-grid">
+            <Field id="fullName" name="fullName" label="Full name" required maxLength={120} />
+            <Field id="phone" name="phone" type="tel" label="Phone" maxLength={30} />
+            <Field id="email" name="email" type="email" label="Email" maxLength={160} />
+            <div className="field"><label htmlFor="accountId">Account</label><select id="accountId" className="input" name="accountId" defaultValue=""><option value="">No account</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
+            {manager && <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" className="input" name="ownerId" defaultValue={ctx.userId}>{members.map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>}
           </div>
-          <label className="field"><span>Tags (comma separated)</span><input className="input" name="tags" placeholder="VIP, Paid, Repeat" /></label>
-          <label className="field"><span>Notes</span><textarea className="input" name="notes" rows={3} maxLength={4000} /></label>
+          <details className="ld-more"><summary>Add more details</summary>
+            <div className="stack">
+              <div className="form-grid">
+                <Field id="title" name="title" label="Job title" maxLength={120} />
+                <Field id="secondaryPhone" name="secondaryPhone" type="tel" label="Second phone" maxLength={30} />
+                <Field id="leadSource" name="leadSource" label="Source" maxLength={60} placeholder="For example Website" />
+                <Field id="mailingCity" name="mailingCity" label="City" maxLength={120} />
+                <Field id="mailingCountry" name="mailingCountry" label="Country" maxLength={120} />
+                <Field id="tags" name="tags" label="Tags, separated by commas" />
+              </div>
+              <div className="field"><label htmlFor="notes">Notes</label><textarea id="notes" className="input" name="notes" rows={3} maxLength={4000} /></div>
+            </div>
+          </details>
         </ActionForm>
-      </div>
+      </section>
     </div>
   );
 }

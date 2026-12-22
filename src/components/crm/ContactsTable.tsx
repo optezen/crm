@@ -37,7 +37,7 @@ const COLS = [
   ['created', 'Created'],
 ] as const;
 
-const DEFAULT_COLS = ['account', 'tags', 'owner', 'deals', 'won', 'created'];
+const DEFAULT_COLS = ['account', 'owner', 'tags', 'deals'];
 const wa = (p: string) => `https://wa.me/${p.replace(/\D/g, '')}`;
 
 export function ContactsTable({
@@ -98,8 +98,8 @@ export function ContactsTable({
       case 'owner': return r.owner;
       case 'source': return r.source || null;
       case 'location': return [r.city, r.country].filter(Boolean).join(', ') || null;
-      case 'deals': return r.dealCount || 0;
-      case 'won': return r.wonAmount > 0 ? r.wonAmount.toLocaleString() : '—';
+      case 'deals': return r.dealCount || null;
+      case 'won': return r.wonAmount > 0 ? r.wonAmount.toLocaleString('en-IN') : null;
       case 'created': return r.created;
       default: return null;
     }
@@ -116,7 +116,7 @@ export function ContactsTable({
             <button type="button" className="btn quiet sm" disabled={pending || !tag.trim()} onClick={() => { if (tag.trim()) { run([...sel], { removeTag: tag }); setTag(''); } }}>Remove tag</button>
           </form>
           {manager && (
-            <button className="btn sm" style={{ color: 'var(--red)' }} disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} contact(s)? Contacts linked to leads or deals will be skipped.`)) run([...sel], { delete: true }); }}>
+            <button className="btn sm danger" disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} contacts? Contacts linked to leads or deals will be skipped.`)) run([...sel], { delete: true }); }}>
               Delete
             </button>
           )}

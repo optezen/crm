@@ -6,6 +6,10 @@ import { ActionForm } from '../../../components/ui/ActionForm';
 import { Notice } from '../../../components/ui/Notice';
 import { PageHeader } from '../../../components/ui/PageHeader';
 import { SavedViewsBar, type SavedViewItem } from '../../../components/crm/SavedViewsBar';
+import { ListFilters, ListFilterTools } from '../../../components/crm/ListFilters';
+import { Field } from '../../../components/ui/Field';
+import { FormDialog } from '../../../components/ui/FormDialog';
+import { TASK_PRIORITIES, TASK_REPEATS, TASK_STATUSES, dueBucket, taskStatusOf } from '../../../lib/crm/task-labels';
 import { TasksBoard, type TaskRowView } from '../../../components/crm/TasksBoard';
 import { createTaskV2Action } from './actions';
 
@@ -69,9 +73,9 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
 
   if (error) {
     return (
-      <Notice title="Tasks could not be loaded">
+      <Notice title="To-dos could not be loaded">
         {error.message.includes('priority') || error.message.includes('task_status')
-          ? 'Database migration 0050_zoho_records_parity.sql is required for the upgraded Tasks view.'
+          ? 'The database needs an update first. Ask whoever looks after it to apply migration 0050.'
           : 'Please try again.'}
       </Notice>
     );
@@ -105,9 +109,9 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
       title: t.title,
       dueDate: t.due_date,
       dueLabel: fmt(t.due_date),
-      late: t.status === 'open' && t.due_date < today,
+      bucket: dueBucket(t.due_date, today, t.status === 'done'),
       status: t.status,
-      taskStatus: t.task_status ?? (t.status === 'done' ? 'completed' : 'not_started'),
+      taskStatus: taskStatusOf(t),
       priority: t.priority ?? 'normal',
       outcome: t.outcome,
       ownerName: ownerMap.get(t.owner_id) ?? 'Member',
@@ -139,182 +143,64 @@ export default async function Tasks({ searchParams }: { searchParams: Promise<{ 
     { label: 'To do', href: link({ view: 'open', page: '1' }), active: view === 'open' },
     { label: 'Today', href: link({ view: 'today', page: '1' }), active: view === 'today' },
     { label: 'Late', href: link({ view: 'overdue', page: '1' }), active: view === 'overdue' },
-    { label: 'High Priority', href: link({ view: 'high', page: '1' }), active: view === 'high' },
+    { label: 'Important', href: link({ view: 'high', page: '1' }), active: view === 'high' },
     { label: 'Done', href: link({ view: 'done', page: '1' }), active: view === 'done' },
-    { label: 'All Tasks', href: link({ view: 'all', page: '1' }), active: view === 'all' },
+    { label: 'All', href: link({ view: 'all', page: '1' }), active: view === 'all' },
   ];
 
-  const filterCount = [q, priority, taskStatus, ownerFilter, dueFrom, dueTo].filter(Boolean).length;
+
+  const who = (m: (typeof members)[number]) => m.userId === ctx.userId ? 'Me' : m.email.split('@')[0]!;
+  const noun = total === 1 ? 'to-do' : 'to-dos';
 
   return (
     <div className="stack">
-      <PageHeader
-        title="Tasks"
-        badge={<span className="muted">{total.toLocaleString()} {view === 'done' ? 'completed' : view === 'overdue' ? 'late' : view === 'today' ? 'for today' : 'tasks'}</span>}
-        actions={
-          <span className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <nav className="seg" aria-label="View mode">
-              <Link href={link({ mode: 'list', page: '1' })} aria-current={mode === 'list' ? 'page' : undefined}>List</Link>
-              <Link href={link({ mode: 'kanban', page: '1' })} aria-current={mode === 'kanban' ? 'page' : undefined}>Kanban</Link>
-            </nav>
-            {manager && (
-              <nav className="seg" aria-label="Whose to-dos">
-                <Link href={link({ scope: 'mine', page: '1' })} aria-current={scope === 'mine' ? 'page' : undefined}>Mine</Link>
-                <Link href={link({ scope: 'all', page: '1' })} aria-current={scope === 'all' ? 'page' : undefined}>Everyone</Link>
-              </nav>
-            )}
-          </span>
-        }
-      />
-
-      <details className="card">
-        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>+ Create Task</summary>
-        <div style={{ marginTop: 12 }}>
-          <ActionForm action={createTaskV2Action} submit="Create Task" resetOnSuccess>
-            <div className="grid2">
-              <label className="field"><span>Subject *</span><input className="input" name="title" required maxLength={200} placeholder="e.g. Call back about proposal" /></label>
-              <label className="field"><span>Due date *</span><input className="input" name="dueDate" type="date" defaultValue={today} required /></label>
-              <label className="field">
-                <span>Priority</span>
-                <select className="input" name="priority" defaultValue="normal">
-                  <option value="highest">Highest</option>
-                  <option value="high">High</option>
-                  <option value="normal">Normal</option>
-                  <option value="low">Low</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Status</span>
-                <select className="input" name="taskStatus" defaultValue="not_started">
-                  <option value="not_started">Not Started</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="waiting">Waiting</option>
-                  <option value="deferred">Deferred</option>
-                </select>
-              </label>
-              <label className="field">
-                <span>Related Lead (optional)</span>
-                <select className="input" name="leadId" defaultValue="">
-                  <option value="">None</option>
-                  {recentLeads.map(l => <option key={l.id} value={l.id}>{l.full_name}</option>)}
-                </select>
-              </label>
-              <label className="field">
-                <span>Related Contact (optional)</span>
-                <select className="input" name="contactId" defaultValue="">
-                  <option value="">None</option>
-                  {recentContacts.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-                </select>
-              </label>
-              {manager && (
-                <label className="field">
-                  <span>Task Owner</span>
-                  <select className="input" name="ownerId" defaultValue={ctx.userId}>
-                    {members.map(m => <option key={m.userId} value={m.userId}>{m.email.split('@')[0]}</option>)}
-                  </select>
-                </label>
-              )}
-              <label className="field">
-                <span>Repeat</span>
-                <select className="input" name="repeatRule" defaultValue="">
-                  <option value="">Does not repeat</option>
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="monthly">Monthly</option>
-                </select>
-              </label>
+      <PageHeader title="To-do" badge={<span className="muted">{total.toLocaleString('en-IN')} {noun}</span>} actions={<>
+        {manager && <nav className="seg" aria-label="Whose to-dos">
+          <Link href={link({ scope: 'mine', page: '1' })} aria-current={scope === 'mine' ? 'page' : undefined}>Mine</Link>
+          <Link href={link({ scope: 'all', page: '1' })} aria-current={scope === 'all' ? 'page' : undefined}>Everyone</Link>
+        </nav>}
+        <nav className="seg" aria-label="List or board">
+          <Link href={link({ mode: 'list', page: '1' })} aria-current={mode === 'list' ? 'page' : undefined}>List</Link>
+          <Link href={link({ mode: 'kanban', page: '1' })} aria-current={mode === 'kanban' ? 'page' : undefined}>Board</Link>
+        </nav>
+        <FormDialog label="New to-do" title="New to-do">
+          <ActionForm action={createTaskV2Action} submit="Add to-do" resetOnSuccess>
+            <Field id="t-title" name="title" label="What to do" required maxLength={200} />
+            <div className="form-grid">
+              <Field id="t-due" name="dueDate" type="date" label="When" required defaultValue={today} />
+              <div className="field"><label htmlFor="t-priority">Priority</label><select id="t-priority" className="input" name="priority" defaultValue="normal">{TASK_PRIORITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+              <div className="field"><label htmlFor="t-lead">For which lead?</label><select id="t-lead" className="input" name="leadId" defaultValue=""><option value="">None</option>{recentLeads.map(l => <option key={l.id} value={l.id}>{l.full_name}</option>)}</select></div>
+              {manager && <div className="field"><label htmlFor="t-owner">Who will do it?</label><select id="t-owner" className="input" name="ownerId" defaultValue={ctx.userId}>{members.map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>}
             </div>
-            <label className="field"><span>Tags (comma separated)</span><input className="input" name="tags" placeholder="Follow-up, Urgent" /></label>
-            <label className="field"><span>Description</span><textarea className="input" name="description" rows={2} maxLength={4000} /></label>
+            <details className="ld-more"><summary>More options</summary><div className="stack">
+              <div className="form-grid">
+                <div className="field"><label htmlFor="t-contact">For which contact?</label><select id="t-contact" className="input" name="contactId" defaultValue=""><option value="">None</option>{recentContacts.map(c => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></div>
+                <div className="field"><label htmlFor="t-repeat">Repeat</label><select id="t-repeat" className="input" name="repeatRule" defaultValue="">{TASK_REPEATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                <div className="field"><label htmlFor="t-status">Status</label><select id="t-status" className="input" name="taskStatus" defaultValue="not_started">{TASK_STATUSES.filter(([k]) => k !== 'completed').map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                <Field id="t-tags" name="tags" label="Tags, separated by commas" />
+              </div>
+              <div className="field"><label htmlFor="t-desc">Notes</label><textarea id="t-desc" className="input" name="description" rows={2} maxLength={4000} /></div>
+            </div></details>
           </ActionForm>
-        </div>
-      </details>
+        </FormDialog>
+      </>} />
 
-      <SavedViewsBar
-        module="tasks"
-        basePath="/tasks"
-        presets={presets}
-        customViews={customViews}
-        currentQuery={currentQuery}
-        currentUserId={ctx.userId}
-        manager={manager}
-      />
+      <SavedViewsBar module="tasks" basePath="/tasks" presets={presets} customViews={customViews} currentQuery={currentQuery} currentUserId={ctx.userId} manager={manager} />
 
-      <div className="lf-grid" style={{ display: 'grid', gridTemplateColumns: '240px minmax(0, 1fr)', gap: 14, alignItems: 'start' }}>
-        <aside className="card stack" style={{ padding: 14, gap: 10 }} aria-label="Filter tasks">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <strong className="small">Filter Tasks by {filterCount > 0 && <span className="count">{filterCount}</span>}</strong>
-            {filterCount > 0 && <Link href="/tasks" className="small">Reset</Link>}
-          </div>
-          <form method="get" action="/tasks" className="stack" style={{ gap: 10 }}>
-            <input type="hidden" name="view" value={view} />
-            {scope === 'all' && <input type="hidden" name="scope" value="all" />}
-            {mode === 'kanban' && <input type="hidden" name="mode" value="kanban" />}
-            <label className="field small">
-              <span>Subject</span>
-              <input className="input sm" name="q" defaultValue={q} placeholder="Search tasks..." />
-            </label>
-            <label className="field small">
-              <span>Priority</span>
-              <select className="input sm" name="priority" defaultValue={priority}>
-                <option value="">Any priority</option>
-                <option value="highest">Highest</option>
-                <option value="high">High</option>
-                <option value="normal">Normal</option>
-                <option value="low">Low</option>
-              </select>
-            </label>
-            <label className="field small">
-              <span>Status</span>
-              <select className="input sm" name="taskStatus" defaultValue={taskStatus}>
-                <option value="">Any status</option>
-                <option value="not_started">Not Started</option>
-                <option value="in_progress">In Progress</option>
-                <option value="waiting">Waiting</option>
-                <option value="deferred">Deferred</option>
-                <option value="completed">Completed</option>
-              </select>
-            </label>
-            {manager && (
-              <label className="field small">
-                <span>Owner</span>
-                <select className="input sm" name="owner" defaultValue={ownerFilter}>
-                  <option value="">Any owner</option>
-                  {members.map(m => <option key={m.userId} value={m.userId}>{m.email.split('@')[0]}</option>)}
-                </select>
-              </label>
-            )}
-            <label className="field small"><span>Due from</span><input className="input sm" type="date" name="dueFrom" defaultValue={dueFrom} /></label>
-            <label className="field small"><span>Due to</span><input className="input sm" type="date" name="dueTo" defaultValue={dueTo} /></label>
-            <button className="btn primary sm" type="submit">Apply filters</button>
-          </form>
-        </aside>
-
-        <div className="stack">
-          {rows.length === 0 ? (
-            <div className="card empty-state">
-              <strong>No tasks match these filters</strong>
-              <p>Use “+ Create Task” above to add a follow-up task.</p>
-            </div>
-          ) : (
-            <TasksBoard
-              rows={rows}
-              mode={mode}
-              manager={manager}
-              owners={members.map(m => ({ id: m.userId, label: m.email.split('@')[0] }))}
-            />
-          )}
-          {mode === 'list' && pages > 1 && (
-            <nav className="pager" aria-label="Pages">
-              <span>Page {page} of {pages}</span>
-              <span className="row">
-                <Link className="btn" aria-disabled={page <= 1} href={link({ page: String(Math.max(1, page - 1)) })}>Previous</Link>
-                <Link className="btn" aria-disabled={page >= pages} href={link({ page: String(Math.min(pages, page + 1)) })}>Next</Link>
-              </span>
-            </nav>
-          )}
-        </div>
-      </div>
+      <ListFilters what="to-dos" path="/tasks" q={q} placeholder="Search to-dos" startClosed
+        keep={{ view, scope: scope === 'all' ? 'all' : '', mode: mode === 'kanban' ? 'kanban' : '' }}
+        clearHref={link({ priority: null, taskStatus: null, owner: null, dueFrom: null, dueTo: null, page: null })}
+        groups={[
+          { kind: 'pick', name: 'priority', title: 'Priority', value: priority, options: [['', 'Any'], ...TASK_PRIORITIES.map(([k, l]) => [k, l] as [string, string])] },
+          { kind: 'pick', name: 'taskStatus', title: 'Status', value: taskStatus, options: [['', 'Any'], ...TASK_STATUSES.map(([k, l]) => [k, l] as [string, string])] },
+          ...(manager ? [{ kind: 'select' as const, name: 'owner', title: 'Owner', value: ownerFilter, options: [['', 'Anyone'], ...members.map(m => [m.userId, who(m)])] as [string, string][] }] : []),
+          { kind: 'dates', title: 'When', from: 'dueFrom', to: 'dueTo', a: dueFrom, b: dueTo },
+        ]}>
+        <TasksBoard rows={rows} mode={mode} manager={manager} showOwner={scope === 'all'} owners={members.map(m => ({ id: m.userId, label: who(m) }))}
+          lead={<ListFilterTools />}
+          range={mode === 'kanban' ? (total > rows.length ? `Showing the first ${rows.length} of ${total.toLocaleString('en-IN')}` : '') : total > 0 ? `Showing ${(page - 1) * PAGE + 1} to ${Math.min(total, page * PAGE)} of ${total.toLocaleString('en-IN')}` : ''}
+          footer={mode === 'list' && pages > 1 ? <nav className="row" aria-label="Pages" style={{ gap: 6 }}><span>Page {page} of {pages}</span><Link className="btn sm" aria-disabled={page <= 1} href={link({ page: String(Math.max(1, page - 1)) })}>Previous</Link><Link className="btn sm" aria-disabled={page >= pages} href={link({ page: String(Math.min(pages, page + 1)) })}>Next</Link></nav> : null} />
+      </ListFilters>
     </div>
   );
 }

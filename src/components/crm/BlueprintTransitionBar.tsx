@@ -4,8 +4,13 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { BlueprintDefinition, BlueprintRole, BlueprintTransition } from '../../lib/blueprints/types';
 import { availableTransitions } from '../../lib/blueprints/validate';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
 import { executeBlueprintTransitionAction } from '../../app/(app)/builder/blueprints/actions';
 
+const FIELD_WORDS: Record<string, string> = { summary: 'What they need', assigned_to: 'Who will look after this lead?' };
+
+/** Where the lead is now and the only ways on from here. Pressing one opens a small form with what that step asks for. */
 export function BlueprintTransitionBar({
   blueprintId,
   blueprintName,
@@ -71,108 +76,29 @@ export function BlueprintTransitionBar({
     });
   }
 
+  const blocked = activeTr && (activeTr.during?.mandatory_fields ?? []).some(f => !fields[f]?.trim()) || Boolean(activeTr?.during?.require_note && !note.trim()) || (activeTr?.during?.checklist ?? []).some(x => !checked.includes(x));
   return (
-    <section className="card stack" aria-label="Stage">
-      <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <div>
-          <span className="muted small">Current State · {blueprintName}</span>
-          <h2 style={{ margin: '2px 0' }}>{currentState}</h2>
-          {activeSla && <span className="muted small">SLA: Move on within {activeSla.hours} hours</span>}
-        </div>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {transitions.length === 0 ? (
-            <span className="muted">No moves are available to you from this stage.</span>
-          ) : (
-            transitions.map(tr => (
-              <button
-                key={tr.id}
-                type="button"
-                className={`btn big${tr.common ? '' : ' primary'}`}
-                aria-pressed={activeTr ? activeTr.id === tr.id : undefined}
-                onClick={() => openTransition(tr)}
-                title={`${blueprintName}: moves to ${tr.to}`}
-              >
-                {tr.name}{tr.common ? ' [C]' : ''}
-              </button>
-            ))
-          )}
-        </div>
-      </div>
+    <section className="bp-bar" aria-label="Stage">
+      <div className="bp-now"><small>{blueprintName}</small><strong>{currentState}</strong>{activeSla && <small>Move on within {activeSla.hours} hours</small>}</div>
+      <div className="bp-moves">{transitions.length === 0 ? <span className="muted">You cannot move this lead from here.</span> : <><span className="muted">What happened?</span>
+        {transitions.map(tr => <button key={tr.id} type="button" className={`btn${tr.common ? '' : ' primary'}`} aria-haspopup="dialog" onClick={() => openTransition(tr)} title={`Moves to ${tr.to}`}>{tr.name}</button>)}</>}</div>
+      {hasPipelineMismatch && <p className="notice" role="status">One step leads to a stage that your pipeline does not have. Fix the pipeline or the blueprint to use it.</p>}
 
-      {transitions.length > 0 && (
-        <details className="small">
-          <summary className="muted" style={{ cursor: 'pointer' }}>View configured actions ({transitions.length})</summary>
-          <ul className="ld-notes" style={{ marginTop: 8 }}>
-            {transitions.map(tr => (
-              <li key={tr.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--line)' }}>
-                <strong>{tr.name}</strong> → {tr.to}
-                {tr.during?.mandatory_fields?.length ? ` · Required: ${tr.during.mandatory_fields.join(', ')}` : ''}
-                {tr.during?.require_note ? ' · Note required' : ''}
-                {tr.after?.create_task ? ` · Auto-task: "${tr.after.create_task.title}"` : ''}
-                {tr.after?.notify ? ` · Notify: "${tr.after.notify.title}"` : ''}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      {hasPipelineMismatch && (
-        <p className="notice" role="status">
-          This blueprint includes a stage that is missing from the lead pipeline. Update the pipeline or the blueprint before using that move.
-        </p>
-      )}
-
-      {activeTr && (
-        <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 14, maxWidth: 560 }}>
-          <div>
-            <h3>{activeTr.name}</h3>
-            <p className="muted">Moves from {currentState} to {activeTr.to}. {activeTr.during?.message}</p>
-          </div>
-          {(activeTr.during?.mandatory_fields ?? []).map(f => (
-            <div key={f} className="field">
-              <label htmlFor={`bt-${f}`}>{(f[0] ?? '').toUpperCase() + f.slice(1).replaceAll('_', ' ')} (required)</label>
-              {f === 'assigned_to' && owners?.length ? (
-                <select id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => setFields(p => ({ ...p, [f]: e.target.value }))} required>
-                  <option value="">Choose owner…</option>
-                  {owners.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              ) : f === 'summary' ? (
-                <textarea id={`bt-${f}`} className="input" rows={2} value={fields[f] ?? ''} onChange={e => setFields(p => ({ ...p, [f]: e.target.value }))} required />
-              ) : (
-                <input id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => setFields(p => ({ ...p, [f]: e.target.value }))} required />
-              )}
-            </div>
-          ))}
-          {(activeTr.during?.checklist ?? []).length > 0 && (
-            <fieldset>
-              <legend>Checklist (all required)</legend>
-              <div className="stack" style={{ gap: 8 }}>
-                {activeTr.during!.checklist!.map(item => (
-                  <label key={item} className="row">
-                    <input
-                      type="checkbox"
-                      checked={checked.includes(item)}
-                      onChange={e => setChecked(p => (e.target.checked ? [...p, item] : p.filter(x => x !== item)))}
-                    />
-                    {item}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          <div className="field">
-            <label htmlFor="bt-note">Note {activeTr.during?.require_note ? '(required)' : '(optional)'}</label>
-            <textarea id="bt-note" className="input" rows={2} value={note} onChange={e => setNote(e.target.value)} />
-          </div>
-          {error && <p className="err" role="alert">{error}</p>}
-          <div className="row">
-            <button type="button" className="btn primary" disabled={isPending} onClick={submitTransition}>
-              {isPending ? 'Saving…' : `Confirm ${activeTr.name}`}
-            </button>
-            <button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button>
-          </div>
-        </div>
-      )}
+      <Dialog open={!!activeTr} onClose={() => { if (!isPending) setActiveTr(null); }} label={activeTr?.name ?? 'Move'}>{activeTr && <>
+        <div className="dlg-head"><h2>{activeTr.name}</h2><button type="button" className="btn quiet icon-only" aria-label="Close" disabled={isPending} onClick={() => setActiveTr(null)}><Icon name="close" /></button></div>
+        <p className="bp-path"><span className="badge">{currentState}</span><Icon name="next" size={15} /><span className="badge accent">{activeTr.to}</span></p>
+        {activeTr.during?.message && <p className="muted">{activeTr.during.message}</p>}
+        {(activeTr.during?.mandatory_fields ?? []).map(f => { const set = (v: string) => setFields(p => ({ ...p, [f]: v })); return <div key={f} className="field">
+          <label htmlFor={`bt-${f}`}>{FIELD_WORDS[f] ?? (f[0] ?? '').toUpperCase() + f.slice(1).replaceAll('_', ' ')}</label>
+          {f === 'assigned_to' && owners?.length ? <select id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => set(e.target.value)} required><option value="">Choose a person</option>{owners.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select>
+            : f === 'summary' ? <textarea id={`bt-${f}`} className="input" rows={2} value={fields[f] ?? ''} onChange={e => set(e.target.value)} required />
+            : <input id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => set(e.target.value)} required />}</div>; })}
+        {(activeTr.during?.checklist ?? []).length > 0 && <fieldset className="bp-checks"><legend>Tick these off first</legend>{activeTr.during!.checklist!.map(x => <label key={x} className="chk"><input type="checkbox" checked={checked.includes(x)} onChange={e => setChecked(p => (e.target.checked ? [...p, x] : p.filter(y => y !== x)))} />{x}</label>)}</fieldset>}
+        <div className="field"><label htmlFor="bt-note">{activeTr.during?.require_note ? 'Note' : 'Note (optional)'}</label><textarea id="bt-note" className="input" rows={2} value={note} onChange={e => setNote(e.target.value)} /></div>
+        {activeTr.after?.create_task && <p className="muted small">This also adds a to-do: {activeTr.after.create_task.title}.</p>}
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="row"><button type="button" className="btn primary" disabled={isPending || blocked} onClick={submitTransition}>{isPending ? 'Saving' : `Move to ${activeTr.to}`}</button><button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button></div>
+      </>}</Dialog>
     </section>
   );
 }

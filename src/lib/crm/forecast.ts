@@ -23,5 +23,5 @@ export function formatDeal(deal: Pick<Opportunity, 'amount' | 'currency'>) {
 }
 
 export function forecastLabel(deals: Opportunity[], measure: Measure) {
-  return forecastTotals(deals, measure).map(formatDeal).join(' · ') || '—';
+  return forecastTotals(deals, measure).map(formatDeal).join(', ') || '—';
 }

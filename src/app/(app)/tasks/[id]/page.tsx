@@ -2,12 +2,19 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCrmContext } from '../../../../lib/crm/context';
 import { listMembers } from '../../../../lib/crm/service';
+import { money } from '../../../../lib/crm/money';
+import { TASK_PRIORITIES, TASK_REPEATS, taskPriorityLabel, taskRepeatLabel, taskStatusOf } from '../../../../lib/crm/task-labels';
+import { workspaceDate } from '../../../../lib/ux/workspace-date';
 import { ActionForm } from '../../../../components/ui/ActionForm';
+import { Card } from '../../../../components/ui/Card';
+import { Field } from '../../../../components/ui/Field';
 import { Icon } from '../../../../components/ui/Icon';
+import { LocalTime } from '../../../../components/ui/LocalTime';
+import { PageHeader } from '../../../../components/ui/PageHeader';
+import { TaskStatusBar } from '../../../../components/crm/TaskStatusBar';
 import { TaskDone } from '../../../../components/ux/TaskDone';
 import { addTaskNoteAction, updateTaskAction } from '../actions';
 
-const fmt = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,141 +45,53 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
   const deal = dealRes.data;
   const tags: string[] = Array.isArray(task.tags) ? task.tags : [];
 
+  const today = workspaceDate(ctx.timeZone ?? 'UTC'), open = task.status === 'open', due = task.due_date as string;
+  const person = lead ?? contact, phone = person && !person.contact_hidden ? (person.phone as string | null) : null;
+
   return (
     <div className="stack">
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-        <div className="row" style={{ alignItems: 'center', gap: 10 }}>
-          <Link href="/tasks" className="btn quiet sm">← Tasks</Link>
-          <h1 style={{ margin: 0, fontSize: 22 }}>{task.title}</h1>
-          <span className="badge">{task.task_status ?? task.status}</span>
-          <span className="badge">{task.priority ?? 'normal'}</span>
-        </div>
-        {task.status === 'open' && <TaskDone taskId={task.id} title={task.title} />}
-      </div>
-
-      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
-        <div><span className="small muted">Due Date</span><div><strong>{fmtDate(task.due_date)}</strong></div></div>
-        <div><span className="small muted">Priority</span><div style={{ textTransform: 'capitalize' }}><strong>{task.priority ?? 'normal'}</strong></div></div>
-        <div><span className="small muted">Status</span><div><strong>{task.task_status ?? task.status}</strong></div></div>
-        <div><span className="small muted">Task Owner</span><div><strong>{ownerMap.get(task.owner_id) ?? 'Member'}</strong></div></div>
-        <div><span className="small muted">Repeat</span><div style={{ textTransform: 'capitalize' }}><strong>{task.repeat_rule || 'None'}</strong></div></div>
-      </div>
-
+      <PageHeader title={task.title} back={{ href: '/tasks', label: 'To-do' }} badge={tags.length > 0 && <span className="tags">{tags.map(t => <span key={t} className="tag-chip">{t}</span>)}</span>} actions={open ? <TaskDone taskId={task.id} title={task.title} /> : undefined} />
+      <TaskStatusBar taskId={task.id} current={taskStatusOf(task)} />
       <div className="rec">
         <div className="stack">
-          <section className="card stack">
-            <strong>Task Information & Edit</strong>
-            <ActionForm action={updateTaskAction} submit="Save task">
+          <Card title="Details">
+            <dl className="ld-facts">
+              <div><dt>When</dt><dd><span className={`due-chip ${!open ? 'plain' : due < today ? 'late' : due === today ? 'today' : 'later'}`}>{open && due < today ? `Late, ${fmtDate(due)}` : open && due === today ? 'Today' : fmtDate(due)}</span></dd></div>
+              <div><dt>Priority</dt><dd><span className={`prio p-${task.priority ?? 'normal'}`}>{taskPriorityLabel(task.priority)}</span></dd></div>
+              <div><dt>Who</dt><dd>{task.owner_id === ctx.userId ? 'You' : ownerMap.get(task.owner_id) ?? 'A former member'}</dd></div>
+              <div><dt>Repeat</dt><dd>{taskRepeatLabel(task.repeat_rule)}</dd></div>
+              {task.description && <div className="wide"><dt>Notes</dt><dd>{task.description}</dd></div>}
+              {task.outcome && <div className="wide"><dt>Outcome</dt><dd>{task.outcome}</dd></div>}
+              {task.completed_at && <div><dt>Finished</dt><dd><LocalTime iso={task.completed_at} /></dd></div>}
+            </dl>
+            <details className="ld-more"><summary>Edit details</summary>
+              <ActionForm action={updateTaskAction} submit="Save to-do">
+                <input type="hidden" name="taskId" value={id} />
+                <div className="form-grid">
+                  <Field id="title" name="title" label="What to do" required maxLength={200} defaultValue={task.title} />
+                  <Field id="dueDate" name="dueDate" type="date" label="When" required defaultValue={due} />
+                  <div className="field"><label htmlFor="priority">Priority</label><select id="priority" className="input" name="priority" defaultValue={task.priority ?? 'normal'}>{TASK_PRIORITIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                  {ctx.role !== 'employee' && <div className="field"><label htmlFor="ownerId">Who will do it?</label><select id="ownerId" className="input" name="ownerId" defaultValue={task.owner_id}>{members.map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>}
+                  <div className="field"><label htmlFor="repeatRule">Repeat</label><select id="repeatRule" className="input" name="repeatRule" defaultValue={task.repeat_rule ?? ''}>{TASK_REPEATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                  <Field id="tags" name="tags" label="Tags, separated by commas" defaultValue={tags.join(', ')} />
+                </div>
+                <div className="field"><label htmlFor="description">Notes</label><textarea id="description" className="input" name="description" rows={3} maxLength={4000} defaultValue={task.description ?? ''} /></div>
+              </ActionForm></details>
+          </Card>
+          <Card title="Comments">
+            <ActionForm action={addTaskNoteAction} submit="Add comment" resetOnSuccess>
               <input type="hidden" name="taskId" value={id} />
-              <div className="grid2">
-                <label className="field"><span>Subject</span><input className="input" name="title" defaultValue={task.title} required /></label>
-                <label className="field"><span>Due date</span><input className="input" name="dueDate" type="date" defaultValue={task.due_date} required /></label>
-                <label className="field">
-                  <span>Status</span>
-                  <select className="input" name="taskStatus" defaultValue={task.task_status ?? (task.status === 'done' ? 'completed' : 'not_started')}>
-                    <option value="not_started">Not Started</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="waiting">Waiting</option>
-                    <option value="deferred">Deferred</option>
-                    <option value="completed">Completed</option>
-                  </select>
-                </label>
-                <label className="field">
-                  <span>Priority</span>
-                  <select className="input" name="priority" defaultValue={task.priority ?? 'normal'}>
-                    <option value="highest">Highest</option>
-                    <option value="high">High</option>
-                    <option value="normal">Normal</option>
-                    <option value="low">Low</option>
-                  </select>
-                </label>
-                {ctx.role !== 'employee' && (
-                  <label className="field">
-                    <span>Owner</span>
-                    <select className="input" name="ownerId" defaultValue={task.owner_id}>
-                      {members.map(m => <option key={m.userId} value={m.userId}>{m.email.split('@')[0]}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label className="field">
-                  <span>Repeat</span>
-                  <select className="input" name="repeatRule" defaultValue={task.repeat_rule ?? ''}>
-                    <option value="">None</option>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                </label>
-              </div>
-              <label className="field"><span>Tags (comma separated)</span><input className="input" name="tags" defaultValue={tags.join(', ')} /></label>
-              <label className="field"><span>Description</span><textarea className="input" name="description" rows={3} defaultValue={task.description ?? ''} /></label>
+              <textarea className="input" name="body" rows={2} required aria-label="Comment" placeholder="Write a comment" />
             </ActionForm>
-          </section>
-
-          <section className="card stack">
-            <strong>Notes ({notes.length})</strong>
-            <ActionForm action={addTaskNoteAction} submit="Add note" resetOnSuccess>
-              <input type="hidden" name="taskId" value={id} />
-              <textarea className="input" name="body" rows={2} required placeholder="Add a note on this task..." />
-            </ActionForm>
-            {notes.length > 0 && (
-              <ul className="ld-notes">
-                {notes.map(n => (
-                  <li key={n.id} style={{ padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-                    <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-                      <span>{ownerMap.get(n.created_by) ?? 'Member'}</span>
-                      <span>{fmt(n.created_at)}</span>
-                    </div>
-                    <p style={{ margin: '4px 0 0', whiteSpace: 'pre-wrap' }}>{n.body}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+            {notes.length > 0 && <ul className="ld-notes">{notes.map(n => <li key={n.id}><p>{n.body}</p><small className="muted">{n.created_by === ctx.userId ? 'You' : ownerMap.get(n.created_by) ?? 'A former member'}, <LocalTime iso={n.created_at} /></small></li>)}</ul>}
+          </Card>
         </div>
-
-        <aside className="stack">
-          <div className="card stack">
-            <strong>Related Record</strong>
-            {lead && (
-              <div className="stack" style={{ gap: 6 }}>
-                <span className="small muted">Lead · {lead.stage}</span>
-                <Link href={`/work/leads/${lead.id}`} style={{ fontWeight: 600 }}>{lead.full_name}</Link>
-                {!lead.contact_hidden && lead.phone && (
-                  <div className="row" style={{ gap: 6 }}>
-                    <a className="btn sm" href={`tel:${lead.phone}`}><Icon name="phone" size={14} />{lead.phone}</a>
-                    <a className="btn sm" href={`https://wa.me/${String(lead.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={14} />WhatsApp</a>
-                  </div>
-                )}
-              </div>
-            )}
-            {contact && (
-              <div className="stack" style={{ gap: 6 }}>
-                <span className="small muted">Contact {contact.title ? `· ${contact.title}` : ''}</span>
-                <Link href={`/work/contacts/${contact.id}`} style={{ fontWeight: 600 }}>{contact.full_name}</Link>
-                {!contact.contact_hidden && contact.phone && (
-                  <a className="btn sm" href={`tel:${contact.phone}`}><Icon name="phone" size={14} />{contact.phone}</a>
-                )}
-              </div>
-            )}
-            {deal && (
-              <div className="stack" style={{ gap: 6 }}>
-                <span className="small muted">Deal · {deal.stage}</span>
-                <Link href={`/work/deals/${deal.id}`} style={{ fontWeight: 600 }}>{deal.title}</Link>
-                <span className="small">{deal.currency} {Number(deal.amount ?? 0).toLocaleString()}</span>
-              </div>
-            )}
-            {!lead && !contact && !deal && <p className="small muted" style={{ margin: 0 }}>Standalone task (no linked record).</p>}
-          </div>
-
-          {task.outcome && (
-            <div className="card stack">
-              <strong>Completion Outcome</strong>
-              <p style={{ margin: 0 }}>{task.outcome}</p>
-              {task.completed_at && <span className="small muted">Closed {fmt(task.completed_at)}</span>}
-            </div>
-          )}
-        </aside>
+        <Card title="This is for">
+          {!person && !deal && <p className="muted">Not linked to anyone.</p>}
+          {person && <div className="tk-person"><Link href={lead ? `/work/leads/${person.id}` : `/work/contacts/${person.id}`}>{person.full_name}</Link><small className="muted">{lead ? `Lead, ${lead.stage}` : contact?.title ? `Contact, ${contact.title}` : 'Contact'}</small>
+            {phone && <div className="row"><a className="btn primary" href={`tel:${phone}`}><Icon name="phone" size={16} />Call</a><a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={16} />WhatsApp</a></div>}</div>}
+          {deal && <div className="tk-person"><Link href={`/work/deals/${deal.id}`}>{deal.title}</Link><small className="muted">Deal, {deal.stage}, {money(Number(deal.amount ?? 0), deal.currency)}</small></div>}
+        </Card>
       </div>
     </div>
   );

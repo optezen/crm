@@ -269,3 +269,28 @@ test('0047: the lead list shows tags, calls, next to-do, deal and campaign, and 
   assert.equal((await events(ORG1, 'lead.updated')).filter(e => e.aggregate_id === l).length, 1, 'saving the same tags again is not another change');
   await rpc(EMP, 'crm_set_tags', ORG1, l, ['Hot lead', 'VIP']); assert.equal((await events(ORG1, 'lead.updated')).filter(e => e.aggregate_id === l).length, 2);
 });
+
+test('0053: saved views, to-do comments and saved reports can be read back, but only by the right people and never written directly', async () => {
+  await rpc(OWN, 'crm_save_view', ORG1, 'leads', 'Private view', 'stage=New', false); await rpc(OWN, 'crm_save_view', ORG1, 'leads', 'Shared view', 'stage=Won', true);
+  const names = async u => (await rows(u, 'select name from public.saved_views where organization_id=$1 order by name', [ORG1])).map(r => r.name);
+  assert.deepEqual(await names(OWN), ['Private view', 'Shared view']); assert.deepEqual(await names(EMP), ['Shared view']); assert.deepEqual(await names(OWN2), []);
+  const l = await newLead(OWN, { name: 'Comment Person', assignee: EMP }); const t = await rpc(OWN, 'crm_create_task', ORG1, l, 'Call', EMP, due(1)); await rpc(EMP, 'crm_add_task_note', ORG1, t, 'Rang twice');
+  assert.equal((await rows(EMP, 'select body from public.task_notes where task_id=$1', [t]))[0].body, 'Rang twice'); assert.equal((await rows(EMP2, 'select 1 from public.task_notes where task_id=$1', [t])).length, 0, 'a comment is as private as its to-do');
+  assert.deepEqual(await rows(EMP, 'select name from public.saved_reports where organization_id=$1', [ORG1]), []);
+  for (const q of ["update public.saved_views set name='x'", 'delete from public.task_notes', 'delete from public.saved_reports']) await fails(rows(EMP, q), '42501');
+});
+
+test('0054: contact details are seen only through a visible lead, by the contact owner, or by a manager when there is no lead yet', async () => {
+  const sees = async (u, c) => { const [r] = await rows(u, 'select public.contact_details_visible($1) v, public.contact_phone($1) p, public.contact_email($1) e, public.contact_secondary_phone($1) s', [c]); assert.deepEqual([r.p !== null, r.e !== null, r.s !== null], [r.v, r.v, r.v], 'phone, email and second phone follow the same rule'); return r.v; };
+  let n = 10; const make = (u, name, owner = null) => rpc(u, 'crm_create_contact', ORG1, name, `+9198111000${++n}`, `p${n}@x.test`, '+919811100002', null, null, null, owner);
+  const who = async c => Object.fromEntries(await Promise.all([['owner', OWN], ['admin', ADM], ['manager', MGR], ['emp', EMP], ['emp2', EMP2], ['other org', OWN2]].map(async ([n, u]) => [n, u])).then(async l => { const out = []; for (const [n, u] of l) out.push([n, await sees(u, c)]); return out; }));
+  const all = { owner: true, admin: true, manager: true, emp: false, emp2: false, 'other org': false };
+  assert.deepEqual(await who(await make(OWN, 'No lead yet')), all, 'no lead: managers and above only');
+  const mine = await make(EMP, 'Owned by emp'); assert.deepEqual(await who(mine), { ...all, emp: true }, 'the owner of a contact sees it');
+  const l = await newLead(OWN, { name: 'Emp2 person', phone: '+919811100003', email: 'q@x.test', assignee: EMP2 }); const c = (await db.query('select contact_id from public.leads where id=$1', [l])).rows[0].contact_id;
+  await db.query("update public.contacts set secondary_phone='+919811100004' where id=$1", [c]); assert.deepEqual(await who(c), { ...all, emp2: true }, 'a lead: whoever can see the lead');
+  // an unowned contact can be edited by an employee, but details they cannot see are kept, not overwritten
+  await db.query('update public.contacts set owner_id=null where id=$1', [c]); await rpc(EMP, 'crm_update_contact', ORG1, c, 'Emp2 person', '+919800000000', 'hacked@x.test');
+  assert.deepEqual((await db.query('select phone, email, secondary_phone from public.contacts where id=$1', [c])).rows[0], { phone: '+919811100003', email: 'q@x.test', secondary_phone: '+919811100004' });
+  await fails(as(null, 'select public.contact_phone($1)', [c]), '42501');
+});

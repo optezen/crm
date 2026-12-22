@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url); const AXE = require.resolve('axe
 let browser; const live = [];
 before(async () => { browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chromium' }); }); afterEach(async () => { for (const c of live.splice(0)) await c.close().catch(() => {}); }); after(async () => { await browser?.close(); });
 const PHONE = { width: 390, height: 844 };
-const open = async (path, viewport = { width: 1440, height: 900 }, touch = false) => { const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch }); live.push(ctx); const page = await ctx.newPage(); const posts = []; page.on('request', r => { if (r.method() !== 'GET') posts.push(r.url()); }); await page.goto(`${BASE}/ux-fixtures/${path}`); await page.waitForLoadState('networkidle'); return { page, posts }; };
+const open = async (path, viewport = { width: 1440, height: 900 }, touch = false, map = false) => { const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch }); live.push(ctx); const page = await ctx.newPage(); const posts = []; page.on('request', r => { if (r.method() !== 'GET') posts.push(r.url()); }); await page.goto(`${BASE}/ux-fixtures/${path}`); await page.waitForLoadState('networkidle'); if (path === 'blueprint' && !map) await page.getByRole('button', { name: 'Cards', exact: true }).click(); return { page, posts }; };
 const stage = (page, name) => page.getByRole('region', { name: new RegExp(`^Stage \\d+: ${name}$`) });
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -18,6 +18,15 @@ test('[browser][blueprint] every stage is a card that says where a lead can go n
   const { page } = await open('blueprint'); assert.equal(await page.getByRole('list', { name: 'Stages' }).locator('> li').count(), 5);
   assert.match(await stage(page, 'New').innerText(), /Tell managers if it waits here for 1 day/); assert.match(await stage(page, 'New').innerText(), /Can go to\s*Contacted\s*2 rules/); assert.match(await stage(page, 'Won').innerText(), /Nothing comes after this/);
   assert.match(await page.getByRole('region', { name: 'From any stage' }).innerText(), /Lost/); assert.ok((await overflow(page)) <= 0);
+});
+
+test('[browser][blueprint] the map shows a box per stage and a named line per move, and edits in a panel beside it', async () => {
+  const { page, posts } = await open('blueprint', undefined, false, true); const map = page.getByRole('region', { name: 'Blueprint map' }), side = page.locator('.bm-side');
+  assert.equal(await map.locator('.bmap-node').count(), 5); assert.equal(await map.locator('.bmap-move').count(), 3); assert.ok((await overflow(page)) <= 0);
+  await map.getByRole('button', { name: /^New/ }).first().click(); await side.getByRole('heading', { name: 'New' }).waitFor(); const lines = await map.locator('.bmap-move').count();
+  await side.getByLabel('Add a place to go after New').click(); await side.getByRole('button', { name: 'Won', exact: true }).click(); assert.ok(await side.getByRole('region', { name: 'Rules for moving to Won' }).isVisible()); assert.equal(await map.locator('.bmap-move').count(), lines + 1, 'the new move is drawn');
+  await side.getByLabel('Write a note').check(); assert.ok(await map.getByRole('button', { name: /from New to Won, 1 rule$/ }).isVisible()); assert.deepEqual(await axe(page), []);
+  await side.getByRole('button', { name: 'Remove this move' }).click(); assert.equal(await map.locator('.bmap-move').count(), lines); assert.deepEqual(posts, []);
 });
 
 test('[browser][blueprint] add a place to go, choose its rules, and remove it again, with the keyboard', async () => {

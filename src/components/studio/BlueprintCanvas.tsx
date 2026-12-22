@@ -1,77 +1,19 @@
 'use client';
-import type { BlueprintDefinition } from '../../lib/blueprints/types';
+import type { BlueprintDefinition, BlueprintTransition } from '../../lib/blueprints/types';
+import { LABEL_W, layoutBlueprint, NODE_H, NODE_W } from '../../lib/builder/blueprintMap';
 
-/** Zoho-style visual state-transition flow overview for BlueprintStudio. Clicking any transition selects it for editing. */
-export function BlueprintCanvas({
-  definition,
-  selectedTransitionId,
-  onSelectTransition,
-}: {
-  definition: BlueprintDefinition;
-  selectedTransitionId: string | null;
-  onSelectTransition: (id: string) => void;
+/** The blueprint as a picture: a box for every stage, a line for every move. Pressing a box or the name on a line opens its settings beside the map. */
+export function BlueprintCanvas({ definition, moveId, stage, ruleCount, onMove, onStage }: {
+  definition: BlueprintDefinition; moveId: string | null; stage: string | null; ruleCount: (t: BlueprintTransition) => number; onMove: (id: string) => void; onStage: (state: string) => void;
 }) {
-  const common = definition.transitions.filter(t => t.common);
-  const slaByState = new Map((definition.slas ?? []).map(s => [s.state, s]));
-
-  return (
-    <section className="card stack" aria-label="Blueprint visual flow" style={{ background: 'var(--sunken)', gap: 12 }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong className="small">Process Flow Map ({definition.states.length} states · {definition.transitions.length} transitions)</strong>
-        {common.length > 0 && (
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <span className="small muted">Common [C]:</span>
-            {common.map(tr => (
-              <button
-                key={tr.id}
-                type="button"
-                className={`btn sm${selectedTransitionId === tr.id ? ' primary' : ''}`}
-                onClick={() => onSelectTransition(tr.id)}
-              >
-                {tr.name} → {tr.to} [C]
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 4, alignItems: 'flex-start' }}>
-        {definition.states.map((st, idx) => {
-          const outgoing = definition.transitions.filter(t => !t.common && t.from === st);
-          const sla = slaByState.get(st);
-          return (
-            <div key={st} className="row" style={{ alignItems: 'flex-start', gap: 10, flex: 'none' }}>
-              <div className="card stack" style={{ minWidth: 185, maxWidth: 220, padding: 12, gap: 8, background: 'var(--surface)' }}>
-                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                  <strong style={{ fontSize: 13.5 }}>{st}</strong>
-                  {sla && <span className="badge" title={sla.message}>{sla.hours}h SLA</span>}
-                </div>
-                {outgoing.length === 0 ? (
-                  <span className="small muted">Terminal / no direct moves</span>
-                ) : (
-                  <div className="stack" style={{ gap: 5 }}>
-                    {outgoing.map(tr => (
-                      <button
-                        key={tr.id}
-                        type="button"
-                        className={`btn sm${selectedTransitionId === tr.id ? ' primary' : ''}`}
-                        style={{ justifyContent: 'space-between', textAlign: 'left', fontSize: 12 }}
-                        onClick={() => onSelectTransition(tr.id)}
-                      >
-                        <span>{tr.name}</span>
-                        <span className="muted">→ {tr.to}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              {idx < definition.states.length - 1 && (
-                <span aria-hidden="true" className="muted" style={{ alignSelf: 'center', fontSize: 18 }}>→</span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+  const map = layoutBlueprint(definition), byId = new Map(definition.transitions.map(t => [t.id, t])), limits = new Map((definition.slas ?? []).map(s => [s.state, s.hours]));
+  const lit = (id: string) => { const t = byId.get(id)!; return id === moveId || (!moveId && stage !== null && (t.from === stage || t.to === stage)); };
+  return <div className="bmap-scroll" role="region" aria-label="Blueprint map" tabIndex={0}><div className="bmap" style={{ width: map.width, height: map.height }}>
+    <svg width={map.width} height={map.height} aria-hidden="true">
+      <defs>{['bm-a', 'bm-b'].map((id, i) => <marker key={id} id={id} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill={i ? 'var(--accent)' : 'var(--control)'} /></marker>)}</defs>
+      {[...map.edges].sort((a, b) => Number(lit(a.id)) - Number(lit(b.id))).map(e => <path key={e.id} d={e.path} className={lit(e.id) ? 'lit' : undefined} markerEnd={`url(#${lit(e.id) ? 'bm-b' : 'bm-a'})`} />)}
+    </svg>
+    {map.nodes.map((n, i) => <button key={n.state} type="button" id={`stage-${i}`} className="bmap-node" aria-pressed={stage === n.state} style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }} onClick={() => onStage(n.state)}><strong>{n.state}</strong>{limits.has(n.state) && <small>Alert after {limits.get(n.state)} hours</small>}</button>)}
+    {map.edges.map(e => { const t = byId.get(e.id)!, n = ruleCount(t); return <button key={e.id} type="button" id={`move-${e.id}`} className="bmap-move" aria-pressed={moveId === e.id} title={`${t.name}: ${t.from} to ${t.to}`} style={{ left: e.x, top: e.y, maxWidth: e.kind === 'next' ? NODE_W : LABEL_W }} onClick={() => onMove(e.id)}><span>{t.name}</span><span className="sr-only">{`, from ${t.from} to ${t.to}${n ? `, ${n} ${n === 1 ? 'rule' : 'rules'}` : ''}`}</span>{n > 0 && <i aria-hidden="true">{n}</i>}</button>; })}
+  </div></div>;
 }

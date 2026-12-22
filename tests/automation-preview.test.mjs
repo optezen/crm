@@ -54,7 +54,7 @@ const ctxOf = o => ({ today, who, label }) && o;
 test('preview: matching sample lists every action, nothing is sent, wait does not block', () => {
   const p = preview(DEF, { 'lead.source': 'website', 'lead.full_name': 'Asha Patel', 'lead.assigned_to': '' }, { today, who, label });
   assert.equal(p.matched, true); assert.equal(p.steps.length, 6);
-  assert.match(p.steps[1].detail, /✓ Lead source equals “website”/); assert.match(p.steps[4].detail, /“Call Asha Patel” would be created/); assert.match(p.steps[5].detail, /Nothing is sent/);
+  assert.match(p.steps[1].detail, /Yes: Lead source equals “website”/); assert.match(p.steps[4].detail, /“Call Asha Patel” would be created/); assert.match(p.steps[5].detail, /Nothing is sent/);
   assert.equal(p.steps[3].outcome, 'waits'); assert.match(p.headline, /Nothing was changed or sent/);
 });
 test('preview: unmet condition stops everything and says so; only_if_unassigned skips an assigned lead', () => {
@@ -71,10 +71,10 @@ test('preview module is pure: no network, server action or database import', () 
 
 test('wording: the summary is one plain sentence, template tokens are shown as field names, node captions use labels', () => {
   const { graph } = definitionToGraph(DEF); const s = summarize(graph, who, label);
-  assert.equal(s.text, 'When a lead is created, and only if Lead source equals “website”, Optezen will assign the lead to the next employee in turn (only if it has no assignee yet), then wait 2 hours, then create a follow-up task “Call [Contact name]”, due in 1 day, for the lead’s assignee, then request a whatsapp message “Hi [Contact name]” (recorded only until a whatsapp provider is connected).');
+  assert.equal(s.text, 'When a lead is created, and only if Lead source equals “website”, Optezen will give the lead to the next employee in turn (if nobody has it yet), then wait 2 hours, then add a to-do “Call [Contact name]” for whoever has the lead, due in 1 day, then ask for a whatsapp message “Hi [Contact name]” (it is not sent until whatsapp is connected).');
   assert.ok(!s.text.includes('{{')); assert.equal(s.steps.length, 4);
   assert.equal(describeStep(graph.nodes[1], who, label).kind, 'Only if'); assert.equal(describeStep(graph.nodes[0], who, label).kind, 'When this happens'); assert.match(describeStep(graph.nodes[4], who, label).sub, /Call \[Contact name\]/);
-  const bare = definitionToGraph({ trigger: { event: 'lead.created' }, actions: [{ type: 'notify', recipient: 'event_actor', title: 'Hi' }] }).graph; assert.match(summarize(bare, who, label).text, /^When a lead is created, Optezen will notify the person who triggered it: “Hi”\.$/);
+  const bare = definitionToGraph({ trigger: { event: 'lead.created' }, actions: [{ type: 'notify', recipient: 'event_actor', title: 'Hi' }] }).graph; assert.match(summarize(bare, who, label).text, /^When a lead is created, Optezen will tell the person who did it: “Hi”\.$/);
   assert.match(summarize({ nodes: [bare.nodes[0]], edges: [] }, who, label).text, /nothing is set to happen yet/);
 });
 

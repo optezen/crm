@@ -18,7 +18,7 @@ export default async function CadencesPage() {
 
   return (
     <div className="stack">
-      <PageHeader title="Cadences" description="Follow-up sequences that stop when a lead moves forward." />
+      <PageHeader title="Cadences" description="A set of calls and messages over some days. It stops when the lead moves forward." />
       <CadenceStudio existing={existing} />
     </div>
   );

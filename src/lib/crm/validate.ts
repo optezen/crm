@@ -92,15 +92,22 @@ export function validateLeadConversion(raw: Record<string, unknown>): Result<Lea
 export function parseListParams(sp: Record<string, string | string[] | undefined>, stages: readonly string[]): LeadListParams {
   const one = (k: string) => { const v = sp[k]; return (Array.isArray(v) ? v[0] : v) ?? ''; };
   const page = Number.parseInt(one('page'), 10);
-  const stage = one('stage'), source = one('source'), assignee = one('assignee');
+  const assignee = one('assignee');
+  const many = (k: string) => { const v = sp[k]; return [...new Set((Array.isArray(v) ? v : v ? [v] : []).flatMap(x => x.split(',')).map(x => x.trim()).filter(Boolean))]; };
+  const stagesIn = many('stage').filter(s => stages.includes(s)), sourcesIn = many('source').filter((s): s is LeadSource => (LEAD_SOURCES as readonly string[]).includes(s));
+  const clean = (s: string, n: number) => s.replace(/[%_,()"\\*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+  const pick = <T extends string>(k: string, ok: readonly T[]) => (ok as readonly string[]).includes(one(k)) ? one(k) as T : null;
   const availability = (k: string) => one(k) === 'present' || one(k) === 'missing' ? one(k) as 'present' | 'missing' : null;
   const date = (k: string) => { const d = one(k); return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d ? d : null; };
   return {
     page: Number.isInteger(page) && page >= 1 && page <= 10000 ? page : 1,
     q: one('q').replace(/[%_,()"\\*]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80), // safe to embed in a PostgREST or()/ilike filter
-    stage: stages.includes(stage) ? stage : null,
-    source: (LEAD_SOURCES as readonly string[]).includes(source) ? (source as LeadSource) : null,
-    sort: one('sort') === 'name' || one('sort') === 'updated' ? (one('sort') as 'name' | 'updated') : 'created',
+    stage: stagesIn.length === 1 ? stagesIn[0]! : null,
+    source: sourcesIn.length === 1 ? sourcesIn[0]! : null,
+    stages: stagesIn, sources: sourcesIn,
+    todo: pick('todo', ['late', 'today', 'upcoming'] as const), calls: pick('calls', ['never', 'called'] as const), converted: pick('converted', ['yes', 'no'] as const),
+    tag: clean(one('tag'), 30) || null, campaign: clean(one('campaign'), 80),
+    sort: pick('sort', ['name', 'updated', 'due'] as const) ?? 'created',
     dir: one('dir') === 'asc' ? 'asc' : 'desc',
     assignee: assignee === 'me' || assignee === 'unassigned' || isUuid(assignee) ? assignee : null,
     email: availability('email'), phone: availability('phone'),
@@ -108,6 +115,15 @@ export function parseListParams(sp: Record<string, string | string[] | undefined
     createdFrom: date('createdFrom'), createdTo: date('createdTo'), updatedFrom: date('updatedFrom'), updatedTo: date('updatedTo'),
   };
 }
+/** The list's address for these filters, with some of them changed. Empty values are left out, so links stay short. */
+export function leadListHref(p: LeadListParams, change: Record<string, string | string[] | number | null | undefined> = {}, base = '/work/leads'): string {
+  const all: Record<string, string | string[] | number | null | undefined> = { q: p.q, stage: p.stages?.length ? p.stages : p.stage, source: p.sources?.length ? p.sources : p.source, assignee: p.assignee, todo: p.todo, calls: p.calls, converted: p.converted, tag: p.tag, campaign: p.campaign,
+    email: p.email, phone: p.phone, followup: p.followup, createdFrom: p.createdFrom, createdTo: p.createdTo, updatedFrom: p.updatedFrom, updatedTo: p.updatedTo, sort: p.sort === 'created' ? null : p.sort, dir: p.dir === 'asc' ? 'asc' : null, page: p.page > 1 ? p.page : null, ...change };
+  const u = new URLSearchParams(); for (const [k, v] of Object.entries(all)) for (const x of Array.isArray(v) ? v : [v]) if (x !== null && x !== undefined && x !== '') u.append(k, String(x));
+  const s = u.toString(); return s ? `${base}?${s}` : base;
+}
+/** How many filters beyond search and the saved view are on, for the "Filters (3)" label. */
+export const leadFilterCount = (p: LeadListParams) => [p.stages?.length ? 1 : p.stage ? 1 : 0, p.sources?.length ? 1 : p.source ? 1 : 0, p.todo, p.calls, p.converted, p.tag, p.campaign, p.email, p.phone, p.followup, p.createdFrom || p.createdTo, p.updatedFrom || p.updatedTo].filter(Boolean).length;
 // Find the first instant of a local date, including days with midnight offset changes.
 export function localDay(instant: Date, timeZone = 'UTC'): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);

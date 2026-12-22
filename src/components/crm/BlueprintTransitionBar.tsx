@@ -71,11 +71,11 @@ export function BlueprintTransitionBar({
 
   return <section className="card stack" aria-label="Stage">
     <div className="row between">
-      <div><strong>{currentState}</strong><div className="muted small">{blueprintName}{activeSla && `, target ${activeSla.hours} h in this stage`}</div></div>
+      <div><span className="muted">Now at</span><h2>{currentState}</h2>{activeSla && <span className="muted small">Move on within {activeSla.hours} hours</span>}</div>
       <div className="row">{transitions.length === 0 ? <span className="muted">No moves are available to you from this stage.</span>
-        : transitions.map(tr => <button key={tr.id} type="button" className={`btn${tr.common ? '' : ' primary'}`} aria-pressed={activeTr ? activeTr.id === tr.id : undefined} onClick={() => openTransition(tr)} title={`Moves to ${tr.to}`}>{tr.name}</button>)}</div>
+        : transitions.map(tr => <button key={tr.id} type="button" className={`btn big${tr.common ? '' : ' primary'}`} aria-pressed={activeTr ? activeTr.id === tr.id : undefined} onClick={() => openTransition(tr)} title={`${blueprintName}: moves to ${tr.to}`}>{tr.name}</button>)}</div>
     </div>
-    {hasPipelineMismatch && <p className="notice" role="status">This blueprint includes a stage that is missing from the lead pipeline. Update the pipeline or the blueprint before using that transition.</p>}
+    {hasPipelineMismatch && <p className="notice" role="status">This blueprint includes a stage that is missing from the lead pipeline. Update the pipeline or the blueprint before using that move.</p>}
     {activeTr && <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 14, maxWidth: 560 }}>
       <div><h3>{activeTr.name}</h3><p className="muted">Moves from {currentState} to {activeTr.to}. {activeTr.during?.message}</p></div>
       {(activeTr.during?.mandatory_fields ?? []).map(f => <div key={f} className="field"><label htmlFor={`bt-${f}`}>{(f[0] ?? '').toUpperCase() + f.slice(1).replaceAll('_', ' ')} (required)</label><input id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => setFields(p => ({ ...p, [f]: e.target.value }))} required /></div>)}

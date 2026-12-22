@@ -2,12 +2,14 @@ import Link from 'next/link';
 import { Frame } from '../fixture';
 import { ModuleBar } from '../../../components/crm/ModuleBar';
 import { LeadsTable } from '../../../components/crm/LeadsTable';
+import { FilterTools, LeadFilterBar } from '../../../components/crm/LeadFilterBar';
+import { parseListParams } from '../../../lib/crm/validate';
 import { StageStepper } from '../../../components/crm/StageStepper';
 
 /** Sample rows only. This route exists when OPTIZEN_UX_FIXTURES=1 so the lead list and record chrome can be seen without a database. */
 export default function Page() {
   const rows = [
-    { id: 'a1', name: 'Asha Rao', summary: 'Wants a demo this week', phone: '+919845012345', email: 'asha@example.com', hidden: false, stage: 'New', source: 'Website', owner: 'Me', ago: '2h ago', tasks: 1, due: { text: 'Today', tone: 'today' } },
+    { id: 'a1', name: 'Asha Rao', summary: 'Wants a demo this week', phone: '+919845012345', email: 'asha@example.com', hidden: false, stage: 'New', source: 'Website', owner: 'Me', ago: '2h ago', tasks: 1, due: { text: 'Today', tone: 'today' }, tags: ['VIP', 'Hot lead'], calls: 2, lastCall: '21 Dec 2026, 10:15', campaign: 'Liver OCM', ad: 'Liver static 15', created: '21 Dec 2026, 09:23' },
     { id: 'a2', name: 'Ben Joseph', summary: null, phone: '+919800000002', email: 'ben@example.com', hidden: false, stage: 'Qualified', source: 'Referral', owner: 'Priya', ago: '1d ago', tasks: 0, due: { text: 'Overdue', tone: 'late' } },
     { id: 'a3', name: 'Chitra Menon', summary: 'Asked for pricing', phone: null, email: 'chitra@example.com', hidden: false, stage: 'New', source: 'Walk-in', owner: 'Unassigned', ago: '4d ago', tasks: 0, due: null },
   ];
@@ -15,7 +17,9 @@ export default function Page() {
     <div className="stack lt-page">
       <ModuleBar title="Leads" meta="3 records" view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link><Link className="btn primary" href="/work/leads/new">Create Lead</Link></>} />
       <nav className="tabs" aria-label="Filter by stage"><Link href="/ux-fixtures/leads" aria-current="page">All<span>3</span></Link><Link href="/ux-fixtures/leads">New<span>2</span></Link><Link href="/ux-fixtures/leads">Qualified<span>1</span></Link></nav>
-      <LeadsTable rows={rows} stages={['New', 'Qualified', 'Won']} owners={[{ id: '1', label: 'Me' }]} manager sort={{ by: 'created', dir: 'desc', name: '/ux-fixtures/leads', updated: '/ux-fixtures/leads' }} />
+      <LeadFilterBar params={parseListParams({ stage: 'New' }, ['New', 'Qualified', 'Won'])} members={[{ userId: 'u2', email: 'priya@example.com' }]} currentUserId="u1" timeZone="UTC" stages={['New', 'Qualified', 'Won']} counts={{ New: 2, Qualified: 1, Won: 0 }}>
+        <LeadsTable lead={<FilterTools />} range="1 to 3 of 3" rows={rows} stages={['New', 'Qualified', 'Won']} owners={[{ id: '1', label: 'Me' }]} manager sort={{ by: 'created', dir: 'desc', name: '/ux-fixtures/leads', updated: '/ux-fixtures/leads' }} />
+      </LeadFilterBar>
     </div>
     <div className="stack zrec" style={{ marginTop: 28 }}>
       <div><Link className="crumb" href="/ux-fixtures/leads">Leads</Link></div>

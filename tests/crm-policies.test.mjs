@@ -252,3 +252,20 @@ test('deleting an organization cascades through all CRM data', async () => {
   for (const t of ['contacts', 'leads', 'lead_activities', 'tasks', 'domain_events'])
     assert.equal((await db.query(`select 1 from public.${t} where organization_id=$1`, [ORG2])).rows.length, 0, t);
 });
+
+test('0047: the lead list shows tags, calls, next to-do, deal and campaign, and only people who may change a lead can tag it', async () => {
+  const l = await newLead(OWN, { name: 'Tag Person', assignee: EMP });
+  assert.deepEqual(await rpc(EMP, 'crm_set_tags', ORG1, l, ['  VIP ', 'Hot  lead', 'VIP', '']), ['VIP', 'Hot lead'], 'trimmed, spaces squeezed, duplicates and blanks dropped, order kept');
+  await fails(rpc(EMP2, 'crm_set_tags', ORG1, l, ['x']), 'P0002'); // not their lead
+  await fails(rpc(OWN2, 'crm_set_tags', ORG1, l, ['x'])); // another workspace
+  await fails(rpc(MGR, 'crm_set_tags', ORG1, l, ['x'.repeat(31)]), '22023');
+  await fails(rpc(MGR, 'crm_set_tags', ORG1, l, Array.from({ length: 11 }, (_, i) => `t${i}`)), '22023');
+  await rpc(OWN, 'crm_create_task', ORG1, l, 'Call back', EMP, due(2));
+  const [r] = await rows(EMP, 'select tags, call_attempts, last_called_at, next_due, converted, utm_campaign from public.crm_lead_list where id=$1', [l]);
+  assert.deepEqual([r.tags, r.call_attempts, r.last_called_at, r.converted, r.utm_campaign], [['VIP', 'Hot lead'], 0, null, false, null]); assert.equal(new Date(r.next_due).toISOString().slice(0, 10), due(2));
+  assert.equal((await rows(EMP, 'select count(*)::int n from public.crm_lead_list where tags @> $1', [['VIP']]))[0].n, 1);
+  assert.equal((await rows(EMP2, 'select count(*)::int n from public.crm_lead_list where id=$1', [l]))[0].n, 0, 'the view still hides leads the person may not see');
+  assert.ok((await rows(OWN, "select 1 from public.lead_activities where lead_id=$1 and kind='updated' and meta->'fields' ? 'tags'", [l])).length, 'the change is in the lead history');
+  assert.equal((await events(ORG1, 'lead.updated')).filter(e => e.aggregate_id === l).length, 1, 'saving the same tags again is not another change');
+  await rpc(EMP, 'crm_set_tags', ORG1, l, ['Hot lead', 'VIP']); assert.equal((await events(ORG1, 'lead.updated')).filter(e => e.aggregate_id === l).length, 2);
+});

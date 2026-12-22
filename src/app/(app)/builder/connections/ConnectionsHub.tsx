@@ -20,7 +20,7 @@ function useRun() {
   return { run, pending, msg, Msg: () => msg ? <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'ok' : 'err'}>{msg.text}</p> : null };
 }
 const Health = ({ c, counts }: { c: ConnectionRow; counts?: { received: number; created: number; rejected: number } }) => <div className="muted" style={{ fontSize: 13 }}>
-  Last event: {c.lastEventAt ? <LocalTime iso={c.lastEventAt} /> : 'none yet'} · Last sync: {c.lastSyncAt ? <LocalTime iso={c.lastSyncAt} /> : 'n/a'}{counts && ` · Last 24h: ${counts.received} received, ${counts.created} leads, ${counts.rejected} rejected`}
+  Last event: {c.lastEventAt ? <LocalTime iso={c.lastEventAt} /> : 'none yet'}, last sync: {c.lastSyncAt ? <LocalTime iso={c.lastSyncAt} /> : 'n/a'}{counts && `. Last 24 hours: ${counts.received} received, ${counts.created} leads, ${counts.rejected} rejected`}
   {c.lastError && <div className="err">Last problem: {c.lastError}</div>}</div>;
 const Contract = ({ id, extra }: { id: 'google_ads' | 'telephony'; extra: string }) => <Card title={PROVIDER_INFO[id].label} description={PROVIDER_INFO[id].blurb}>
   <div className="stack"><span className="badge done">Not connected</span><p className="muted">{extra} There is nothing to connect yet: no setup is offered here until a real adapter exists. The adapter contract is documented in docs/INTEGRATIONS.md.</p></div></Card>;
@@ -56,7 +56,7 @@ function Mapping({ c, mapped }: { c: ConnectionRow; mapped: { external_field: st
       <p className="muted">Common names (name, email, phone, message, utm_*) are recognized automatically. Add a mapping to override one or to teach Optezen your own field names. Fields with no mapping are kept in the lead summary, never dropped.{fields?.length ? ` Fields seen in recent submissions: ${fields.join(', ')}.` : ' Fields seen in submissions will be suggested here.'}</p>
       {rows.map((r, i) => <div className="inline" key={i}>
         <div className="field"><input className="input" list={`f-${c.id}`} aria-label={`Form field ${i + 1}`} value={r.external_field} maxLength={80} onChange={e => setRows(rows.map((x, j) => (j === i ? { ...x, external_field: e.target.value } : x)))} /></div>
-        <span>→</span>
+        <span className="muted">goes to</span>
         <select className="input" aria-label={`CRM field for ${r.external_field}`} value={r.target} onChange={e => setRows(rows.map((x, j) => (j === i ? { ...x, target: e.target.value } : x)))}>{CRM_TARGETS.map(t => <option key={t} value={t}>{TARGET_LABEL[t as CrmTarget]}</option>)}</select>
         <button type="button" className="btn" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></div>)}
       <datalist id={`f-${c.id}`}>{(fields ?? []).filter(f => !known.has(f)).map(f => <option key={f} value={f} />)}</datalist>
@@ -100,8 +100,8 @@ function FormConnection({ c, data, siteUrl, hostedMissing, reveal, onReveal }: {
       <div className="inline"><div className="field"><label htmlFor={`rl-${c.id}`}>Rate limit (submissions per minute)</label><input id={`rl-${c.id}`} className="input" type="number" min={1} max={600} value={limit} onChange={e => setLimit(e.target.value)} /></div>
         <button type="button" className="btn" disabled={pending} onClick={() => run(() => setRateLimitAction(c.id, Number(limit)))}>Save</button></div>
     </>}
-    {events.length > 0 && <details><summary>Recent submissions</summary><ul>{events.map(e => <li key={e.id}><LocalTime iso={e.receivedAt} /> · {e.status}{e.leadId && <> · <a href={`/work/leads/${e.leadId}`}>open lead</a></>}{e.lastError && <span className="err"> · {e.lastError}</span>}</li>)}</ul></details>}
-    {errors.length > 0 && <details><summary>Errors ({errors.length})</summary><ul>{errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} /> · {e.code}: {e.message}</li>)}</ul></details>}
+    {events.length > 0 && <details><summary>Recent submissions</summary><ul>{events.map(e => <li key={e.id}><LocalTime iso={e.receivedAt} />, {e.status}{e.leadId && <>, <a href={`/work/leads/${e.leadId}`}>open lead</a></>}{e.lastError && <span className="err">, {e.lastError}</span>}</li>)}</ul></details>}
+    {errors.length > 0 && <details><summary>Errors ({errors.length})</summary><ul>{errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} />, {e.code}: {e.message}</li>)}</ul></details>}
     <div className="row">
       <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Create a new secret? The current one stops working immediately.')) run(() => rotateSecretAction(c.id), r => onReveal(r.secret)); }}>Rotate secret</button>
       {c.status !== 'not_connected' && <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Disconnect this form? New submissions will be refused. Existing leads are kept.')) run(() => disconnectAction(c.id)); }}>Disconnect</button>}</div>
@@ -212,6 +212,6 @@ export function ConnectionsHub({ signupEnabled, data, siteUrl, hostedMissing, me
     {!guide && <Contract id="telephony" extra="Planned adapter: call events (answered, missed, recording link) from a telephony provider." />}
     <div hidden={!!guide && guide !== 'payments'}><PaymentsConnection connection={data.connections.find(c => c.provider === 'payments') ?? null} siteUrl={siteUrl} secretSaved={paymentsSecretSaved} missing={paymentsMissing}
       actions={{ create: createPaymentsConnectionAction, saveSecret: savePaymentsSecretAction, activate: activatePaymentsAction, disconnect: disconnectAction }} /></div>
-    {data.errors.length > 0 && <Card title="Recent errors" description="Across all connections."><ul>{data.errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} /> · {e.source} · {e.code}: {e.message}</li>)}</ul></Card>}
+    {data.errors.length > 0 && <Card title="Recent errors" description="Across all connections."><ul>{data.errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} />, {e.source}, {e.code}: {e.message}</li>)}</ul></Card>}
   </div>;
 }

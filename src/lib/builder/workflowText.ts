@@ -19,7 +19,7 @@ export function describeStep(n: GraphNode, who: Who, label: Label): { kind: stri
   const a = n.action;
   if (a.type === 'wait') return { kind: 'Wait', title: a.minutes ? `Wait ${humanMinutes(a.minutes)}` : `Wait until ${label(a.until_field ?? '')}`, sub: 'Then continue with the next step' };
   const title = ACTION_LABEL[a.type].replace(' (round-robin)', '');
-  const sub = a.type === 'create_task' ? `${quote(humanize(a.title, label))}, due in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}` : a.type === 'notify' ? `${a.recipient.length === 36 ? who(a.recipient) : a.recipient.replace('_', ' ')}: ${quote(humanize(a.title, label))}`
+  const sub = a.type === 'create_task' ? `${quote(humanize(a.title, label))}, due in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}` : a.type === 'notify' ? `${a.recipient.length === 36 ? who(a.recipient) : a.recipient === 'lead_assignee' ? 'Whoever has the lead' : a.recipient === 'task_owner' ? 'Whoever has the to-do' : a.recipient === 'event_actor' ? 'The person who did it' : a.recipient.replace('_', ' ')}: ${quote(humanize(a.title, label))}`
     : a.type === 'assign_lead' ? (a.user_id ? who(a.user_id) : 'Choose a person') : a.type === 'update_record' ? `${a.field || 'Choose a field'} to ${quote(a.value)}` : a.type === 'request_integration' ? `${a.channel}: ${quote(humanize(a.message, label))}`
     : a.type === 'assign_round_robin' ? `To the next ${roleWord(a)} in turn` : a.type === 'update_task_status' ? (a.status === 'done' ? 'Mark it done' : 'Reopen it') : '';
   return { kind: 'Then', title, sub };
@@ -28,16 +28,16 @@ export function humanMinutes(m: number): string { if (m % 1440 === 0) return `${
 
 /** One action as a clause of a sentence ("assign the lead to the next employee in turn"). */
 export function actionSentence(a: Action, who: Who, label: Label): string {
-  const to = (r: string) => (r.length === 36 ? who(r) : r === 'lead_assignee' ? 'the lead’s assignee' : r === 'task_owner' ? 'the task owner' : r === 'event_actor' ? 'the person who triggered it' : r.replace('_', ' '));
+  const to = (r: string) => (r.length === 36 ? who(r) : r === 'lead_assignee' ? 'whoever has the lead' : r === 'task_owner' ? 'whoever has the to-do' : r === 'event_actor' ? 'the person who did it' : r.replace('_', ' '));
   switch (a.type) {
-    case 'assign_round_robin': return `assign the lead to the next ${roleWord(a)} in turn${a.only_if_unassigned === false ? '' : ' (only if it has no assignee yet)'}`;
-    case 'assign_lead': return `assign the lead to ${a.user_id ? who(a.user_id) : '(nobody chosen yet)'}`;
-    case 'create_task': return `create a follow-up task ${quote(humanize(a.title, label))}, due in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}, for ${to(a.owner)}`;
-    case 'update_task_status': return a.status === 'done' ? `mark the task done (${quote(humanize(a.outcome ?? '', label))})` : 'reopen the task';
-    case 'update_record': return `set ${a.field || '(no field chosen)'} to ${quote(humanize(String(a.value), label))}`;
-    case 'notify': return `notify ${to(a.recipient)}: ${quote(humanize(a.title, label))}`;
+    case 'assign_round_robin': return `give the lead to the next ${roleWord(a)} in turn${a.only_if_unassigned === false ? '' : ' (if nobody has it yet)'}`;
+    case 'assign_lead': return `give the lead to ${a.user_id ? who(a.user_id) : '(nobody chosen yet)'}`;
+    case 'create_task': return `add a to-do ${quote(humanize(a.title, label))} for ${to(a.owner)}, due ${a.due_in_days === 0 ? 'the same day' : `in ${a.due_in_days} day${a.due_in_days === 1 ? '' : 's'}`}`;
+    case 'update_task_status': return a.status === 'done' ? `tick off the to-do (${quote(humanize(a.outcome ?? '', label))})` : 'open the to-do again';
+    case 'update_record': return `change ${a.field || '(no field chosen)'} to ${quote(humanize(String(a.value), label))}`;
+    case 'notify': return `tell ${to(a.recipient)}: ${quote(humanize(a.title, label))}`;
     case 'wait': return a.minutes ? `wait ${humanMinutes(a.minutes)}` : `wait until ${label(a.until_field ?? '')}`;
-    case 'request_integration': return `request a ${a.channel} message ${quote(humanize(a.message, label))} (recorded only until a ${a.channel} provider is connected)`;
+    case 'request_integration': return `ask for a ${a.channel} message ${quote(humanize(a.message, label))} (it is not sent until ${a.channel} is connected)`;
   }
 }
 
@@ -49,7 +49,7 @@ export function summarize(g: Graph, who: Who, label: Label): { text: string; ste
   const steps = chain.filter((n): n is Extract<GraphNode, { kind: 'action' | 'delay' }> => n.kind === 'action' || n.kind === 'delay').map(n => actionSentence(n.action, who, label));
   const head = `When ${when}${t.object ? ` in “${t.object}”` : ''}${cond && cond.conditions.length ? `, and only if ${cond.conditions.map(c => conditionText(c, label)).join(cond.op === 'or' ? ' or ' : ' and ')}` : ''}`;
   const body = steps.length ? steps.map((x, i) => (i === 0 ? x : x.startsWith('wait') ? `then ${x}` : `then ${x}`)).join(', ') : '';
-  return { text: steps.length ? `${head}, Optezen will ${body}.` : `${head}, nothing is set to happen yet. Add an action.`, steps };
+  return { text: steps.length ? `${head}, Optezen will ${body}.` : `${head}, nothing is set to happen yet. Add a step.`, steps };
 }
 
 export type Problem = Issue & { fix?: string };

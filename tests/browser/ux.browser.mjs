@@ -16,18 +16,19 @@ test('[browser] login page: labelled field, no serious accessibility violations,
 test('[browser] onboarding wizard works with the keyboard only and offers a blank workspace without any template', async () => {
   const { page, close } = await open('/ux-fixtures/onboarding'); await page.getByLabel('Business name').fill('Keyboard Bakery'); await page.keyboard.press('Tab'); await page.getByRole('button', { name: 'Continue' }).press('Enter');
   assert.ok(await page.getByText('What does your business do?').isVisible()); await page.getByRole('button', { name: 'Continue' }).press('Enter');
-  assert.ok(await page.getByRole('radio', { name: /Blank workspace/ }).isChecked(), 'blank is available and selected by default'); assert.equal(await page.getByRole('radio').count() >= 1, true);
+  assert.ok(await page.getByRole('radio', { name: /Start simple/ }).isChecked(), 'blank is available and selected by default'); assert.equal(await page.getByRole('radio').count() >= 1, true);
   await page.getByRole('button', { name: 'Continue' }).press('Enter'); assert.ok(await page.getByRole('heading', { name: 'Keyboard Bakery' }).isVisible().catch(() => false) || await page.getByText('Keyboard Bakery').first().isVisible());
   assert.deepEqual(await axe(page), []); await close();
 });
 
-test('[browser][fixture data] desktop shell: sidebar, quick actions, my follow-ups with one-tap Done, labelled controls, accessible', async () => {
+test('[browser][fixture data] desktop shell: sidebar, quick actions, my to-dos with one-tap Done, labelled controls, accessible', async () => {
   const { page, close } = await open('/ux-fixtures/home'); assert.ok(await page.locator('.side').isVisible()); assert.ok(!(await page.locator('.mbar').isVisible()), 'the phone menu bar is hidden on desktop'); assert.ok(!(await page.locator('.tabbar').isVisible()));
-  assert.ok(await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link', { name: 'New lead' }).isVisible()); await page.locator('.topbar, header').getByText('Create', { exact: true }).first().click(); assert.ok(await page.getByRole('link', { name: /^Vehicles/ }).first().isVisible()); await page.keyboard.press('Escape'); assert.ok(await page.getByRole('link', { name: 'Book appointment' }).isVisible());
-  assert.equal(await page.locator('.figures a[href="/work/leads?assignee=me"]').count(), 1);
-  assert.equal(await page.locator('.figures a[href="/tasks?view=overdue"]').count(), 1);
+  assert.ok(await page.getByRole('navigation', { name: 'Quick actions' }).getByRole('link', { name: 'New lead' }).isVisible()); await page.locator('.topbar, header').getByText('Add', { exact: true }).first().click(); assert.ok(await page.getByRole('link', { name: /^Vehicles/ }).first().isVisible()); await page.keyboard.press('Escape'); assert.ok(await page.getByRole('link', { name: 'Book appointment' }).isVisible());
+  assert.equal(await page.locator('.num-tile[href^="/tasks?view=overdue&scope="]').count(), 1);
+  const tile = n => page.locator('.num-tile', { hasText: n }); assert.match(await tile('Late to-dos').innerText(), /12/); assert.match(await tile('Won this month').innerText(), /32,500/); assert.match(await tile('Won this month').innerText(), /Nothing last month/);
+  const late = page.getByRole('region', { name: 'Late' }); assert.equal(await late.getByRole('link', { name: 'Call Sample Lead A' }).getAttribute('href'), 'tel:+10000000001'); assert.ok(await page.getByRole('link', { name: 'See all 12' }).isVisible(), 'the list says how many more there are'); assert.ok(await page.getByRole('region', { name: 'Contact today' }).getByText('No phone').isVisible());
   assert.ok(!(await page.getByRole('link', { name: 'New invoice' }).count()), 'modules that are off or not allowed are absent');
-  assert.equal(await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).count(), 1); assert.ok(await page.getByLabel('Outcome for Call about the quote').isVisible());
+  assert.equal(await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).count(), 1); assert.equal(await page.getByLabel('Outcome for Call about the quote').count(), 0, 'no form to fill in: Done is one tap'); await page.getByRole('button', { name: /Add a note to .Call about the quote./ }).click(); assert.equal(await page.getByLabel('Outcome for Call about the quote').inputValue(), 'Completed', 'a note is there for whoever wants one');
   assert.equal(await page.getByText('Overdue').first().isVisible(), true); assert.match(await page.locator('main').innerText(), /In-app only/, 'notifications do not claim email, push or WhatsApp delivery');
   assert.deepEqual(await axe(page), []); await close();
 });
@@ -36,7 +37,8 @@ test('[browser][fixture data] phone layout: menu opens with the keyboard, bottom
   const { page, close } = await open('/ux-fixtures/home', { width: 390, height: 844 }, { touch: true });
   assert.ok(!(await page.locator('.side').isVisible())); assert.ok(await page.locator('.mbar').isVisible()); assert.ok(await page.locator('.tabbar').isVisible()); assert.ok((await overflow(page)) <= 0, 'no horizontal scroll');
   await page.keyboard.press('Tab'); assert.ok(await page.getByRole('link', { name: 'Skip to content' }).isVisible(), 'the skip link appears on first Tab'); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => document.activeElement?.id), 'main');
-  const summary = page.getByLabel('Open menu'); await summary.focus(); await page.keyboard.press('Enter'); assert.ok(await page.getByRole('navigation', { name: 'Workspace menu' }).getByRole('link', { name: 'Follow-ups' }).isVisible(), 'the menu opens without a touch gesture');
+  const done = await page.getByRole('button', { name: /Mark .Call about the quote. done/ }).boundingBox(); assert.ok(done.x >= 0 && done.x + done.width <= 390, 'Done is on the screen without sliding the table');
+  const summary = page.getByLabel('Open menu'); await summary.focus(); await page.keyboard.press('Enter'); assert.ok(await page.getByRole('navigation', { name: 'Workspace menu' }).getByRole('link', { name: 'To-do' }).isVisible(), 'the menu opens without a touch gesture');
   await page.keyboard.press('Enter'); // closes again
   for (const [name, loc] of [['tab bar link', page.locator('.tabbar a').first()], ['Done button', page.getByRole('button', { name: /Mark .Call about the quote. done/ })], ['quick action', page.getByRole('link', { name: 'New lead' })], ['menu button', summary]]) { const b = await loc.boundingBox(); assert.ok(b && b.height >= 44 && b.width >= 44 - 1, `${name} is at least 44px: ${JSON.stringify(b)}`); }
   assert.deepEqual(await axe(page), []); await close();
@@ -160,6 +162,25 @@ test('[browser] WhatsApp signup validates the PIN and recovers from Meta cancell
     await page.getByRole('button', {name:'Back'}).click();
     assert.equal(await page.getByLabel('Template name').inputValue(), 'welcome');
   } finally { await close(); }
+});
+
+test('[browser][fixture data] lead list: filter panel beside the table, ticking a box filters at once, frozen name column, phone opens the panel from a button', async () => {
+  const { page, close } = await open('/ux-fixtures/leads', { width: 1280, height: 800 });
+  const panel = page.locator('#lead-filters'); assert.ok(await panel.isVisible(), 'the panel is open on a computer'); assert.ok(await panel.getByRole('checkbox', { name: /^New/ }).isChecked(), 'the filters on the page are ticked');
+  assert.ok(await page.getByRole('table').getByText('VIP').isVisible()); assert.ok(await page.getByRole('table').getByText('Liver static 15').count() === 0, 'Ad is optional and off by default');
+  const t = page.locator('.lt-table tbody tr').first(); assert.ok(await t.locator('.due-chip.today').isVisible());
+  assert.deepEqual(await axe(page), []);
+  await page.locator('.table-wrap').first().evaluate(e => { e.scrollLeft = 2000; }); const box = await t.getByRole('link', { name: 'Asha Rao', exact: true }).boundingBox(); const wrap = await page.locator('.table-wrap').first().boundingBox(); assert.ok(box.x >= wrap.x && box.x < wrap.x + 120, 'the name stays in view when the table slides');
+  await page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(!(await panel.isVisible()), 'the panel can be hidden'); await page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(await panel.isVisible());
+  await panel.locator('summary', { hasText: 'Next to-do' }).click();
+  // The signed-out fixture redirects to login, so assert the actual filter request before that redirect.
+  const navigation = page.waitForRequest(req => new URL(req.url()).pathname === '/work/leads' && new URL(req.url()).searchParams.has('todo'));
+  await panel.getByRole('radio', { name: 'Late' }).click();
+  const u = new URL((await navigation).url()); assert.deepEqual([u.searchParams.getAll('stage'), u.searchParams.get('todo')], [['New'], 'late'], 'one tap filters, keeping the other filters');
+  await close();
+  const m = await open('/ux-fixtures/leads', { width: 390, height: 844 }, { touch: true }); const p2 = m.page.locator('#lead-filters');
+  assert.ok(!(await p2.isVisible()), 'hidden on a phone at first'); await m.page.getByRole('button', { name: /^Filters/ }).click(); assert.ok(await p2.isVisible()); assert.ok((await overflow(m.page)) <= 0, 'no sideways scroll on a phone');
+  const b = await p2.getByRole('checkbox', { name: /^New/ }).locator('xpath=..').boundingBox(); assert.ok(b.height >= 44, 'filter rows are big enough to tap'); await m.close();
 });
 
 test('[browser] first dashboard asks only for the business description', async () => {

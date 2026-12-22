@@ -18,7 +18,7 @@ import type { BlueprintRole } from '../../../../../lib/blueprints/types';
 import { LeadFields } from '../LeadFields';
 import { ConsentCard } from '../../../../../components/crm/ConsentCard';
 import { getConsent } from '../../../../../lib/crm/consent';
-import { addNoteAction, assignAction, completeTaskAction, createTaskAction, setConsentAction, updateLeadAction } from '../actions';
+import { addNoteAction, assignAction, completeTaskAction, createTaskAction, setConsentAction, setTagsAction, updateLeadAction } from '../actions';
 
 const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -44,8 +44,8 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
       case 'updated': return `Details updated: ${(m.fields as string[]).join(', ')}`;
       case 'stage_changed': return `Stage changed from ${m.from} to ${m.to}`;
       case 'assigned': return m.to ? `Assigned to ${name(m.to as string)}` : 'Unassigned';
-      case 'task_created': return `Follow-up added: ${a.body} (due ${fmtDate(m.due_date as string)}, owner ${name(m.owner_id as string)})`;
-      case 'task_completed': return `Follow-up completed: ${m.title}. Outcome: ${a.body}`;
+      case 'task_created': return `To-do added: ${a.body} (due ${fmtDate(m.due_date as string)}, owner ${name(m.owner_id as string)})`;
+      case 'task_completed': return `To-do finished: ${m.title}. Outcome: ${a.body}`;
       default: return a.body ?? '';
     }
   };
@@ -56,9 +56,9 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
   const phone = lead.contactHidden ? null : lead.phone, email = lead.contactHidden ? null : lead.email;
   return <div className="stack">
     <PageHeader title={lead.fullName} back={{ href: '/work/leads', label: 'Leads' }} badge={<span className="badge accent">{lead.stage}</span>} description={`${SOURCE_LABEL[lead.source]}, ${lead.assignedTo === null ? 'unassigned' : `owned by ${name(lead.assignedTo)}`}`} actions={<>
-      {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={15} />Call</a>}
-      {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={15} />WhatsApp</a>}
-      {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={15} />Email</a>}
+      {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={19} />Call</a>}
+      {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={19} />WhatsApp</a>}
+      {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={19} />Email</a>}
       {!isConverted && <LeadMacrosBar leadId={lead.id} />}
       {conversion.error ? null : conversion.data
         ? <Link className="btn primary" href={`/work/deals/${conversion.data.id}`}>View deal</Link>
@@ -90,8 +90,8 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
             <textarea id="note" name="note" className="input" required maxLength={4000} rows={3} aria-label="Note" placeholder="Call outcome, what they asked for, next step" />
           </ActionForm>
         </Card>
-        <Card title="Follow-ups">
-          {tasks.length === 0 && <p className="muted">No follow-ups yet.</p>}
+        <Card title="To-dos">
+          {tasks.length === 0 && <p className="muted">No to-dos yet.</p>}
           {tasks.map(t => <div className="stack" style={{ gap: 6, paddingBottom: 12, marginBottom: 12, borderBottom: '1px solid var(--line)' }} key={t.id}>
             <div className="row"><strong>{t.title}</strong>
               {t.status === 'done' ? <span className="badge done">Done</span> : <span className={t.dueDate < today ? 'badge late' : 'badge'}>{t.dueDate < today ? 'Overdue ' : 'Due '}{fmtDate(t.dueDate)}</span>}
@@ -103,17 +103,17 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
                   <Field id={`outcome-${t.id}`} name="outcome" label="What happened?" required maxLength={1000} />
                 </ActionForm>}
           </div>)}
-          <details open={open.length === 0}><summary>Add a follow-up</summary>
-            <div style={{ marginTop: 12 }}><ActionForm action={createTaskAction} submit="Add follow-up" resetOnSuccess>
+          <details open={open.length === 0}><summary>Add a to-do</summary>
+            <div style={{ marginTop: 12 }}><ActionForm action={createTaskAction} submit="Add to-do" resetOnSuccess>
               <input type="hidden" name="leadId" value={lead.id} />
               <div className="form-grid">
                 <Field id="title" name="title" label="What to do" required maxLength={200} />
-                <Field id="dueDate" name="dueDate" label="Due" type="date" required defaultValue={today} />
-                <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
+                <Field id="dueDate" name="dueDate" label="When" type="date" required defaultValue={today} />
+                <div className="field"><label htmlFor="ownerId">Who</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
               </div>
             </ActionForm></div></details>
         </Card>
-        <Card title="Activity">
+        <Card title="What has happened">
           <ol className="timeline">{activities.map(a => <li key={a.id}>
             <p>{describe(a)}</p>
             <small className="muted">{a.actorId ? name(a.actorId) === 'you' ? 'You' : name(a.actorId) : 'System'}, <LocalTime iso={a.createdAt} /></small>
@@ -129,7 +129,14 @@ export default async function LeadDetail({ params }: { params: Promise<{ id: str
               <LeadFields lead={lead} />
             </ActionForm></div></details>
         </Card>
-        <Card title="Owner">
+        <Card title="Tags" description="Short labels such as VIP or Hot, used to find leads later">
+          {lead.tags?.length ? <p className="tags">{lead.tags.map(t => <span key={t} className="tag-chip">{t}</span>)}</p> : <p className="muted">No tags yet.</p>}
+          {(manager || lead.assignedTo === null || lead.assignedTo === ctx.userId) && <ActionForm action={setTagsAction} submit="Save tags">
+            <input type="hidden" name="leadId" value={lead.id} />
+            <Field id="tags" name="tags" label="Tags, separated by commas" defaultValue={(lead.tags ?? []).join(', ')} maxLength={330} hint="Up to 10 tags of 30 characters each." />
+          </ActionForm>}
+        </Card>
+        <Card title="Who looks after this lead">
           {manager || canClaim
             ? <ActionForm action={assignAction} submit={manager ? 'Update owner' : 'Assign to me'} className="inline">
                 <input type="hidden" name="leadId" value={lead.id} />

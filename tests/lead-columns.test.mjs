@@ -4,7 +4,7 @@ import { parseLeadColumnPreferences } from '../src/lib/crm/lead-columns.ts';
 
 test('lead column preferences fall back for malformed or obsolete stored data', () => {
   for (const raw of [null, undefined, '{', '"email"', '{}', '["obsolete"]']) {
-    assert.deepEqual(parseLeadColumnPreferences(raw), ['email', 'owner'], String(raw));
+    assert.deepEqual(parseLeadColumnPreferences(raw), ['tags', 'owner', 'source', 'created'], String(raw));
   }
 });
 

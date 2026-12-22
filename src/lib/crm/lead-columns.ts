@@ -1,12 +1,18 @@
 export const LEAD_OPTIONAL_COLUMNS = [
+  ['tags', 'Tags'],
   ['email', 'Email'],
-  ['source', 'Source'],
-  ['notes', 'Notes'],
   ['owner', 'Owner'],
-  ['updated', 'Updated'],
+  ['source', 'Source'],
+  ['calls', 'Calls made'],
+  ['lastCall', 'Last call'],
+  ['campaign', 'Campaign'],
+  ['ad', 'Ad'],
+  ['created', 'Added'],
+  ['notes', 'Notes'],
+  ['updated', 'Last changed'],
 ] as const;
 
-export const DEFAULT_LEAD_COLUMNS = ['email', 'owner'] as const;
+export const DEFAULT_LEAD_COLUMNS = ['tags', 'owner', 'source', 'created'] as const;
 
 const validColumns = new Set<string>(LEAD_OPTIONAL_COLUMNS.map(([key]) => key));
 

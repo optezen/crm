@@ -9,7 +9,7 @@ import { Notice } from '../../components/ui/Notice';
 import { aiDraftAction, createWithProposalAction, createWorkspaceAction, onboardingChatAction } from './actions';
 import type { OnboardingMessage, StarterProposal } from '../../lib/ai/onboarding';
 
-const STEPS = ['Business', 'About', 'Starting point', 'Preview'];
+const STEPS = ['Name', 'About', 'Choose', 'Check'];
 
 export function Wizard({ blocked, aiAvailable }: { blocked?: string; aiAvailable: boolean }) {
   const [step, setStep] = useState(0);
@@ -58,7 +58,7 @@ export function Wizard({ blocked, aiAvailable }: { blocked?: string; aiAvailable
 
     {step === 2 && <div className="stack">
       <fieldset className="choices"><legend className="sr-only">Starting point</legend>
-        {radio('blank', 'Blank workspace', 'Leads, tasks and a simple pipeline. Add anything else later.')}
+        {radio('blank', 'Start simple', 'Leads and a to-do list. Add anything else later.')}
         {suggested.map(p => radio(`preset:${p.key}`, p.name, `Suggested. ${p.summary}`))}
         {aiDraft && radio('ai', 'Draft from your description', 'Review it on the next step.')}
         {proposal && radio('conv', 'Setup from your conversation', 'Review it on the next step.')}
@@ -78,7 +78,7 @@ export function Wizard({ blocked, aiAvailable }: { blocked?: string; aiAvailable
     </div>}
 
     {step === 3 && config && <>
-      <Card title={config.businessName} description={pick === 'ai' ? 'Drafted by the assistant.' : pick === 'blank' ? 'Blank workspace' : `Starting from the “${presets.find(p => `preset:${p.key}` === pick)?.name}” starting point.`}>
+      <Card title={config.businessName} description={pick === 'ai' ? 'Drafted by the assistant.' : pick === 'blank' ? 'Start simple' : `Starting from the “${presets.find(p => `preset:${p.key}` === pick)?.name}” starting point.`}>
         <div className="stack" style={{ gap: 16 }}>
           {config.description && <p className="muted">{config.description}</p>}
           <div><h3>Modules</h3><p className="chips" style={{ marginTop: 8 }}>{config.modules.map(m => <span className="chip" key={m.key}>{m.label}{m.status === 'planned' ? ' (planned)' : ''}</span>)}</p></div>

@@ -13,3 +13,9 @@ Setup (when ready, on the Optezen Cloudflare account):
 - Create bucket `optezen-files` (keep it private, no public URL).
 - R2 API token with Object Read & Write on that bucket only → `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` as Worker secrets.
 - Bucket CORS: allow `PUT`, `GET` from the app origin, allowed header `content-type`.
+
+# Nightly database backup
+
+`.github/workflows/db-backup.yml` runs `scripts/db-backup.mjs` every night at 03:30 IST: `pg_dump` (custom format) → private bucket `optezen-backups`, keeps 14 days.
+Use a **separate** R2 token limited to the backup bucket. Restore: `pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" file.dump`.
+Supabase Pro also keeps its own daily backups; this copy is ours, outside Supabase.

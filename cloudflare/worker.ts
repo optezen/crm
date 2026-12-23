@@ -4,11 +4,12 @@
 import { default as nextHandler } from '../.open-next/worker.js';
 import { createClient } from '@supabase/supabase-js';
 import { runCronWindow } from '../src/lib/workers/cron.ts';
-import { automationTick, integrationsTick, maintenanceTick, type TickDb } from '../src/lib/workers/ticks.ts';
+import { automationTick, filesPurgeTick, integrationsTick, maintenanceTick, type TickDb } from '../src/lib/workers/ticks.ts';
 import { keyringFromEnv } from '../src/lib/integrations/crypto.ts';
 import { checkTarget } from '../src/lib/env-guard.ts';
 
-type Env = Record<string, string | undefined> & { FILES?: unknown };
+type R2Bucket = { delete(keys: string | string[]): Promise<void> };
+type Env = Record<string, string | undefined> & { FILES?: R2Bucket };
 const log = (o: Record<string, unknown>) => console.log(JSON.stringify({ t: new Date().toISOString(), ...o }));
 
 function workerDb(env: Env) {
@@ -19,12 +20,20 @@ function workerDb(env: Env) {
   throw new Error('Set WORKER_JWT + SUPABASE_ANON_KEY (preferred) or SUPABASE_SERVICE_ROLE_KEY as Worker secrets.');
 }
 
+// Maintenance also clears R2 objects of deleted files (needs the FILES bucket binding from wrangler.jsonc).
+async function maintenanceWithFiles(db: TickDb, bucket?: R2Bucket) {
+  const m = await maintenanceTick(db);
+  if (!bucket) return m;
+  try { const f = await filesPurgeTick(db, keys => bucket.delete(keys)); return { busy: false, stats: { ...m.stats, files_purged: f.stats?.purged ?? 0 } }; }
+  catch (e) { log({ level: 'error', worker: 'maintenance', message: `files purge: ${(e as Error).message}` }); return m; }
+}
+
 export async function scheduled(controller: { cron: string; scheduledTime: number }, env: Env) {
   const problem = checkTarget(env); if (problem) { log({ level: 'error', message: `Cron refused: ${problem}` }); return; }
   const db = workerDb(env) as unknown as TickDb & { rpc: TickDb['rpc'] };
   const workers: Parameters<typeof runCronWindow>[0]['workers'] = [
     { name: 'automation', pollMs: Number(env.AUTOMATION_POLL_MS) || 5000, tick: () => automationTick(db, Number(env.AUTOMATION_BATCH) || 20) },
-    { name: 'maintenance', pollMs: 60_000, once: true, tick: () => maintenanceTick(db) },
+    { name: 'maintenance', pollMs: 60_000, once: true, tick: () => maintenanceWithFiles(db, (env as { FILES?: R2Bucket }).FILES) },
   ];
   // Integrations need the encryption key; without it they are simply not run (and their heartbeat goes stale, which /api/health/workers reports).
   try { const key = keyringFromEnv(env); workers.push({ name: 'integrations', pollMs: Number(env.INTEGRATION_POLL_MS) || 5000, tick: () => integrationsTick(db, key) }); }

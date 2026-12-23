@@ -29,3 +29,14 @@ export async function integrationsTick(db: TickDb, key: Key, fetchImpl: typeof f
     credentials: async id => (await db.from('integration_credentials').select('ciphertext').eq('connection_id', id).maybeSingle()).data?.ciphertext ?? null });
   return { busy: r.busy, stats: { statuses: r.statuses, lead_events: r.leads.claimed, leads_created: r.leads.created, messages_sent: r.messages.sent, messages_failed: r.messages.failed, payments_applied: r.payments.applied, payments_held: r.payments.held } };
 }
+
+// Remove R2 objects of deleted files (and of uploads never confirmed), then forget the rows. `removeKeys` is the R2 binding's delete
+// (it takes up to 1000 keys and ignores missing ones), so a retry after a crash between the two steps is harmless.
+export async function filesPurgeTick(db: TickDb, removeKeys: (keys: string[]) => Promise<unknown>, batch = 200): Promise<TickResult> {
+  const claim = await db.rpc('files_purge_claim', { p_limit: batch }); if (claim.error) throw fail(claim.error);
+  const rows = (claim.data ?? []) as { id: string; object_key: string }[];
+  if (rows.length === 0) return { busy: false, stats: { purged: 0 } };
+  await removeKeys(rows.map(r => r.object_key));
+  const done = await db.rpc('files_purge_done', { p_ids: rows.map(r => r.id) }); if (done.error) throw fail(done.error);
+  return { busy: rows.length >= batch, stats: { purged: Number(done.data) || 0 } };
+}

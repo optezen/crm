@@ -44,13 +44,13 @@ export function HomeView({ businessName, d, work, everyone, userId, names, me, m
   const count = (l: WorkList | null) => l ? l.total.toLocaleString('en-IN') : 'Not available';
 
   return <div className="stack" style={{ gap: 18 }}>
-    <PageHeader description={businessName} title={me ? `Welcome, ${me.split('@')[0]}` : 'Welcome'} actions={<>
+    <section className="hero" aria-label="Today"><PageHeader description={<><span className="hero-date">{new Date().toLocaleDateString('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long' })}</span>{businessName && <span className="hero-biz">{businessName}</span>}</>} title={me ? `Welcome, ${me.split('@')[0]}` : 'Welcome'} actions={<>
       {manager && <nav className="seg" aria-label="Whose work to show"><Link href="/work" aria-current={everyone ? 'page' : undefined}>Everyone</Link><Link href="/work?who=me" aria-current={everyone ? undefined : 'page'}>Only me</Link></nav>}
       <nav className="row quick" aria-label="Quick actions">
         {apptOn && <Link className="btn" href="/work/appointments/new"><Icon name="calendar" />Book appointment</Link>}
         {leadsOn && <Link className="btn" href="/work/leads/queue"><Icon name="phone" />Start calling</Link>}
         {leadsOn && <Link className="btn primary" href="/work/leads/new"><Icon name="plus" />New lead</Link>}
-      </nav></>} />
+      </nav></>} /></section>
 
     {custom.length > 0 && <nav aria-label="Business records" className="row">
       {custom.map(m => <Link className="btn" key={m.key} href={`/work/${m.key}`}>{m.label}</Link>)}

@@ -1,0 +1,18 @@
+// Cloudflare Workers config for Optezen CRM. Local only until the Optezen Cloudflare account exists:
+//   npm run cf:preview   -> builds with OpenNext and runs locally in workerd (Miniflare R2 = local disk, nothing leaves this machine)
+// Secrets (never here): `wrangler secret put NAME` — see .dev.vars.example for the list.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "optezen-crm",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "optezen-crm" }],
+  // Customer files and photos. Private bucket: browsers get short-lived signed URLs only (src/lib/files/r2.ts).
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "optezen-files" }],
+  // Replaces the Fly.io workers: one trigger a minute; each run loops ~50 s (src/lib/workers/cron.ts).
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "vars": { "OPTIZEN_ENV": "development" }
+}

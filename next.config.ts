@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
-// pdfkit reads its own files at runtime, so it is loaded from node_modules instead of being bundled; the invoice PDF route also needs the bundled fonts in the standalone output.
+// pdfkit is loaded from node_modules instead of being bundled. Invoice fonts are embedded in code (src/lib/billing/fonts.generated.ts), so no files need tracing
+// and the same build runs on Node and on Cloudflare Workers (OpenNext, see wrangler.jsonc).
 // Security headers for every response. The CSP is deliberately limited to directives that cannot break hydration or inline styles (no script-src): it forbids framing (clickjacking), <base> and plugin injection, and cross-origin form posts.
 // Camera, location and the rest are off; the microphone is allowed for this origin only because voice input uses it. HSTS is set by the host for HTTPS domains.
 const securityHeaders = [
@@ -14,5 +15,5 @@ const hostedFormHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), microphone=()' },
 ];
-const nextConfig: NextConfig = { devIndicators: false, async headers() { return [{ source: '/((?!f/).*)', headers: securityHeaders }, { source: '/f/:path*', headers: hostedFormHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'], outputFileTracingIncludes: { '/api/billing/invoices/[id]/pdf': ['./assets/fonts/**'] } };
+const nextConfig: NextConfig = { devIndicators: false, async headers() { return [{ source: '/((?!f/).*)', headers: securityHeaders }, { source: '/f/:path*', headers: hostedFormHeaders }]; }, output: 'standalone', serverExternalPackages: ['pdfkit'] };
 export default nextConfig;

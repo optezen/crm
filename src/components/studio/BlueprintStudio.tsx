@@ -123,7 +123,7 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
           <button type="button" className="btn primary" disabled={pending || !check.ok} onClick={() => setAskOn(true)}>{enabled ? 'Update' : 'Turn on'}</button></span></div>
       {!check.ok && <section className="fix" role="alert"><strong>Fix this first</strong><ul>{check.errors.map(e => <li key={e}><span>{plain(e)}</span></li>)}</ul></section>}
 
-      <BlueprintCanvas definition={def} stage={stage} onStage={pick} />
+      <BlueprintCanvas definition={def} stage={stage} move={openMove} onStage={pick} onMove={(from, id) => { pick(from); setOpenMove(id); focusNext.current = `move-${id}`; }} />
       {editor}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`toast${msg.ok ? '' : ' err'}`}>{msg.text}<button type="button" className="btn quiet icon-only sm end" aria-label="Dismiss message" onClick={() => setMsg(undefined)}><Icon name="close" size={16} /></button></p>}
     </div>

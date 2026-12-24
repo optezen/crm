@@ -22,16 +22,17 @@ test('[browser][blueprint] the list shows every stage, and the one you press ope
   await page.locator('#stage-any').click(); assert.match(await page.getByRole('region', { name: 'From any stage' }).innerText(), /Lost/); assert.ok((await overflow(page)) <= 0);
 });
 
-test('[browser][blueprint] the picture curves around a shared goal, fits, and follows the list both ways', async () => {
-  const { page, posts } = await open('blueprint/calling'); const pic = picture(page); await pic.locator('[data-shape=curve]').waitFor(); assert.equal(await pic.getByRole('button').count(), 9); assert.equal(await pic.locator('svg > path.ln-goal, svg > path.ln-lit').count(), 6, 'five lines into the goal, plus the next step of the picked stage');
-  await pic.getByRole('button', { name: 'Call Attempt 3' }).click(); assert.ok(await stage(page, 'Call Attempt 3').isVisible()); await pick(page, 'Connected'); assert.equal(await pic.getByRole('button', { name: 'Connected', exact: true }).getAttribute('aria-pressed'), 'true');
-  for (const width of [1440, 1100, 900]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(150); assert.ok((await overflow(page)) <= 0, `page fits ${width}`); assert.ok(await pic.evaluate(e => e.scrollWidth <= e.clientWidth), `picture fits ${width}`); }
+test('[browser][blueprint] the picture draws every move by name, fits, and follows the list both ways', async () => {
+  const { page, posts } = await open('blueprint/calling'); const pic = picture(page), box = name => pic.locator('.bmap-node').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }); await pic.locator('[data-shape=curve]').waitFor(); assert.equal(await pic.locator('.bmap-node').count(), 13); assert.equal(await pic.locator('svg > path').count(), 23); assert.equal(await pic.locator('.bmap-name').count(), 23, 'every line has its name'); assert.ok(!/no room/.test(await pic.innerText()));
+  assert.match(await box('Lost Lead').innerText(), /From Pre-Qualified, No-Show, Consultation Completed, Active Nurture, Contact in Future/); await box('Call Attempt 3').click(); assert.ok(await stage(page, 'Call Attempt 3').isVisible()); await pick(page, 'Active Nurture'); assert.equal(await box('Active Nurture').getAttribute('aria-pressed'), 'true'); assert.equal(await pic.locator('svg > path.ln-lit').count(), 3, 'its moves stand out');
+  await pic.getByRole('button', { name: 'Re-engaged', exact: true }).click(); assert.ok(await page.getByRole('region', { name: 'Rules for moving to Pre-Qualified' }).isVisible()); assert.equal(await pic.locator('svg > path.ln-lit').count(), 1);
+  for (const width of [1440, 1100, 900, 827, 676]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(200); assert.ok((await overflow(page)) <= 0, `page fits ${width}`); assert.ok(await pic.evaluate(e => e.scrollWidth <= e.clientWidth), `picture fits ${width}`); assert.equal(await pic.locator('.bmap-name').count(), 23, `every name shows at ${width}`); }
   assert.deepEqual(await axe(page), []); assert.deepEqual(posts, []);
 });
 
-test('[browser][blueprint] the picture counts the moves it does not draw', async () => {
-  const { page } = await open('blueprint'); await picture(page).locator('[data-shape=rows]').waitFor(); assert.ok(!/not drawn/.test(await picture(page).innerText())); await pick(page, 'Contacted'); await stage(page, 'Contacted').getByLabel('Add another place to go after Contacted').click(); await button(stage(page, 'Contacted'), 'New').click();
-  assert.match(await picture(page).innerText(), /1 more move is not drawn here/);
+test('[browser][blueprint] a new move appears in the picture at once', async () => {
+  const { page } = await open('blueprint'); await picture(page).locator('[data-shape=rows]').waitFor(); const lines = await picture(page).locator('svg > path').count(); await pick(page, 'Contacted'); await stage(page, 'Contacted').getByLabel('Add another place to go after Contacted').click(); await button(stage(page, 'Contacted'), 'New').click();
+  await picture(page).getByRole('button', { name: 'Move to New', exact: true }).waitFor({ timeout: 3000 }); assert.equal(await picture(page).locator('svg > path').count(), lines + 1);
 });
 
 test('[browser][blueprint] add a place to go, choose its rules, and remove it again, with the keyboard', async () => {
@@ -44,8 +45,8 @@ test('[browser][blueprint] add a place to go, choose its rules, and remove it ag
 
 test('[browser][blueprint] add, limit and remove a stage; a repeated name is refused in words', async () => {
   const { page } = await open('blueprint'); const field = page.getByLabel('Add another stage'); await field.fill('won'); await page.keyboard.press('Enter'); await page.getByRole('alert').filter({ hasText: 'There is already a stage called won.' }).waitFor();
-  await field.fill('Thinking'); await page.keyboard.press('Enter'); const s = stage(page, 'Thinking'); await s.waitFor(); await s.getByLabel(/Tell someone if a lead waits here too long/).check(); await s.getByLabel('After how many hours?').fill('48'); assert.match(await page.getByRole('list', { name: 'Stages' }).innerText(), /Thinking\s*Alert after 2 days/); assert.equal(await picture(page).getByRole('button', { name: 'Thinking' }).count(), 1);
-  await s.getByRole('button', { name: 'Remove this stage' }).click(); assert.equal(await s.count(), 0); assert.equal(await picture(page).getByRole('button', { name: 'Thinking' }).count(), 0);
+  await field.fill('Thinking'); await page.keyboard.press('Enter'); const s = stage(page, 'Thinking'); await s.waitFor(); await s.getByLabel(/Tell someone if a lead waits here too long/).check(); await s.getByLabel('After how many hours?').fill('48'); assert.match(await page.getByRole('list', { name: 'Stages' }).innerText(), /Thinking\s*Alert after 2 days/); assert.equal(await picture(page).locator('.bmap-node', { hasText: 'Thinking' }).count(), 1);
+  await s.getByRole('button', { name: 'Remove this stage' }).click(); assert.equal(await s.count(), 0); assert.equal(await picture(page).locator('.bmap-node', { hasText: 'Thinking' }).count(), 0);
 });
 
 test('[browser][blueprint] Try it says yes or not yet, with reasons, and writes nothing', async () => {
@@ -57,8 +58,8 @@ test('[browser][blueprint] Try it says yes or not yet, with reasons, and writes 
 test('[browser][blueprint] Ask AI changes the stages but saves nothing (network mocked), and says so when it fails', async () => {
   const { page } = await open('blueprint'); let ok = false;
   await page.route('**/api/blueprints/ai-draft', async route => { const b = JSON.parse(route.request().postData()); if (!ok) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'The assistant is not set up.' }) }); return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ definition: { ...b.currentDefinition, states: [...b.currentDefinition.states, 'Paid'] }, name: 'x', reply: 'Added Paid.' }) }); });
-  await button(page, 'Ask AI').click(); const p = page.locator('.ed-side'); await p.getByLabel('What should change?').fill('Add a paid stage'); await p.getByRole('button', { name: 'Change it for me' }).click(); await p.getByText('The assistant is not set up.').waitFor(); assert.equal(await picture(page).getByRole('button', { name: 'Paid' }).count(), 0);
-  ok = true; await p.getByLabel('What should change?').fill('Add a paid stage'); await p.getByRole('button', { name: 'Change it for me' }).click(); await p.getByText('Added Paid.').waitFor(); assert.ok(await picture(page).getByRole('button', { name: 'Paid' }).isVisible());
+  await button(page, 'Ask AI').click(); const p = page.locator('.ed-side'); await p.getByLabel('What should change?').fill('Add a paid stage'); await p.getByRole('button', { name: 'Change it for me' }).click(); await p.getByText('The assistant is not set up.').waitFor(); assert.equal(await picture(page).locator('.bmap-node', { hasText: 'Paid' }).count(), 0);
+  ok = true; await p.getByLabel('What should change?').fill('Add a paid stage'); await p.getByRole('button', { name: 'Change it for me' }).click(); await p.getByText('Added Paid.').waitFor(); assert.ok(await picture(page).locator('.bmap-node', { hasText: 'Paid' }).isVisible());
 });
 
 test('[browser][blueprint] phone: the list, then the stage, and back; no sideways scrolling, controls at least 44px; no serious axe violations on phone or desktop', async () => {

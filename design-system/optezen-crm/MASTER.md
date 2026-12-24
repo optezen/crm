@@ -55,5 +55,5 @@ Check light and dark, 1440px and 375px wide, keyboard only, and an employee acco
 - Lead (`LeadView`): facts on the left; note, next to-do and history on the right.
 - Bills (`BillsView`): list on the left, the open bill on the right. Under 1180px only one shows at a time.
 - Stock (`StockView`): the three numbers on top are also the filters.
-- Blueprint (`BlueprintStudio`): the whole process as a still picture on top (`.bmap`, laid out by `lib/builder/blueprintMap.ts`), the list of stages and the one being changed below (`.bx`). Stages that share a goal curve around it; otherwise they run in rows that wrap. Never scroll it sideways. On a phone there is no picture: the list, then the stage.
+- Blueprint (`BlueprintStudio`): the whole process as a still picture on top (`.bmap`, laid out by `lib/builder/blueprintMap.ts`), the list of stages and the one being changed below (`.bx`). Stages that share a goal curve around it; otherwise they run in rows that wrap. Every move is drawn with its name, and lost leads sit in one bar that lists where they come from: never leave a move out without saying so. Never scroll it sideways. On a phone there is no picture: the list, then the stage.
 - Voice setup (`.vo`, `src/app/onboarding/VoiceOnboarding.tsx`): navy side shows what AI understood, talking or typing on the right. Always say truthfully where the sound goes.

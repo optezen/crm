@@ -13,7 +13,7 @@ import { PageHeader } from '../ui/PageHeader';
 
 const METHODS: [string, string][] = [['cash', 'Cash'], ['bank_transfer', 'Bank transfer'], ['card', 'Card (recorded manually)'], ['upi', 'UPI (recorded manually)'], ['cheque', 'Cheque'], ['other', 'Other']];
 const words = (v: unknown) => { const t = String(v ?? '').replaceAll('_', ' '); return t ? t[0]!.toUpperCase() + t.slice(1) : ''; };
-const FILTERS = [['all', 'All'], ['unpaid', 'Unpaid'], ['paid', 'Paid'], ['draft', 'Drafts']] as const;
+const FILTERS = [['all', 'All'], ['unpaid', 'Unpaid'], ['paid', 'Paid'], ['draft', 'Quotes / Drafts']] as const;
 export type BillFilter = (typeof FILTERS)[number][0];
 export const billFilter = (v: unknown): BillFilter => FILTERS.find(([k]) => k === v)?.[0] ?? 'all';
 /** Drafts first, because they still need work, then the newest number. */
@@ -28,7 +28,7 @@ export function BillsView({ list, names, show, openId, reading, children }: { li
   for (const i of owing) out.set(i.currency, (out.get(i.currency) ?? 0) + Number(i.balance_due));
   const rows = billsFor(list, show), keep = show === 'all' ? '' : `?show=${show}`;
   return <div className={`stack bills${reading ? ' reading' : ''}`}>
-    <PageHeader title="Bills" description={list.length === 0 ? undefined : <>{out.size === 0 ? 'Nobody owes you money' : `${[...out].map(([c, v]) => money(v, c)).join(', ')} to collect from ${owing.length} ${owing.length === 1 ? 'bill' : 'bills'}`}{late > 0 && <span className="danger-text">, {late} overdue</span>}</>} actions={<Link className="btn primary" href="/work/billing/new"><Icon name="plus" />New bill</Link>} />
+    <PageHeader title="Bills & quotes" description={list.length === 0 ? undefined : <>{out.size === 0 ? 'Nobody owes you money' : `${[...out].map(([c, v]) => money(v, c)).join(', ')} to collect from ${owing.length} ${owing.length === 1 ? 'bill' : 'bills'}`}{late > 0 && <span className="danger-text">, {late} overdue</span>}</>} actions={<Link className="btn primary" href="/work/billing/new"><Icon name="plus" />New bill / quote</Link>} />
     <div className="bills-grid">
       <section className="card bill-list" aria-label="All bills">
         <nav className="tabs" aria-label="Show bills">{FILTERS.map(([k, l]) => <Link key={k} href={`/work/billing${k === 'all' ? '' : `?show=${k}`}`} aria-current={k === show ? 'page' : undefined}>{l}</Link>)}</nav>

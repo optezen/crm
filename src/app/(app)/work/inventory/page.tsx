@@ -6,6 +6,7 @@ import { opsManage } from '../../../../lib/operations/ops';
 import { OpsGate } from '../../../../components/OpsGate';
 import { Card } from '../../../../components/ui/Card';
 import { StockView } from '../../../../components/ops/StockView';
+import { StockScanner } from '../../../../components/ops/StockScanner';
 import { LocalTime } from '../../../../components/ui/LocalTime';
 import { type OpField } from '../../../../components/OpForm';
 import { ProductEditor } from '../../../../components/ProductEditor';
@@ -31,6 +32,11 @@ async function Body(s: Extract<Awaited<ReturnType<typeof getWorkspaceState>>, { 
   const tabs: [string, string][] = [['stock', 'All items'], ['locations', 'By location'], ['movements', 'Movements'], ...(manage ? [['setup', 'Products and setup'] as [string, string]] : [])]; const view = tabs.some(([k]) => k === tab) ? tab : 'stock';
   return <div className="stack">
     <PageHeader title="Stock" description={prods.length ? `${activeProds.length} ${activeProds.length === 1 ? 'item' : 'items'} in ${activeLocs.length} ${activeLocs.length === 1 ? 'place' : 'places'}` : undefined} actions={ready && <>
+      <StockScanner
+        products={activeProds.map(p => ({ id: p.product_id, name: p.name, sku: p.sku, onHand: Number(p.on_hand), unit: p.unit }))}
+        locations={activeLocs.map(l => ({ id: l.id, name: l.name }))}
+        canReceive={manage}
+      />
       {manage && <><OpDialog label="Transfer" title="Transfer between locations" fn="stock_transfer" fields={f(product, { name: 'p_from', label: 'From', type: 'select', required: true, options: locOpts }, { name: 'p_to', label: 'To', type: 'select', required: true, options: locOpts }, { name: 'p_batch', label: 'Lot (if tracked)', type: 'select', options: lotOpts }, qty, { name: 'p_reason', label: 'Note' })} submit="Transfer" message="Transferred." />
         <OpDialog label="Adjust" title="Adjust stock" note="Enter the quantity you counted. The difference is recorded." fn="stock_adjust" fields={f(product, { name: 'p_location', label: 'Location', type: 'select', required: true, options: locOpts }, { name: 'p_batch', label: 'Lot (if tracked)', type: 'select', options: lotOpts }, { name: 'p_counted', label: 'Counted quantity', type: 'number', required: true, step: '0.001' }, { name: 'p_reason', label: 'Reason', required: true })} submit="Adjust" message="Stock adjusted." />
         <OpDialog label="Stock in" title="Stock in" fn="stock_receive" fields={f(product, { name: 'p_location', label: 'Location', type: 'select', required: true, options: locOpts }, qty, { name: 'p_lot', label: 'Lot code (if tracked)' }, { name: 'p_expiry', label: 'Expiry date', type: 'date' }, { name: 'p_supplier', label: 'Supplier', type: 'select', options: sups.filter(x => x.active).map(x => [x.id, x.name]) }, { name: 'p_purchase_ref', label: 'Purchase reference' }, { name: 'p_reason', label: 'Note' })} submit="Receive" message="Stock received." /></>}

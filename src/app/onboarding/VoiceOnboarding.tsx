@@ -70,7 +70,8 @@ export function VoiceOnboarding({
   blocked?: string;
   previewOrgName?: string;
 }) {
-  const [step, setStep] = useState<2 | 3>(2);
+  const [step, setStep] = useState<2 | 3 | 4>(2);
+  const [buildPhase, setBuildPhase] = useState(0);
   const [inputMode, setInputMode] = useState<'voice' | 'type'>('voice');
   const [speechLang, setSpeechLang] = useState<'en-IN' | 'hi-IN'>('en-IN');
 
@@ -379,6 +380,11 @@ export function VoiceOnboarding({
     }
 
     setBuilding(true);
+    setBuildPhase(0);
+    setStep(3);
+    const phaseTimer = setInterval(() => {
+      setBuildPhase((p) => (p < 4 ? p + 1 : p));
+    }, 650);
     try {
       const res = await fetch('/api/onboarding/ai-architect', {
         method: 'POST',
@@ -391,16 +397,21 @@ export function VoiceOnboarding({
       const data = await res.json();
       if (!res.ok || !data?.plan) {
         setError(data?.error || 'Could not build your CRM plan. Please try again.');
+        setStep(2);
         return;
       }
       const nextPlan = data.plan as AiWorkspacePlan;
       setPlan(nextPlan);
       setPlanSource(data.source ?? null);
       setEnabledWorkflows((nextPlan.automations ?? []).map(() => true));
-      setStep(3);
+      setBuildPhase(5);
+      await new Promise((r) => setTimeout(r, 450));
+      setStep(4);
     } catch {
       setError('Could not reach the server. Please try again.');
+      setStep(2);
     } finally {
+      clearInterval(phaseTimer);
       setBuilding(false);
     }
   }
@@ -472,9 +483,17 @@ export function VoiceOnboarding({
   const pills = (items: string[], waiting: string) =>
     items.length > 0 ? items.map((t) => <li key={t}>{t}</li>) : <li className="wait">{waiting}</li>;
   const steps = [
-    { title: 'Account created', sub: `Signed in as ${userLabel}` },
-    { title: 'Bolo, apne business ke baare mein', sub: 'Just talk. No forms, no list of questions.' },
-    { title: 'AI builds, you check', sub: 'You can change anything later' },
+    { title: 'Sign up', sub: `Signed in as ${userLabel}` },
+    { title: 'Just talk, AI listens', sub: 'Bolo, apne business ke baare mein' },
+    { title: 'AI builds your CRM', sub: 'Stages, lists, rules & automations' },
+    { title: 'Review & go live', sub: 'Change anything later, by voice' },
+  ];
+  const BUILD_ITEMS = [
+    'Designing your lead pipeline stages & Blueprint rules',
+    'Creating custom lists & fields for your business',
+    'Wiring automated WhatsApp & call follow-up rules',
+    'Configuring Appointments, Bills & Stock modules',
+    'Building your starter KPI & funnel dashboard',
   ];
 
   return (
@@ -510,19 +529,40 @@ export function VoiceOnboarding({
 
       <main className="vo-main">
         <div className="row between vo-top">
-          {step === 3 ? (
+          {step === 4 ? (
             <button type="button" className="btn quiet sm" onClick={() => setStep(2)}><Icon name="back" size={16} />Back</button>
           ) : previewOrgName ? (
             <Link href="/work" className="btn quiet sm"><Icon name="back" size={16} />Back to {previewOrgName}</Link>
           ) : (
             <span />
           )}
-          <span className="vo-prog">Step {step} of 3<span aria-hidden="true"><i style={{ width: step === 2 ? '66%' : '100%' }} /></span></span>
+          <span className="vo-prog">Step {step} of 4<span aria-hidden="true"><i style={{ width: step === 2 ? '50%' : step === 3 ? '75%' : '100%' }} /></span></span>
         </div>
 
         {blocked && <p className="vo-err" role="status">{blocked}</p>}
 
-        {step === 2 ? (
+        {step === 3 ? (
+          <section className="card stack" aria-live="polite">
+            <header className="vo-head">
+              <h1>AI is building your CRM…</h1>
+              <p className="muted">Turning what you said into live stages, custom lists, follow-up rules, and dashboards.</p>
+            </header>
+            <ul className="plain stack" style={{ gap: 12 }}>
+              {BUILD_ITEMS.map((label, idx) => {
+                const done = buildPhase > idx;
+                const active = buildPhase === idx;
+                return (
+                  <li key={label} className="row" style={{ padding: '10px 14px', borderRadius: 12, background: done ? 'var(--green-soft)' : active ? 'var(--accent-soft)' : 'var(--bg)' }}>
+                    <span style={{ fontWeight: 700, color: done ? 'var(--green)' : active ? 'var(--accent-ink)' : 'var(--muted)' }}>
+                      {done ? '✓' : active ? '✦' : '○'}
+                    </span>
+                    <span style={{ fontWeight: done || active ? 600 : 400 }}>{label}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : step === 2 ? (
           <>
             <header className="vo-hero">
               <h1>Just talk. AI sets up your whole CRM.</h1>

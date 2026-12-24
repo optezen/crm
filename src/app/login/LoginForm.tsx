@@ -21,6 +21,7 @@ function PasswordField({ label, creating }: { label: string; creating: boolean }
 }
 
 export function LoginForm({ next, mode }: { next?: string | null; mode: Mode | 'reset' }) {
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [result, action, pending] = useActionState(mode === 'reset' ? resetPassword : signIn, null);
   const href = (target: Mode) => loginPath(target, next);
@@ -34,7 +35,8 @@ export function LoginForm({ next, mode }: { next?: string | null; mode: Mode | '
       <form action={action} className="stack">
         {next && <input type="hidden" name="next" value={next} />}
         <input type="hidden" name="mode" value={mode} />
-        {mode !== 'reset' && <Field id="email" name="email" type="email" label="Email address" autoComplete="email" placeholder="you@business.com" required value={email} onChange={e => setEmail(e.target.value)} />}
+        {mode === 'signup' && <Field id="fullName" name="fullName" type="text" label="Your name" autoComplete="name" placeholder="Rohan Sharma" maxLength={80} value={fullName} onChange={e => setFullName(e.target.value)} />}
+        {mode !== 'reset' && <Field id="email" name="email" type="email" label="Work email" autoComplete="email" placeholder="you@business.com" required value={email} onChange={e => setEmail(e.target.value)} />}
         {(creating || mode === 'signin') && <PasswordField label={mode === 'reset' ? 'New password' : 'Password'} creating={creating} />}
         {mode === 'reset' && <Field id="confirm" name="confirm" label="Confirm new password" type="password" autoComplete="new-password" required />}
         {result && <p className="err" role="alert">{result.message}</p>}

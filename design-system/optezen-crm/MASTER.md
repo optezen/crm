@@ -55,3 +55,4 @@ Check light and dark, 1440px and 375px wide, keyboard only, and an employee acco
 - Lead (`LeadView`): facts on the left; note, next to-do and history on the right.
 - Bills (`BillsView`): list on the left, the open bill on the right. Under 1180px only one shows at a time.
 - Stock (`StockView`): the three numbers on top are also the filters.
+- Voice setup (`.vo`, `src/app/onboarding/VoiceOnboarding.tsx`): navy side shows what AI understood, talking or typing on the right. Always say truthfully where the sound goes.

@@ -182,7 +182,7 @@ function fallbackPlan(businessName: string, paragraph: string): AiWorkspacePlan 
 
   return {
     businessName: resolvedName,
-    summary: `Complete AI-architected CRM for ${resolvedName}: ${pipelineStages.length} pipeline stages, ${customModules.length} custom module(s), a live Process Blueprint with SLA alerts, and 3 pre-built automated workflows.`,
+    summary: `We set up ${pipelineStages.length} stages${customModules.length ? `, ${customModules.length} ${customModules.length === 1 ? 'list' : 'lists'} of your own` : ''} and automatic follow-ups for ${resolvedName}. Check them below and change anything you like.`,
     pipelineStages,
     leadSources: local.leadSources,
     teamNotes: local.teamAssignment,

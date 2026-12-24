@@ -57,6 +57,12 @@ const PATHS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M7 4l12 8-12 8z',
+  undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 010 10h-3',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8',
+  volume: 'M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6a8 8 0 010 12',
+  mute: 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5',
 } as const;
 export type IconName = keyof typeof PATHS;
 

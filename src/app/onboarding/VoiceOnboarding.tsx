@@ -12,7 +12,8 @@ import {
   type ChecklistKey,
   type LiveExtraction,
 } from '../../lib/onboarding/live-extract';
-import styles from './voice-onboarding.module.css';
+import { Icon } from '../../components/ui/Icon';
+import { Notice } from '../../components/ui/Notice';
 
 interface SpeechRecognitionEventLike {
   resultIndex: number;
@@ -52,6 +53,11 @@ function formatTimer(secs: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
+const OPERATIONS = [
+  { key: 'appointments', label: 'Appointments', note: 'Visits and a booking calendar' },
+  { key: 'billing', label: 'Bills', note: 'Bills in rupees, advances, payments and GST' },
+  { key: 'inventory', label: 'Stock', note: 'Products and how many are left' },
+] as const;
 const BAR_COUNT = 24;
 const IDLE_BARS = [6, 10, 8, 14, 10, 18, 12, 16, 8, 14, 20, 12, 16, 10, 18, 12, 14, 8, 16, 10, 12, 8, 10, 6];
 
@@ -97,6 +103,7 @@ export function VoiceOnboarding({
   const [launching, startLaunch] = useTransition();
 
   // Refs for Web Speech API + Web Audio waveform
+  const langRef = useRef<'en-IN' | 'hi-IN'>('en-IN'); // the running recogniser restarts itself, so it must read the latest choice
   const recRef = useRef<SpeechRecognitionLike | null>(null);
   const wantListeningRef = useRef(false);
   const streamRef = useRef<MediaStream | null>(null);
@@ -242,6 +249,7 @@ export function VoiceOnboarding({
   const startAudioMeter = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!wantListeningRef.current) { stream.getTracks().forEach((t) => t.stop()); return; } // paused while the permission question was open
       streamRef.current = stream;
       const ctx = new AudioContext();
       audioCtxRef.current = ctx;
@@ -272,7 +280,7 @@ export function VoiceOnboarding({
     setVoiceError(null);
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) {
-      setVoiceError('Live voice recognition is not supported in this browser. Switched to typing mode.');
+      setVoiceError('This browser cannot turn speech into text, so you can type instead.');
       setInputMode('type');
       return;
     }
@@ -290,7 +298,7 @@ export function VoiceOnboarding({
       const rec = new Ctor();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.lang = speechLang;
+      rec.lang = langRef.current;
 
       rec.onresult = (ev) => {
         let finalChunk = '';
@@ -309,7 +317,10 @@ export function VoiceOnboarding({
 
       rec.onerror = (ev) => {
         if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-          setVoiceError('Microphone access was blocked. Allow microphone permission or click "Type instead".');
+          setVoiceError('Microphone access was blocked. Allow it in your browser, or press Type instead.');
+          stopListening();
+        } else if (ev.error === 'network') {
+          setVoiceError('Your browser could not reach its speech service. Check your internet, or press Type instead.');
           stopListening();
         } else if (ev.error === 'audio-capture') {
           setVoiceError('No microphone detected. You can type your business details instead.');
@@ -333,7 +344,13 @@ export function VoiceOnboarding({
     };
 
     spawn();
-  }, [speechLang, startAudioMeter, stopListening]);
+  }, [startAudioMeter, stopListening]);
+
+  function changeLang(lang: 'en-IN' | 'hi-IN') {
+    langRef.current = lang;
+    setSpeechLang(lang);
+    try { recRef.current?.stop(); } catch { /* not running */ } // while listening, it starts again by itself in the new language
+  }
 
   function toggleMic() {
     if (listening) stopListening();
@@ -447,607 +464,164 @@ export function VoiceOnboarding({
 
   const wordCount = fullText.trim() ? fullText.trim().split(/\s+/).length : 0;
   const activePrompt = extraction.missingPrompt;
+  const spoken = segments.map((seg, i) => (seg.highlighted ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>));
+  const switchMode = () => {
+    if (inputMode === 'voice') stopListening();
+    setInputMode(inputMode === 'voice' ? 'type' : 'voice');
+  };
+  const pills = (items: string[], waiting: string) =>
+    items.length > 0 ? items.map((t) => <li key={t}>{t}</li>) : <li className="wait">{waiting}</li>;
+  const steps = [
+    { title: 'Account created', sub: `Signed in as ${userLabel}` },
+    { title: 'Bolo, apne business ke baare mein', sub: 'Just talk. No forms, no list of questions.' },
+    { title: 'AI builds, you check', sub: 'You can change anything later' },
+  ];
 
   return (
-    <div className={styles.shell}>
-      {/* LEFT FOREST-GREEN SIDEBAR */}
-      <aside className={styles.sidebar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark} aria-hidden="true">O</span>
-          <span>Optezen</span>
-        </div>
+    <div className="vo">
+      <aside className="vo-side">
+        <div className="auth-brand"><span className="mark" aria-hidden="true"><Icon name="sparkle" size={17} /></span>Optezen</div>
 
-        <ol className={styles.steps}>
-          <li className={`${styles.step} ${styles.stepDone}`}>
-            <span className={styles.stepBadge} aria-hidden="true">✓</span>
-            <div>
-              <div className={styles.stepTitle}>Account created</div>
-              <div className={styles.stepSub}>Signed in as {userLabel}</div>
-            </div>
-          </li>
-          <li className={`${styles.step} ${step === 2 ? styles.stepActive : styles.stepDone}`}>
-            <span className={styles.stepBadge} aria-hidden="true">{step === 3 ? '✓' : '2'}</span>
-            <div>
-              <div className={styles.stepTitle}>Bolo, apne business ke baare mein</div>
-              <div className={styles.stepSub}>Just talk. No forms, no question list.</div>
-            </div>
-          </li>
-          <li className={`${styles.step} ${step === 3 ? styles.stepActive : ''}`}>
-            <span className={styles.stepBadge} aria-hidden="true">3</span>
-            <div>
-              <div className={styles.stepTitle}>AI builds, you check</div>
-              <div className={styles.stepSub}>Change anything later, by voice</div>
-            </div>
-          </li>
+        <ol className="vo-steps">
+          {steps.map((s, i) => (
+            <li key={s.title} className={i + 1 < step ? 'past' : i + 1 === step ? 'now' : undefined} aria-current={i + 1 === step ? 'step' : undefined}>
+              <span className="vo-num">{i + 1 < step ? <Icon name="tick" size={14} /> : i + 1}</span>
+              <span><strong>{s.title}</strong><small>{s.sub}</small></span>
+            </li>
+          ))}
         </ol>
 
-        {/* Live AI Extraction Card */}
-        <section className={styles.liveCard} aria-live="polite">
-          <div className={styles.liveHead}>
-            <span className={styles.liveTitle}>AI is building as you speak</span>
-            <span className={styles.liveBadge}>
-              <span className={styles.liveDot} />
-              {extracting ? 'Updating' : 'Live'}
-            </span>
-          </div>
-
-          <div className={styles.liveSection}>
-            <div className={styles.liveLabel}>Stages</div>
-            <div className={styles.pillWrap}>
-              {extraction.stages.length > 0 ? (
-                extraction.stages.map((st, idx) => (
-                  <span key={st} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <span className={styles.stagePill}>{st}</span>
-                    {idx < extraction.stages.length - 1 && <span className={styles.stageArrow}>→</span>}
-                  </span>
-                ))
-              ) : (
-                <span className={styles.waitingPill}>Listening for your steps…</span>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.liveSection}>
-            <div className={styles.liveLabel}>Leads come from</div>
-            <div className={styles.pillWrap}>
-              {extraction.leadSources.length > 0 ? (
-                extraction.leadSources.map((src) => (
-                  <span key={src} className={styles.darkPill}>{src}</span>
-                ))
-              ) : (
-                <span className={styles.waitingPill}>Instagram, WhatsApp, walk-ins…</span>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.liveSection}>
-            <div className={styles.liveLabel}>Team &amp; assignment</div>
-            <div className={styles.pillWrap}>
-              {extraction.teamAssignment.length > 0 ? (
-                extraction.teamAssignment.map((t) => (
-                  <span key={t} className={styles.darkPill}>{t}</span>
-                ))
-              ) : (
-                <span className={styles.waitingPill}>Who handles leads…</span>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.liveSection}>
-            <div className={styles.liveLabel}>Follow-ups</div>
-            <div className={styles.pillWrap}>
-              {extraction.followUps.length > 0 ? (
-                extraction.followUps.map((f) => (
-                  <span key={f} className={styles.darkPill}>⚡ {f}</span>
-                ))
-              ) : (
-                <span className={styles.waitingPill}>Reminders &amp; WhatsApp rules…</span>
-              )}
-            </div>
-          </div>
-
-          <div className={styles.liveSection}>
-            <div className={styles.liveLabel}>Billing &amp; stock</div>
-            <div className={styles.pillWrap}>
-              {extraction.billingPayment ? (
-                <span className={styles.darkPill}>{extraction.billingPayment}</span>
-              ) : (
-                <span className={styles.waitingPill}>Listening for payment…</span>
-              )}
-              {extraction.inventoryItems.map((item) => (
-                <span key={item} className={styles.accentPill}>+ {item}</span>
-              ))}
-            </div>
-          </div>
+        <section className="vo-live" aria-label="What AI has understood">
+          <header><strong>AI is building as you speak</strong><small>{extracting ? 'Updating' : 'Live'}</small></header>
+          <h2>Stages</h2>
+          <ol className="vo-pills steps">{pills(extraction.stages, 'Waiting for your steps')}</ol>
+          <h2>Leads come from</h2>
+          <ul className="vo-pills">{pills(extraction.leadSources, 'Instagram, WhatsApp, walk-ins')}</ul>
+          <h2>Team</h2>
+          <ul className="vo-pills">{pills(extraction.teamAssignment, 'Who handles leads')}</ul>
+          <h2>Follow-ups</h2>
+          <ul className="vo-pills">{pills(extraction.followUps, 'Reminders and WhatsApp')}</ul>
+          <h2>Bills and stock</h2>
+          <ul className="vo-pills">{pills([...(extraction.billingPayment ? [extraction.billingPayment] : []), ...extraction.inventoryItems], 'How you take payment')}</ul>
         </section>
 
-        <div className={styles.privacy}>
-          <span aria-hidden="true">🛡️</span>
-          <span>Nothing goes live until you say yes. Your recording is used only to set up your CRM.</span>
-        </div>
+        <p className="vo-safe"><Icon name="shield" size={17} /><span>Nothing goes live until you say yes. Your browser turns your voice into text, and Chrome uses Google for this. Optezen does not keep the recording.</span></p>
       </aside>
 
-      {/* RIGHT MAIN WORKSPACE */}
-      <main className={styles.main}>
-        <div className={styles.topBar}>
+      <main className="vo-main">
+        <div className="row between vo-top">
           {step === 3 ? (
-            <button type="button" className={styles.backBtn} onClick={() => setStep(2)}>
-              ← Back
-            </button>
+            <button type="button" className="btn quiet sm" onClick={() => setStep(2)}><Icon name="back" size={16} />Back</button>
           ) : previewOrgName ? (
-            <Link href="/work" className={styles.backBtn}>
-              ← Back to {previewOrgName}
-            </Link>
+            <Link href="/work" className="btn quiet sm"><Icon name="back" size={16} />Back to {previewOrgName}</Link>
           ) : (
-            <span className={styles.backBtn} style={{ cursor: 'default', opacity: 0.7 }}>
-              Mandatory setup
-            </span>
+            <span />
           )}
-
-          <div className={styles.progressWrap}>
-            <span>Step {step} of 3</span>
-            <div className={styles.progressTrack} aria-hidden="true">
-              <div className={styles.progressFill} style={{ width: step === 2 ? '66%' : '100%' }} />
-            </div>
-          </div>
+          <span className="vo-prog">Step {step} of 3<span aria-hidden="true"><i style={{ width: step === 2 ? '66%' : '100%' }} /></span></span>
         </div>
 
-        {blocked && <div className={styles.errorBox}>{blocked}</div>}
+        {blocked && <p className="vo-err" role="status">{blocked}</p>}
 
         {step === 2 ? (
           <>
-            <header className={styles.hero}>
+            <header className="vo-hero">
               <h1>Just talk. AI sets up your whole CRM.</h1>
-              <p>
-                Explain your business the way you would to a new staff member, in Hindi, English or both.
-                One or two minutes is enough. AI fills in the rest and only asks about what you missed.
-              </p>
+              <p>Explain your business the way you would to a new staff member, in Hindi, English or both. One or two minutes is enough. AI fills in the rest and only asks about what you missed.</p>
             </header>
 
-            <section className={styles.studioCard}>
-              {/* Left Voice Panel */}
-              <div className={styles.voicePane}>
-                <div className={`${styles.listenStatus} ${listening ? styles.listenStatusActive : ''}`}>
-                  <span className={styles.recDot} />
-                  {listening
-                    ? `Listening · ${formatTimer(elapsed)}`
-                    : elapsed > 0
-                      ? `Paused · ${formatTimer(elapsed)}`
-                      : 'Ready to listen'}
+            <section className="vo-card" aria-label="Tell us about your business">
+              <div className="vo-voice">
+                <span className={`vo-status${listening ? ' on' : ''}`}><i />{listening ? `Listening, ${formatTimer(elapsed)}` : elapsed > 0 ? `Paused, ${formatTimer(elapsed)}` : 'Ready to listen'}</span>
+                <button type="button" className={`vo-mic${listening ? ' on' : ''}`} onClick={toggleMic} aria-label={listening ? 'Pause listening' : 'Start speaking'}><Icon name="mic" size={36} /></button>
+                <div className="vo-wave" aria-hidden="true">{bars.map((h, i) => <i key={i} style={{ height: h }} />)}</div>
+                <div className="row vo-ctl">
+                  <button type="button" className="btn icon-only" onClick={toggleMic} title={listening ? 'Pause' : 'Talk'} aria-label={listening ? 'Pause' : 'Talk'}><Icon name={listening ? 'pause' : 'play'} size={17} /></button>
+                  <button type="button" className="btn icon-only" onClick={handleReset} title="Clear and start again" aria-label="Clear and start again"><Icon name="undo" size={17} /></button>
+                  <button type="button" className="btn icon-only" onClick={switchMode} title={inputMode === 'voice' ? 'Switch to typing' : 'Switch to talking'} aria-label={inputMode === 'voice' ? 'Switch to typing' : 'Switch to talking'}><Icon name={inputMode === 'voice' ? 'keyboard' : 'mic'} size={17} /></button>
                 </div>
-
-                <div className={styles.micWrap}>
-                  <div className={`${styles.micHalo} ${listening ? styles.micHaloActive : ''}`} />
-                  <button
-                    type="button"
-                    className={styles.micBtn}
-                    onClick={toggleMic}
-                    aria-label={listening ? 'Pause listening' : 'Start speaking'}
-                  >
-                    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="9" y="2" width="6" height="12" rx="3" />
-                      <path d="M5 10a7 7 0 0 0 14 0" />
-                      <line x1="12" y1="19" x2="12" y2="22" />
-                    </svg>
-                  </button>
+                <div className="vo-lang" role="group" aria-label="Language you speak">
+                  <button type="button" aria-pressed={speechLang === 'en-IN'} onClick={() => changeLang('en-IN')}>English, Hinglish</button>
+                  <button type="button" aria-pressed={speechLang === 'hi-IN'} onClick={() => changeLang('hi-IN')} lang="hi">हिंदी</button>
                 </div>
-
-                <div className={styles.waveform} aria-hidden="true">
-                  {bars.map((h, i) => (
-                    <span key={i} className={styles.waveBar} style={{ height: `${h}px` }} />
-                  ))}
-                </div>
-
-                <div className={styles.voiceControls}>
-                  <button
-                    type="button"
-                    className={styles.ctrlBtn}
-                    onClick={toggleMic}
-                    title={listening ? 'Pause' : 'Resume'}
-                    aria-label={listening ? 'Pause' : 'Resume'}
-                  >
-                    {listening ? '❚❚' : '▶'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.ctrlBtn}
-                    onClick={handleReset}
-                    title="Clear and start over"
-                    aria-label="Clear and start over"
-                  >
-                    ↺
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.ctrlBtn}
-                    onClick={() => {
-                      if (inputMode === 'voice') {
-                        stopListening();
-                        setInputMode('type');
-                      } else {
-                        setInputMode('voice');
-                      }
-                    }}
-                    title={inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice'}
-                    aria-label={inputMode === 'voice' ? 'Switch to typing' : 'Switch to voice'}
-                  >
-                    ⌨
-                  </button>
-                </div>
-
-                <div className={styles.langToggle} role="group" aria-label="Speech language">
-                  <button
-                    type="button"
-                    className={`${styles.langBtn} ${speechLang === 'en-IN' ? styles.langBtnActive : ''}`}
-                    onClick={() => setSpeechLang('en-IN')}
-                  >
-                    EN / Hinglish
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.langBtn} ${speechLang === 'hi-IN' ? styles.langBtnActive : ''}`}
-                    onClick={() => setSpeechLang('hi-IN')}
-                  >
-                    हिंदी
-                  </button>
-                </div>
-
-                <p className={styles.voiceHint}>
-                  {listening
-                    ? 'Tap the mic to pause. Speak naturally, AI will wait.'
-                    : 'Tap the mic and explain your business in your own words.'}
-                </p>
+                <p className="muted small">{listening ? 'Tap the mic to pause. Speak naturally, AI will wait.' : 'Tap the mic and explain your business in your own words.'}</p>
               </div>
 
-              {/* Right Transcript & AI Follow-up Panel */}
-              <div className={styles.transcriptPane}>
-                <div className={styles.transcriptHead}>
-                  <span className={styles.transcriptEyebrow}>What you said</span>
-                  <span className={styles.highlightLegend}>
-                    <span className={styles.legendSample}>Highlighted</span> = AI picked it up
-                  </span>
-                </div>
-
-                <div className={styles.transcriptBody}>
-                  {voiceError && <div className={styles.errorBox}>{voiceError}</div>}
-
+              <div className="vo-text">
+                <div className="row between"><h2>What you said</h2><small className="muted">Highlighted means AI picked it up</small></div>
+                {voiceError && <p className="vo-err" role="alert">{voiceError}</p>}
+                <div className="vo-said">
                   {inputMode === 'type' ? (
                     <>
-                      <textarea
-                        className={styles.typeArea}
-                        value={transcript}
-                        onChange={(e) => setTranscript(e.target.value)}
-                        placeholder="Explain your business in Hindi, English or both — where leads come from, who handles them, your steps, follow-ups, how you take payment, and what you sell…"
-                        rows={6}
-                      />
-                      {transcript.trim() && extraction.highlights.length > 0 && (
-                        <div className={styles.highlightPreview}>
-                          {segments.map((seg, i) =>
-                            seg.highlighted ? (
-                              <mark key={i} className={styles.highlight}>{seg.text}</mark>
-                            ) : (
-                              <span key={i}>{seg.text}</span>
-                            ),
-                          )}
-                        </div>
-                      )}
+                      <textarea className="input" value={transcript} onChange={(e) => setTranscript(e.target.value)} aria-label="Describe your business" rows={6}
+                        placeholder="Where leads come from, who handles them, your steps, follow-ups, how you take payment and what you sell. Hindi, English or both." />
+                      {transcript.trim() && extraction.highlights.length > 0 && <p className="vo-again">{spoken}</p>}
                     </>
                   ) : fullText ? (
-                    <div className={styles.transcriptText}>
-                      “
-                      {segments.map((seg, i) =>
-                        seg.highlighted ? (
-                          <mark key={i} className={styles.highlight}>{seg.text}</mark>
-                        ) : (
-                          <span key={i}>{seg.text}</span>
-                        ),
-                      )}
-                      {interim && <span className={styles.interim}> {interim}</span>}
-                      ”
-                    </div>
+                    <p>{spoken}{interim && <span className="muted"> {interim}</span>}</p>
                   ) : (
-                    <div className={styles.emptyTranscript}>
-                      Tap the green microphone on the left and start talking — or click <strong>Type instead</strong> below.
-                      <br />
-                      <br />
-                      For example: tell us your business name, where enquiries come from (Instagram, WhatsApp, walk-ins), who handles them, your stages, follow-ups, and how you take payments.
-                    </div>
+                    <p className="muted">Tap the microphone and start talking, or press Type instead. For example, say your business name, where enquiries come from, who handles them, your steps and how you take payment.</p>
                   )}
                 </div>
-
-                {/* Dark-Green AI Follow-up Banner */}
-                <div className={styles.aiPrompt}>
-                  <div className={styles.aiPromptLeft}>
-                    <span className={styles.aiSpark} aria-hidden="true">✦</span>
-                    <div>
-                      <div className={styles.aiQuestion}>
-                        {activePrompt
-                          ? `“${activePrompt.question}”`
-                          : wordCount >= 10
-                            ? '“Everything looks covered! Click Done, build my CRM whenever you are ready.”'
-                            : '“Start by telling me what your business does and how enquiries reach you.”'}
-                      </div>
-                      <div className={styles.aiSub}>
-                        AI asks out loud, only for what is missing. Just answer.
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.speakBtn}
-                    onClick={() => setSpeakAloud((v) => !v)}
-                    aria-pressed={speakAloud}
-                  >
-                    {speakAloud ? '🔊 Voice on' : '🔇 Voice off'}
-                  </button>
+                <div className="vo-ask">
+                  <span className="mark" aria-hidden="true"><Icon name="sparkle" size={16} /></span>
+                  <div><strong role="status">{activePrompt ? activePrompt.question : wordCount >= 10 ? 'That covers everything. Press Done when you are ready.' : 'Start with what your business does and how enquiries reach you.'}</strong>
+                    <small>{speakAloud ? 'AI asks out loud, only for what is missing. Just answer.' : 'AI asks only for what is missing. Just answer.'}</small></div>
+                  <button type="button" onClick={() => setSpeakAloud((v) => !v)} aria-pressed={speakAloud}><Icon name={speakAloud ? 'volume' : 'mute'} size={16} />Read aloud</button>
                 </div>
               </div>
             </section>
 
-            {/* Checklist Strip */}
-            <section className={styles.checklistWrap}>
-              <div className={styles.checklistLabel}>
-                AI is listening for these, you don&apos;t need to follow an order
-              </div>
-              <div className={styles.checklist}>
+            <section className="vo-checks" aria-label="What AI listens for">
+              <h2>AI is listening for these, in any order</h2>
+              <div className="row">
                 {CHECKLIST_ITEMS.map((item) => {
-                  const isCovered = extraction.covered[item.key];
-                  const isMissingFocus = activePrompt?.key === item.key && !isCovered;
-                  const cls = isCovered
-                    ? styles.checkCovered
-                    : isMissingFocus
-                      ? styles.checkMissing
-                      : item.optional
-                        ? styles.checkOptional
-                        : '';
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      className={`${styles.checkPill} ${cls}`}
-                      onClick={() => setFocusTopic(item.key)}
-                    >
-                      <span aria-hidden="true">
-                        {isCovered ? '●' : isMissingFocus ? '○' : '◌'}
-                      </span>
-                      <span>{item.label}</span>
-                    </button>
-                  );
+                  const heard = extraction.covered[item.key], asking = activePrompt?.key === item.key && !heard;
+                  return <button key={item.key} type="button" className={heard ? 'done' : asking ? 'asking' : item.optional ? 'extra' : undefined} onClick={() => setFocusTopic(item.key)}>
+                    <span className="tickbox">{heard && <Icon name="tick" size={13} />}</span>{item.label}{heard ? <span className="sr-only"> (heard)</span> : asking && <span className="sr-only"> (still needed)</span>}</button>;
                 })}
               </div>
             </section>
 
-            {error && <div className={styles.errorBox} role="alert">{error}</div>}
+            {error && <p className="vo-err" role="alert">{error}</p>}
 
-            {/* Bottom Action Bar */}
-            <footer className={styles.footerBar}>
-              <div className={styles.feeBadge}>
-                <span className={styles.rupeeIcon} aria-hidden="true">₹</span>
-                <div>
-                  <div className={styles.feeTitle}>Setup fee: ₹0. No consultant.</div>
-                  <div className={styles.feeSub}>Other CRMs charge ₹50,000+ to set this up.</div>
-                </div>
-              </div>
-
-              <div className={styles.footerActions}>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  onClick={() => {
-                    if (inputMode === 'voice') {
-                      stopListening();
-                      setInputMode('type');
-                    } else {
-                      setInputMode('voice');
-                    }
-                  }}
-                >
-                  {inputMode === 'voice' ? '⌨ Type instead' : '🎙 Talk instead'}
-                </button>
-                <button
-                  type="button"
-                  className={styles.primaryBtn}
-                  onClick={handleBuildCrm}
-                  disabled={building || wordCount < 5}
-                >
-                  <span aria-hidden="true">✦</span>
-                  {building ? 'Building your CRM…' : 'Done, build my CRM →'}
-                </button>
-              </div>
+            <footer className="vo-foot">
+              <div className="vo-fee"><span aria-hidden="true">₹</span><div><strong>Setup fee: ₹0. No consultant.</strong><small>Other CRMs charge <s>₹50,000+</s> to set this up.</small></div></div>
+              <button type="button" className="btn quiet" onClick={switchMode}><Icon name={inputMode === 'voice' ? 'keyboard' : 'mic'} />{inputMode === 'voice' ? 'Type instead' : 'Talk instead'}</button>
+              <button type="button" className="btn primary big" onClick={handleBuildCrm} disabled={building || wordCount < 5}><Icon name="sparkle" />{building ? 'Building your CRM' : 'Done, build my CRM'}<Icon name="forward" /></button>
             </footer>
           </>
         ) : plan ? (
-          /* STEP 3: AI BUILDS, YOU CHECK */
           <>
-            <header className={styles.hero}>
-              <h1>Your CRM is ready to check.</h1>
-              <p>{plan.summary}</p>
-            </header>
+            <header className="vo-hero"><h1>Your CRM is ready to check.</h1><p>{plan.summary}</p></header>
 
-            <div className={styles.reviewGrid}>
-              {/* Business Name */}
-              <section className={styles.reviewCard}>
-                <div className={styles.reviewCardTitle}>
-                  <span>1. Company name</span>
-                  <span style={{ fontSize: 12, fontWeight: 500, color: '#64756c' }}>
-                    {planSource === 'gemini' ? 'Designed by AI' : 'Smart setup'}
-                  </span>
-                </div>
-                <input
-                  className={styles.nameInput}
-                  value={plan.businessName}
-                  onChange={(e) => setPlan({ ...plan, businessName: e.target.value })}
-                  placeholder="Enter your business name"
-                  aria-label="Business name"
-                />
-              </section>
+            <section className="card"><div className="row between"><h2>Business name</h2><small className="muted">{planSource === 'gemini' ? 'Suggested by AI' : 'Suggested from your words'}</small></div>
+              <input className="input vo-name" value={plan.businessName} onChange={(e) => setPlan({ ...plan, businessName: e.target.value })} aria-label="Business name" /></section>
 
-              {/* Pipeline Stages */}
-              <section className={styles.reviewCard}>
-                <div className={styles.reviewCardTitle}>
-                  <span>2. Lead &amp; customer stages ({plan.pipelineStages.length})</span>
-                </div>
-                <div className={styles.stageEditor}>
-                  {plan.pipelineStages.map((st, idx) => (
-                    <span key={st} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      <span className={styles.stageTag}>
-                        {idx + 1}. {st}
-                        {plan.pipelineStages.length > 2 && (
-                          <button
-                            type="button"
-                            className={styles.stageRemove}
-                            onClick={() => removeStage(st)}
-                            aria-label={`Remove ${st}`}
-                          >
-                            ×
-                          </button>
-                        )}
-                      </span>
-                      {idx < plan.pipelineStages.length - 1 && <span style={{ color: '#94a39b' }}>→</span>}
-                    </span>
-                  ))}
-                </div>
-                <div className={styles.stageAddRow}>
-                  <input
-                    className={styles.nameInput}
-                    style={{ minHeight: 36, fontSize: 13.5 }}
-                    value={newStage}
-                    onChange={(e) => setNewStage(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addStage();
-                      }
-                    }}
-                    placeholder="Add another stage…"
-                  />
-                  <button type="button" className={styles.secondaryBtn} onClick={addStage}>
-                    + Add
-                  </button>
-                </div>
-              </section>
+            <section className="card"><h2>Stages ({plan.pipelineStages.length})</h2>
+              <ol className="vo-stages">{plan.pipelineStages.map((st) => (
+                <li key={st}>{st}{plan.pipelineStages.length > 2 && <button type="button" onClick={() => removeStage(st)} aria-label={`Remove ${st}`}><Icon name="close" size={14} /></button>}</li>
+              ))}</ol>
+              <div className="row vo-add"><input className="input" value={newStage} onChange={(e) => setNewStage(e.target.value)} aria-label="New stage" placeholder="Add another stage" maxLength={40}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStage(); } }} /><button type="button" className="btn" onClick={addStage}><Icon name="plus" size={16} />Add</button></div></section>
 
-              {/* Operations Modules */}
-              <section className={styles.reviewCard}>
-                <div className={styles.reviewCardTitle}>
-                  <span>3. Built-in operations modules</span>
-                </div>
-                <div className={styles.opsGrid}>
-                  <button
-                    type="button"
-                    className={`${styles.opsToggle} ${plan.operations?.appointments?.enabled ? styles.opsToggleOn : ''}`}
-                    onClick={() => toggleOperation('appointments')}
-                  >
-                    <span>{plan.operations?.appointments?.enabled ? '✅' : '⬜'}</span>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>Appointments</div>
-                      <div style={{ fontSize: 12, color: '#5d6d65' }}>Consultations, visits &amp; booking calendar</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.opsToggle} ${plan.operations?.billing?.enabled ? styles.opsToggleOn : ''}`}
-                    onClick={() => toggleOperation('billing')}
-                  >
-                    <span>{plan.operations?.billing?.enabled ? '✅' : '⬜'}</span>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>Billing &amp; Invoicing</div>
-                      <div style={{ fontSize: 12, color: '#5d6d65' }}>INR invoices, advances, payments &amp; GST</div>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    className={`${styles.opsToggle} ${plan.operations?.inventory?.enabled ? styles.opsToggleOn : ''}`}
-                    onClick={() => toggleOperation('inventory')}
-                  >
-                    <span>{plan.operations?.inventory?.enabled ? '✅' : '⬜'}</span>
-                    <div>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>Stock &amp; Inventory</div>
-                      <div style={{ fontSize: 12, color: '#5d6d65' }}>Products, counter items &amp; stock levels</div>
-                    </div>
-                  </button>
-                </div>
-              </section>
+            <section className="card"><h2>What you want to use</h2>
+              <div className="vo-ops">{OPERATIONS.map((o) => { const on = Boolean(plan.operations?.[o.key]?.enabled); return (
+                <button key={o.key} type="button" aria-pressed={on} className={on ? 'done' : undefined} onClick={() => toggleOperation(o.key)}><span className="tickbox">{on && <Icon name="tick" size={13} />}</span><span><strong>{o.label}</strong><small>{o.note}</small></span></button>); })}</div></section>
 
-              {/* Custom Lists */}
-              {plan.customModules.length > 0 && (
-                <section className={styles.reviewCard}>
-                  <div className={styles.reviewCardTitle}>
-                    <span>4. Custom lists created for your business ({plan.customModules.length})</span>
-                  </div>
-                  <div style={{ display: 'grid', gap: 10 }}>
-                    {plan.customModules.map((m) => (
-                      <div key={m.key} className={styles.workflowItem}>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: 14 }}>{m.label}</div>
-                          <div style={{ fontSize: 12.5, color: '#5d6d65', marginTop: 2 }}>
-                            Fields: {m.fields.map((f) => f.label).join(', ')}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
+            {plan.customModules.length > 0 && <section className="card"><h2>Your own lists ({plan.customModules.length})</h2>
+              <ul className="vo-list">{plan.customModules.map((m) => <li key={m.key}><span><strong>{m.label}</strong><small>{m.fields.map((f) => f.label).join(', ')}</small></span></li>)}</ul></section>}
 
-              {/* Automations */}
-              {plan.automations.length > 0 && (
-                <section className={styles.reviewCard}>
-                  <div className={styles.reviewCardTitle}>
-                    <span>5. Automated follow-ups &amp; rules ({plan.automations.length})</span>
-                  </div>
-                  <div style={{ display: 'grid', gap: 10 }}>
-                    {plan.automations.map((wf, idx) => (
-                      <label key={idx} className={styles.workflowItem} style={{ cursor: 'pointer' }}>
-                        <input
-                          type="checkbox"
-                          checked={enabledWorkflows[idx] !== false}
-                          onChange={(e) => {
-                            const next = [...enabledWorkflows];
-                            next[idx] = e.target.checked;
-                            setEnabledWorkflows(next);
-                          }}
-                        />
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 14 }}>{wf.name}</div>
-                          <div style={{ fontSize: 12.5, color: '#5d6d65', marginTop: 2 }}>{wf.description}</div>
-                          <div style={{ fontSize: 12, color: '#395246', marginTop: 4 }}>
-                            {describeAutomation(wf.definition).join(' · ')}
-                          </div>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </section>
-              )}
-            </div>
+            {plan.automations.length > 0 && <section className="card"><h2>Automatic follow-ups ({plan.automations.length})</h2>
+              <ul className="vo-list">{plan.automations.map((wf, idx) => <li key={idx}><label>
+                <input type="checkbox" checked={enabledWorkflows[idx] !== false} onChange={(e) => { const next = [...enabledWorkflows]; next[idx] = e.target.checked; setEnabledWorkflows(next); }} />
+                <span><strong>{wf.name}</strong><small>{wf.description}</small></span></label><details><summary>See the steps</summary><ul>{describeAutomation(wf.definition).map((line, n) => <li key={n}>{line}</li>)}</ul></details></li>)}</ul></section>}
 
-            {error && <div className={styles.errorBox} role="alert">{error}</div>}
-            {applyResult && (
-              <div className={styles.noticeBox}>
-                Added {applyResult.workflowsCreated} automation(s)
-                {applyResult.blueprintCreated ? ' and 1 Process Blueprint' : ''} to {previewOrgName}.{' '}
-                <Link href="/work">Go to your CRM →</Link>
-              </div>
-            )}
+            {error && <p className="vo-err" role="alert">{error}</p>}
+            {applyResult && <Notice title={`Added to ${previewOrgName}`}>{applyResult.workflowsCreated} {applyResult.workflowsCreated === 1 ? 'automation' : 'automations'}{applyResult.blueprintCreated ? ' and 1 blueprint' : ''}. <Link href="/work">Go to your CRM</Link></Notice>}
 
-            <footer className={styles.footerBar}>
-              <button type="button" className={styles.secondaryBtn} onClick={() => setStep(2)}>
-                ← Back to edit what I said
-              </button>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                onClick={handleLaunchCrm}
-                disabled={launching || (!previewOrgName && Boolean(blocked))}
-              >
-                <span aria-hidden="true">✦</span>
-                {launching
-                  ? 'Setting up your entire CRM…'
-                  : previewOrgName
-                    ? `Apply to ${previewOrgName} →`
-                    : 'Looks good, launch my CRM →'}
-              </button>
+            <footer className="vo-foot">
+              <button type="button" className="btn quiet" onClick={() => setStep(2)}><Icon name="back" size={16} />Change what I said</button>
+              <button type="button" className="btn primary big" onClick={handleLaunchCrm} disabled={launching || (!previewOrgName && Boolean(blocked))}><Icon name="sparkle" />{launching ? 'Setting up your CRM' : previewOrgName ? `Apply to ${previewOrgName}` : 'Looks good, launch my CRM'}<Icon name="forward" /></button>
             </footer>
           </>
         ) : null}

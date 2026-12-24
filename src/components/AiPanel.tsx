@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { applyProposalAction, deleteConversationAction, listConversationsAction, loadConversationAction, type ConversationRow, type ProposalView, type StoredMessage } from '../app/(app)/assistant/actions';
 import { Icon } from './ui/Icon';
+import { ASK_EVENT } from './ux/AskBar';
 import { PlanCard } from './PlanCard';
 import { useVoice, voiceSupported } from './useVoice';
 import { emptyTurn, readTurn, type UiTurn } from '../lib/ai/clientStream';
@@ -77,6 +78,9 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
     } catch (e) { setErr((e as Error).name === 'AbortError' ? { code: 'cancelled', message: 'Cancelled. Nothing was changed.' } : { code: 'network', message: 'Could not reach the server. Check your connection and try again.' }); }
     finally { setBusy(false); setLive(null); abortRef.current = null; }
   }
+  // Another part of the screen can hand over a question (see AskBar). The ref keeps the listener on the latest conversation.
+  const sendRef = useRef(send); useEffect(() => { sendRef.current = send; });
+  useEffect(() => { const h = (e: Event) => { setOpen(true); if (available) void sendRef.current((e as CustomEvent<string>).detail); }; addEventListener(ASK_EVENT, h); return () => removeEventListener(ASK_EVENT, h); }, [available]);
   const newChat = () => { setConvId(null); setMsgs([]); setErr(null); setText(''); };
   const openConv = async (id: string) => { setConvId(id); setErr(null); setMsgs((await loadConversationAction(id)) as Msg[]); };
   const patch = (mi: number, p: ProposalView) => setMsgs(m => m.map((x, i) => (i === mi ? { ...x, proposals: x.proposals.map(y => (y.id === p.id ? p : y)) } : x)));
@@ -84,7 +88,7 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const examples = admin ? ['Which leads are unassigned?', 'What tasks are overdue?', 'Create a Vehicles module with Registration Number and Status', 'When a website lead arrives, assign it round-robin and create a call task for tomorrow'] : ['Which leads are assigned to me?', 'What are my pending tasks?', 'List my team'];
 
   return <>
-    <button type="button" className="btn quiet" onClick={() => setOpen(true)} title="Assistant (Ctrl + /)" aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}><Icon name="assistant" /><span className="lbl">Assistant</span></button>
+    <button type="button" className="btn ask" onClick={() => setOpen(true)} title="Assistant (Ctrl + /)" aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}><Icon name="sparkle" /><span className="lbl">Ask AI</span></button>
     {open && <aside className="ai-panel" role="dialog" aria-label="Assistant">
       <header className="ai-head"><h2>Assistant</h2><button type="button" className="btn quiet icon-only" aria-label="Close assistant" onClick={() => setOpen(false)}><Icon name="close" /></button>
         <div className="row" style={{ flexBasis: '100%', flexWrap: 'nowrap' }}><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>

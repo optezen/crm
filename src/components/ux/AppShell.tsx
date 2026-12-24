@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CommandSearch, type CommandItem } from '../ui/CommandSearch';
+import { Avatar } from '../ui/Avatar';
 import { Icon, Tile, type IconName } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
 import { NavLink } from '../ui/NavLink';
@@ -14,14 +15,15 @@ export type ShellProps = { businessName: string; groups: NavGroup[]; settings: N
 
 /** The application frame: skip link, sidebar (desktop), top bar, and a menu plus bottom tabs on phones. Presentational only, so the real layout and the browser-test fixtures render the same markup. */
 export function AppShell({ businessName, groups, settings, create, unread, items, user, signOut, ai, children }: ShellProps) {
-  const initial = (businessName.trim()[0] ?? 'O').toUpperCase();
-  const brand = <Link className="brand" href="/work" title={businessName}><span className="mark" aria-hidden="true">{initial}</span><span className="bn">{businessName}</span></Link>;
+  const brand = <Link className="brand" href="/work" title={businessName}><span className="mark" aria-hidden="true"><Icon name="sparkle" size={17} /></span><span className="bn">Optezen</span></Link>;
+  const workspace = <div className="ws"><Avatar name={businessName} /><span><strong title={businessName}>{businessName}</strong><small>{user.role}</small></span></div>;
   const dot = unread > 0 && <span className="dot" aria-hidden="true" data-count={unread > 99 ? '99+' : unread} />;
   const alerts = `Notifications${unread > 0 ? ` (${unread} unread)` : ''}`;
   return <div className="shell">
     <a className="skip" href="#main">Skip to content</a>
     <aside className="side">
       <div className="brandrow">{brand}</div>
+      {workspace}
       <SideNav id="nav-side" label="Workspace" groups={groups} settings={settings} />
       <div className="side-foot">{settings.length > 0 && <div className="nav"><NavLink href="/builder/home" icon="settings" tone="plain">Settings</NavLink></div>}<SideToggle /></div>
     </aside>
@@ -29,10 +31,11 @@ export function AppShell({ businessName, groups, settings, create, unread, items
       <header className="topbar">
         <div className="mbar">
           <Menu label="Open menu" align="left" buttonClass="btn quiet icon-only" summary={<Icon name="menu" size={20} />}>
+            {workspace}
             <SideNav id="nav-mobile" label="Workspace menu" groups={groups} settings={settings} />
             {settings.length > 0 && <div className="nav"><hr /><NavLink href="/builder/home" icon="settings" tone="plain">Settings</NavLink></div>}
           </Menu>{brand}</div>
-        <form action="/search" method="get" role="search" className="searchbox"><Icon name="search" size={19} /><label className="sr-only" htmlFor="gs">Search</label><input id="gs" name="q" type="search" className="input" placeholder="Find anything" minLength={2} maxLength={80} /></form>
+        <form action="/search" method="get" role="search" className="searchbox"><Icon name="search" size={19} /><label className="sr-only" htmlFor="gs">Search</label><input id="gs" name="q" type="search" className="input" placeholder="Find people, bills or to-dos" minLength={2} maxLength={80} /></form>
         <div className="topbar-actions">
           {create.length > 0 && <Menu label="Add" buttonClass="btn dark" summary={<><Icon name="plus" /><span className="lbl">Add</span></>}>{create.map(c => <Link key={c.href} href={c.href}><Tile icon={c.icon} tone={toneFor(c.href)} size="sm" />{c.label}</Link>)}</Menu>}
           {ai}

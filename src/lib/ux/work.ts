@@ -1,6 +1,7 @@
 // The numbers and the two work lists on Home. Read as the signed-in user, so row-level security still decides whose to-dos, leads and phone numbers come back.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayBoundary } from '../crm/validate.ts';
+import { LEAD_SOURCES, SOURCE_LABEL } from '../crm/types.ts';
 
 export type WorkRow = { id: string; title: string; due: string; daysLate: number; leadId: string; person: string; phone: string | null; stage: string | null; ownerId: string };
 export type WorkList = { total: number; rows: WorkRow[] };
@@ -12,6 +13,13 @@ const SHOW = 10, PAGE = 1000;
 /** First day of the month `date` is in, moved by `shift` months. */
 export const monthStart = (date: string, shift = 0) => { const [y, m] = date.split('-').map(Number) as [number, number]; return new Date(Date.UTC(y, m - 1 + shift, 1)).toISOString().slice(0, 10); };
 export const daysBetween = (from: string, to: string) => Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 86400000));
+
+/** How many leads came from each place, biggest first. `null` when it could not be read. */
+export async function leadSources(db: SupabaseClient, org: string): Promise<{ key: string; label: string; n: number }[] | null> {
+  const all = await Promise.all(LEAD_SOURCES.map(s => db.from('leads').select('id', { count: 'exact', head: true }).eq('organization_id', org).eq('source', s)));
+  if (all.some(r => r.error)) return null;
+  return LEAD_SOURCES.map((key, i) => ({ key, label: SOURCE_LABEL[key], n: all[i]!.count ?? 0 })).filter(x => x.n > 0).sort((a, b) => b.n - a.n);
+}
 
 /** `userId` limits everything to one person; `null` is the whole team. */
 export async function homeWork(db: SupabaseClient, org: string, userId: string | null, today: string, tz: string): Promise<HomeWork> {

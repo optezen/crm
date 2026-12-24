@@ -20,7 +20,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (s.status === 'no-organization') redirect('/onboarding');
   if (s.status === 'error') return <main className="center"><Notice title="Workspace could not be loaded">{s.message}</Notice></main>;
 
-  const db = await supabaseServer(); const unread = await unreadCount(db, s.organizationId);
+  const db = await supabaseServer(); const [unread, todos] = await Promise.all([unreadCount(db, s.organizationId),
+    db.from('tasks').select('id', { count: 'exact', head: true }).eq('organization_id', s.organizationId).eq('status', 'open').eq('owner_id', s.userId)]);
   const builder = canBuild(s.role);
   const active = s.config.modules.filter(m => m.status === 'active' && m.key !== 'overview');
   const leads = active.find(m => m.key === 'leads'), custom = active.filter(m => m.key !== 'leads');
@@ -28,9 +29,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const on = (key: string) => ops.some(m => m.key === key); const to = (m: { label: string; href: string }) => ({ label: m.label, href: m.href });
   // Everyday screens first, then the records, in the order people meet them. Anything used less often waits under More.
   const groups: NavGroup[] = [
-    { title: '', links: [{ label: 'Home', href: '/work' }, { label: 'To-do', href: '/tasks' }, ...(leads ? [{ label: 'Call list', href: '/work/leads/queue' }] : []), { label: 'Reports', href: '/reports' }] },
-    { title: 'Your CRM', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }, ...ops.filter(m => m.key === 'appointments').map(to), { label: 'Calls', href: '/work/calls' }, ...ops.filter(m => m.key !== 'appointments').map(to)] },
+    { title: '', links: [{ label: 'Home', href: '/work' }, { label: 'To-do', href: '/tasks', count: todos.count ?? 0 }, ...(leads ? [{ label: 'Call list', href: '/work/leads/queue' }] : []), { label: 'Reports', href: '/reports' }] },
+    { title: 'Your CRM', links: [...(leads ? [{ label: leads.label, href: '/work/leads' }] : []), { label: 'Contacts', href: '/work/contacts' }, { label: 'Accounts', href: '/work/accounts' }, { label: 'Deals', href: '/work/deals' }, ...ops.filter(m => m.key === 'appointments').map(to), { label: 'Calls', href: '/work/calls' }] },
+    { title: 'Money and stock', links: [...(on('billing') ? [{ label: 'Bills', href: '/work/billing' }] : []), ...(on('inventory') ? [{ label: 'Stock', href: '/work/inventory' }] : [])] },
     { title: 'Your lists', links: custom.slice(0, 4).map(m => ({ label: m.label, href: `/work/${m.key}` })) },
+    { title: 'Set up', links: builder ? [{ label: 'Automations', href: '/automations' }, { label: 'Build with AI', href: '/onboarding?preview=1' }] : [] },
     { title: '', more: true, links: [...custom.slice(4).map(m => ({ label: m.label, href: `/work/${m.key}` })), { label: 'Dashboards', href: '/dashboards' }] },
   ].filter(g => g.links.length > 0);
   const settings: NavGroup[] = builder ? [
@@ -41,7 +44,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ...(leads ? [{ label: 'Lead', href: '/work/leads/new', icon: 'lead' as const }] : []),
     { label: 'Deal', href: '/work/deals?new=1', icon: 'deal' }, { label: 'Account', href: '/work/accounts?new=1', icon: 'account' },
     ...(on('appointments') ? [{ label: 'Appointment', href: '/work/appointments/new', icon: 'calendar' as const }] : []),
-    ...(on('billing') ? [{ label: 'Invoice', href: '/work/billing/new', icon: 'receipt' as const }] : []),
+    ...(on('billing') ? [{ label: 'Bill', href: '/work/billing/new', icon: 'receipt' as const }] : []),
     ...custom.slice(0, 5).map(m => ({ label: `${m.label} record`, href: `/work/${m.key}/new`, icon: 'table' as const })),
   ];
   const items = [...new Map([...groups, ...settings].flatMap(g => g.links).concat([{ label: 'Notifications', href: '/notifications' }, { label: 'Account', href: '/account' }, { label: 'Search', href: '/search' }]).map(l => [l.href, l])).values()];

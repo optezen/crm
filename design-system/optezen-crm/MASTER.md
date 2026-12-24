@@ -43,7 +43,15 @@ Check light and dark, 1440px and 375px wide, keyboard only, and an employee acco
 
 ## Home and side menu
 
-- The side menu is dark navy in both themes (`.side` redefines the colour tokens) with plain line icons. Everyday screens come first, then "Your CRM", then the customer's own lists, then More.
-- Home is four numbers (`.num-tiles`), then "Contact today", then "Late" (`.work-table`), then everything else. Managers can switch between Everyone and Only me.
+- The side menu is dark navy in both themes (`.side` redefines the colour tokens) with plain line icons. Everyday screens come first, then "Your CRM", "Money and stock", "Set up" (people who can build), the customer's own lists, then More. The Optezen mark is on top with the business in its own box under it. A count on a link means work waiting for this person.
+- Home greets by name, then the ask bar (only when AI is connected), then four numbers (`.num-tiles`), then "Contact today", then "Late" (`.work-table`), then everything else. Managers can switch between Everyone and Only me.
 - On phones each `.work-table` row becomes a small card, so Call and Done are always visible.
 - A number that could not be read says "Not available", never 0.
+
+## Everyday screens
+
+- People are shown with `Avatar` (initials, a blue shade picked from the name).
+- Board (`.kb`): a solid heading per stage, light to dark blue unless the customer chose a colour. Cards never show a phone number or email.
+- Lead (`LeadView`): facts on the left; note, next to-do and history on the right.
+- Bills (`BillsView`): list on the left, the open bill on the right. Under 1180px only one shows at a time.
+- Stock (`StockView`): the three numbers on top are also the filters.

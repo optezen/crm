@@ -124,7 +124,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}</>;
   const aboutFields: LeadAboutFieldItem[] = [
-    { key: 'stage', node: <div key="stage"><dt>Lead Status</dt><dd>{lead.stage}</dd></div> },
+    { key: 'stage', node: <div key="stage"><dt>Lead status</dt><dd>{lead.stage}</dd></div> },
     { key: 'phone', node: <div key="phone"><dt>Phone</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added'}</dd></div> },
     { key: 'email', node: <div key="email"><dt>Email</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.email ?? 'Not added'}</dd></div> },
     { key: 'owner', node: <div key="owner"><dt>Owner</dt><dd>{You(lead.assignedTo)}{canClaim && <ActionForm action={assignAction} submit="Assign to me" className="inline"><input type="hidden" name="leadId" value={lead.id} /><input type="hidden" name="assigneeId" value={ctx.userId} /></ActionForm>}</dd></div> },
@@ -156,10 +156,10 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
 
   const sections = {
     related: <nav className="card ld-related" aria-label="Related list">
-      <h2>Related List</h2>
+      <h2>Related list</h2>
       <ul className="plain">
-        <li><a href="#open-activities"><span>Open Activities</span><span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></a></li>
-        <li><a href="#closed-activities"><span>Closed Activities</span><span className="badge">{closedItems.length}</span></a></li>
+        <li><a href="#open-activities"><span>Open activities</span><span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></a></li>
+        <li><a href="#closed-activities"><span>Closed activities</span><span className="badge">{closedItems.length}</span></a></li>
         <li><a href="#notes"><span>Notes</span><span className="badge">{notesCount}</span></a></li>
         {calls.length > 0 && <li><a href="#calls"><span>Calls</span><span className="badge">{calls.length}</span></a></li>}
       </ul>
@@ -168,7 +168,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     calls: calls.length > 0 ? <div id="calls"><Card title="Calls"><ul className="linked">{calls.slice(0, 5).map(c => <li key={c.id}><span className="grow">{callLine(c)}</span><span className="muted"><LocalTime iso={c.called_at} /></span></li>)}</ul></Card></div> : undefined,
     consent: consent?.ok ? <details className="card ld-fold"><summary>WhatsApp permission<span className={`badge ${consent.value.current?.status === 'opted_in' ? 'ok' : 'done'}`}>{consent.value.current?.status === 'opted_in' ? 'Agreed' : consent.value.current ? 'Asked us to stop' : 'Not recorded'}</span><Icon name="down" size={15} /></summary><ConsentCard view={consent.value} contactId={lead.contactId} hasPhone={!!lead.phone} action={setConsentAction} /></details> : undefined,
     next_action: next ? <section className="card ld-next" aria-label="Next action">
-      <h2>Next Action</h2>
+      <h2>Next action</h2>
       <div className="row between">
         <div className="row">{chip(next.dueDate)}<strong>{next.title}</strong><small className="muted">{You(next.ownerId)}</small></div>
         {(manager || next.ownerId === ctx.userId) && <TaskDone taskId={next.id} title={next.title} compact />}
@@ -176,10 +176,10 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     </section> : undefined,
     open_activities: <section id="open-activities" className="card">
       <div className="row between" style={{ marginBottom: 12 }}>
-        <h2 className="row">Open Activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
+        <h2 className="row">Open activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
       </div>
       {open.length > 0 ? <ul className="ld-tasks">{open.map(task)}</ul> : <p className="muted">No open activities.</p>}
-      <details className="ld-more"><summary>+ Add activity</summary>
+      <details className="ld-more"><summary>Add activity</summary>
         <ActionForm action={createTaskAction} submit="Add activity" resetOnSuccess>
           <input type="hidden" name="leadId" value={lead.id} />
           <div className="form-grid">
@@ -192,7 +192,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     </section>,
     closed_activities: <section id="closed-activities" className="card">
       <div className="row between" style={{ marginBottom: 12 }}>
-        <h2 className="row">Closed Activities <span className="badge">{closedItems.length}</span></h2>
+        <h2 className="row">Closed activities <span className="badge">{closedItems.length}</span></h2>
       </div>
       {closedItems.length > 0 ? (
         <ul className="ld-closed">
@@ -217,7 +217,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         <textarea id="note" name="note" className="input" required maxLength={4000} rows={2} aria-label="Note" placeholder="Add a note" />
       </ActionForm>
     </section>,
-    timeline: <Card title="Recent Timeline" action={activities.length > 8 ? <Link href={`/work/leads/${lead.id}?tab=history`}>See all</Link> : undefined}><LeadTimeline items={activities.slice(0, 8).map(event)} /></Card>,
+    timeline: <Card title="Recent timeline" action={activities.length > 8 ? <Link href={`/work/leads/${lead.id}?tab=history`}>See all</Link> : undefined}><LeadTimeline items={activities.slice(0, 8).map(event)} /></Card>,
   };
 
   return <LeadView id={lead.id} name={lead.fullName} tags={lead.tags} prevId={prevId} nextId={nextId} history={history} stage={stage}

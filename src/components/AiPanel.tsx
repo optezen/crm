@@ -157,15 +157,15 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
         <label className="sr-only" htmlFor="ai-input">Message</label>
         {mic.state === 'recording' && <div className="row" role="status" style={{ gap: 8 }}>Recording… {mic.seconds}s of {mic.maxSeconds}s
           <button type="button" className="btn primary" onClick={mic.stop}>Stop and transcribe</button><button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
-        {browserListening && <div className="row" role="status" style={{ gap: 8 }}>Listening… speak your change in English or Hinglish
+        {browserListening && <div className="row" role="status" style={{ gap: 8 }}>Listening… speak in English or Hinglish
           <button type="button" className="btn primary sm" onClick={toggleBrowserSpeech}>Stop</button></div>}
         {(mic.state === 'requesting' || mic.state === 'transcribing') && <div className="row" role="status" style={{ gap: 8 }}>{mic.state === 'requesting' ? 'Waiting for microphone permission…' : 'Transcribing…'}<button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
         {(mic.error || browserVoiceErr) && <p className="err" role="alert">{mic.error || browserVoiceErr} <button type="button" className="btn" onClick={() => { mic.clearError(); setBrowserVoiceErr(null); }}>Dismiss</button></p>}
-        <textarea id="ai-input" ref={box} className="input" rows={2} maxLength={4000} placeholder={available ? 'Ask a question or describe a change by voice or text' : 'AI is not configured'} disabled={!available || busy} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
+        <textarea id="ai-input" ref={box} className="input" rows={2} maxLength={4000} placeholder={available ? 'Ask a question or describe a change' : 'AI is not configured'} disabled={!available || busy} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="row" style={{ gap: 8 }}>
-          {canVoice && <button type="button" className="btn" aria-label="Speak your request" aria-pressed={browserListening || mic.state === 'recording'} disabled={!available || busy || (canServerVoice && mic.state !== 'idle')} onClick={canServerVoice ? mic.start : toggleBrowserSpeech}><Icon name="mic" size={16} />{browserListening ? 'Listening…' : 'Speak'}</button>}
+          {canVoice && <button type="button" className="btn" aria-label={browserListening ? 'Listening… Press to stop' : 'Speak your request'} aria-pressed={browserListening || mic.state === 'recording'} disabled={!available || busy || (canServerVoice && mic.state !== 'idle')} onClick={canServerVoice ? mic.start : toggleBrowserSpeech}><Icon name="mic" size={16} />{browserListening ? 'Listening…' : 'Speak'}</button>}
           {busy ? <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>Cancel</button> : <button className="btn primary" disabled={!available || !text.trim() || mic.state !== 'idle'}>Send</button>}</div>
-        {canVoice && <p className="muted small">Speak to change anything — review the text before sending. Audio is never saved.</p>}
+        {canVoice && <p className="muted small">{canServerVoice ? 'Your recording goes to the transcription provider.' : 'Your browser turns speech into text and may send the sound to its maker.'} Optezen does not save it. Check the text before you send it.</p>}
       </form>
     </aside>}
   </>;

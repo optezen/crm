@@ -8,7 +8,7 @@ let browser; before(async () => { browser = await chromium.launch(process.env.CH
 const open = async (path, viewport = { width: 1440, height: 900 }) => { const ctx = await browser.newContext({ viewport }); const page = await ctx.newPage(); await page.goto(`${BASE}/ux-fixtures/${path}`); await page.waitForLoadState('networkidle').catch(() => {}); return { page, close: () => ctx.close() }; };
 const axe = async page => { await page.addScriptTag({ path: AXE }); const r = await page.evaluate(() => globalThis.axe.run(document, { resultTypes: ['violations'] })); return r.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 4).join(', ')}`); };
 
-for (const path of ['manager', 'board', 'lead', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
+for (const path of ['manager', 'board', 'lead', 'lead/blueprint', 'assistant', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
   const { page, close } = await open(path); assert.equal(await page.locator('h1').count(), 1); assert.deepEqual(await axe(page), [], 'light');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.waitForTimeout(250); assert.deepEqual(await axe(page), [], 'dark');
   for (const width of [900, 390]) { await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `fits ${width}px`); }
@@ -32,4 +32,23 @@ test('[browser][fixture data] stock: low and finished items are counted apart an
 });
 test('[browser][fixture data] lead: the stage you are on is marked and the next one is a single press away', async () => {
   const { page, close } = await open('lead'); assert.ok(await page.getByRole('button', { name: 'Move to Quote sent' }).isVisible()); assert.match(await page.locator('.stepper [aria-current]').innerText(), /Qualified/); await close();
+});
+test('[browser][fixture data] scan: an exact code finds its item, an unclear name asks which one, and nothing can be recorded on a guess', async () => {
+  const { page, close } = await open('stock'); await page.getByRole('button', { name: 'Scan', exact: true }).click(); const box = page.getByRole('dialog', { name: 'Scan stock barcode or SKU' }), save = box.getByRole('button', { name: 'Record stock out' });
+  await box.getByLabel('Barcode, SKU or item name').fill('sku'); assert.match(await box.innerText(), /2 items match\. Which one\?/); assert.ok(await save.isDisabled()); assert.deepEqual(await axe(page), []);
+  await box.getByRole('button', { name: 'Face serum 30 ml' }).click(); assert.match(await box.innerText(), /On hand: 8 pcs/); assert.ok(await save.isEnabled()); await box.getByLabel('Barcode, SKU or item name').fill('zzz'); assert.ok(await save.isDisabled()); await close();
+});
+test('[browser][fixture data] scan: allowing the camera after closing the window turns it straight off again', async () => {
+  const { page, close } = await open('stock'); await page.evaluate(() => { globalThis.stopped = 0; Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: () => new Promise(r => { globalThis.allow = () => r({ getTracks: () => [{ stop() { globalThis.stopped++; } }] }); }) } }); });
+  await page.getByRole('button', { name: 'Scan', exact: true }).click(); await page.getByRole('button', { name: 'Use camera' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).last().click(); await page.evaluate(() => globalThis.allow()); await page.waitForTimeout(100); assert.equal(await page.evaluate(() => globalThis.stopped), 1); await close();
+});
+test('[browser][fixture data] lead page: sections can be moved and hidden with named buttons, and the window is accessible on a phone', async () => {
+  const { page, close } = await open('lead/blueprint', { width: 390, height: 844 }); await page.getByRole('button', { name: 'Customize layout' }).click(); const box = page.getByRole('dialog', { name: 'Customize lead page' });
+  assert.deepEqual(await axe(page), []); assert.ok(await box.evaluate(e => e.scrollWidth <= e.clientWidth), 'fits a phone'); const spills = () => box.locator('.ll-item').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().right > e.closest('.ll-col').getBoundingClientRect().right).length); assert.equal(await spills(), 0); await page.setViewportSize({ width: 1440, height: 900 }); assert.equal(await spills(), 0, 'buttons stay inside their boxes'); await page.setViewportSize({ width: 390, height: 844 }); await box.getByRole('button', { name: 'Hide Add a note' }).click(); assert.ok(await box.getByRole('button', { name: 'Show Add a note' }).isVisible());
+  await box.getByRole('button', { name: 'Move About to the main column' }).click(); assert.ok(await box.getByRole('button', { name: 'Move About to the left column' }).isVisible()); await close();
+});
+test('[browser][fixture data] Ask AI: speaking fills the box for you to check, and it says where the sound goes', async () => {
+  const { page, close } = await open('assistant'); await page.evaluate(() => { globalThis.SpeechRecognition = class { start() { globalThis.rec = this; } stop() { this.onend?.(); } }; });
+  await page.getByRole('button', { name: 'Ask AI' }).click(); const p = page.getByRole('dialog', { name: 'Assistant' }); assert.match(await p.innerText(), /may send the sound to its maker/); await p.getByRole('button', { name: 'Speak your request' }).click();
+  await page.evaluate(() => { const r = [{ transcript: 'Show late to-dos' }]; r.isFinal = true; globalThis.rec.onresult({ resultIndex: 0, results: [r] }); }); assert.equal(await p.getByLabel('Message').inputValue(), 'Show late to-dos'); assert.deepEqual(await axe(page), []); await close();
 });

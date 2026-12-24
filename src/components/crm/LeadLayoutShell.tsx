@@ -123,7 +123,7 @@ export function LeadLayoutShell({
           {visibleAboutFields.length > 0 ? (
             <dl className="ld-facts">{visibleAboutFields.map((f) => f.node)}</dl>
           ) : (
-            <p className="muted">All fields are hidden. Click Customize layout to show fields.</p>
+            <p className="muted">All fields are hidden. Press Customize layout to show them.</p>
           )}
           {aboutEditor}
         </Card>
@@ -153,7 +153,7 @@ export function LeadLayoutShell({
                   aria-label={`Move ${LEAD_SECTION_LABELS[key]} up`}
                   title="Move up"
                 >
-                  ↑
+                  <Icon name="up" size={15} />
                 </button>
                 <button
                   type="button"
@@ -163,22 +163,24 @@ export function LeadLayoutShell({
                   aria-label={`Move ${LEAD_SECTION_LABELS[key]} down`}
                   title="Move down"
                 >
-                  ↓
+                  <Icon name="down" size={15} />
                 </button>
                 {draft.mode !== 'single' && (
                   <button
                     type="button"
                     className="btn quiet sm"
                     onClick={() => moveAcross(col, key)}
+                    aria-label={`Move ${LEAD_SECTION_LABELS[key]} to the ${col === 'left' ? 'main' : 'left'} column`}
                     title={col === 'left' ? 'Move to Main column' : 'Move to Left column'}
                   >
-                    {col === 'left' ? '→' : '←'}
+                    <Icon name={col === 'left' ? 'next' : 'back'} size={15} />
                   </button>
                 )}
                 <button
                   type="button"
                   className="btn quiet sm"
                   onClick={() => hideSection(col, key)}
+                  aria-label={`Hide ${LEAD_SECTION_LABELS[key]}`}
                   title="Hide section"
                 >
                   Hide
@@ -198,7 +200,7 @@ export function LeadLayoutShell({
     <div className="stack">
       <div className="row between ll-bar">
         <span className="muted small">
-          {savedNotice ? 'Layout saved.' : layout.hidden.length > 0 ? `${layout.hidden.length} section(s) hidden` : ''}
+          {savedNotice ? 'Layout saved.' : layout.hidden.length > 0 ? `${layout.hidden.length} ${layout.hidden.length === 1 ? 'section' : 'sections'} hidden` : ''}
         </span>
         <button type="button" className="btn sm" onClick={openEditor}>
           <Icon name="settings" size={15} />
@@ -218,9 +220,9 @@ export function LeadLayoutShell({
         </div>
       )}
 
-      <Dialog open={open} onClose={() => { if (!saving) setOpen(false); }} label="Customize Lead Page Layout">
+      <Dialog open={open} onClose={() => { if (!saving) setOpen(false); }} label="Customize lead page">
         <div className="dlg-head">
-          <h2>Customize Lead Page Layout</h2>
+          <h2>Customize lead page</h2>
           <button type="button" className="btn quiet icon-only" aria-label="Close" disabled={saving} onClick={() => setOpen(false)}>
             <Icon name="close" />
           </button>
@@ -230,9 +232,9 @@ export function LeadLayoutShell({
           <span className="lbl-top">Page columns</span>
           <div className="row">
             {([
-              ['classic', 'Classic (Sidebar + Main)'],
-              ['balanced', 'Balanced (50 / 50)'],
-              ['single', 'Single column'],
+              ['classic', 'Side and main'],
+              ['balanced', 'Two equal'],
+              ['single', 'One column'],
             ] as [LeadLayoutMode, string][]).map(([m, label]) => (
               <button
                 key={m}
@@ -258,7 +260,7 @@ export function LeadLayoutShell({
             <div className="row">
               {draft.hidden.map((key) => (
                 <button key={key} type="button" className="btn sm" onClick={() => restoreSection(key)}>
-                  + Show {LEAD_SECTION_LABELS[key]}
+                  Show {LEAD_SECTION_LABELS[key]}
                 </button>
               ))}
             </div>

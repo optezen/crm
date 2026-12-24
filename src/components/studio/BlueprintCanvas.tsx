@@ -1,19 +1,22 @@
 'use client';
-import type { BlueprintDefinition, BlueprintTransition } from '../../lib/blueprints/types';
-import { LABEL_W, layoutBlueprint, NODE_H, NODE_W } from '../../lib/builder/blueprintMap';
+import { useEffect, useRef, useState } from 'react';
+import type { BlueprintDefinition } from '../../lib/blueprints/types';
+import { layoutBlueprint, NODE_H, NODE_W } from '../../lib/builder/blueprintMap';
 
-/** The blueprint as a picture: a box for every stage, a line for every move. Pressing a box or the name on a line opens its settings beside the map. */
-export function BlueprintCanvas({ definition, moveId, stage, ruleCount, onMove, onStage }: {
-  definition: BlueprintDefinition; moveId: string | null; stage: string | null; ruleCount: (t: BlueprintTransition) => number; onMove: (id: string) => void; onStage: (state: string) => void;
-}) {
-  const map = layoutBlueprint(definition), byId = new Map(definition.transitions.map(t => [t.id, t])), limits = new Map((definition.slas ?? []).map(s => [s.state, s.hours]));
-  const lit = (id: string) => { const t = byId.get(id)!; return id === moveId || (!moveId && stage !== null && (t.from === stage || t.to === stage)); };
-  return <div className="bmap-scroll" role="region" aria-label="Blueprint map" tabIndex={0}><div className="bmap" style={{ width: map.width, height: map.height }}>
-    <svg width={map.width} height={map.height} aria-hidden="true">
-      <defs>{['bm-a', 'bm-b'].map((id, i) => <marker key={id} id={id} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill={i ? 'var(--accent)' : 'var(--control)'} /></marker>)}</defs>
-      {[...map.edges].sort((a, b) => Number(lit(a.id)) - Number(lit(b.id))).map(e => <path key={e.id} d={e.path} className={lit(e.id) ? 'lit' : undefined} markerEnd={`url(#${lit(e.id) ? 'bm-b' : 'bm-a'})`} />)}
-    </svg>
-    {map.nodes.map((n, i) => <button key={n.state} type="button" id={`stage-${i}`} className="bmap-node" aria-pressed={stage === n.state} style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }} onClick={() => onStage(n.state)}><strong>{n.state}</strong>{limits.has(n.state) && <small>Alert after {limits.get(n.state)} hours</small>}</button>)}
-    {map.edges.map(e => { const t = byId.get(e.id)!, n = ruleCount(t); return <button key={e.id} type="button" id={`move-${e.id}`} className="bmap-move" aria-pressed={moveId === e.id} title={`${t.name}: ${t.from} to ${t.to}`} style={{ left: e.x, top: e.y, maxWidth: e.kind === 'next' ? NODE_W : LABEL_W }} onClick={() => onMove(e.id)}><span>{t.name}</span><span className="sr-only">{`, from ${t.from} to ${t.to}${n ? `, ${n} ${n === 1 ? 'rule' : 'rules'}` : ''}`}</span>{n > 0 && <i aria-hidden="true">{n}</i>}</button>; })}
-  </div></div>;
+/** The whole blueprint at a glance. Pressing a stage opens it in the editor below; nothing is changed here. */
+export function BlueprintCanvas({ definition, stage, onStage }: { definition: BlueprintDefinition; stage: string | null; onStage: (state: string) => void }) {
+  const box = useRef<HTMLDivElement>(null), [width, setWidth] = useState(900);
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(([e]) => { const w = Math.floor(e!.contentRect.width); if (w) setWidth(w); }); ro.observe(el); return () => ro.disconnect(); }, []);
+  const map = layoutBlueprint(definition, width), next = new Set(definition.transitions.filter(t => !t.common && t.from === stage).map(t => t.to)), always = new Set(definition.transitions.filter(t => t.common).map(t => t.to));
+  const mark = (l: { from: string; goal: boolean }) => (l.from === stage ? 'ln-lit' : l.goal ? 'ln-goal' : 'ln-step');
+  return <section className="bmap-box" aria-label="Whole process">
+    <div ref={box}><div className="bmap" style={{ width: map.width, height: map.height }} data-shape={map.shape}>
+      <svg width={map.width} height={map.height} aria-hidden="true">
+        <defs>{['ln-step', 'ln-goal', 'ln-lit'].map(k => <marker key={k} id={`bm-${k}`} viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path className={`bmap-tip ${k}`} d="M0 0L8 4L0 8z" /></marker>)}</defs>
+        {[...map.lines].sort((a, b) => Number(a.from === stage) - Number(b.from === stage)).map(l => <path key={`${l.from}>${l.to}`} d={l.path} className={mark(l)} markerEnd={`url(#bm-${mark(l)})`} />)}
+      </svg>
+      {map.nodes.map(n => <button key={n.state} type="button" className={`bmap-node ${n.tone}${next.has(n.state) ? ' next' : ''}`} aria-pressed={stage === n.state} title={n.state} style={{ left: n.x, top: n.y, width: NODE_W, height: NODE_H }} onClick={() => onStage(n.state)}><strong>{n.state}</strong>{always.has(n.state) && <small>From any stage</small>}</button>)}
+    </div></div>
+    <p className="bmap-note">Press a stage to change it.{map.hidden > 0 && ` ${map.hidden} more ${map.hidden === 1 ? 'move is' : 'moves are'} not drawn here. Open a stage to see all of its moves.`}</p>
+  </section>;
 }

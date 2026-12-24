@@ -80,11 +80,11 @@ export function BlueprintTransitionBar({
   return (
     <section className="bp-bar" aria-label="Blueprint state and transitions">
       <div className="bp-row">
-        <span className="bp-lbl">Current State</span>
+        <span className="bp-lbl">Current state</span>
         <div className="bp-val">
           <strong>{currentState}</strong>
           <span className="badge">{blueprintName}</span>
-          {activeSla && <span className="badge warn">SLA: move within {activeSla.hours}h</span>}
+          {activeSla && <span className="badge warn">Move within {activeSla.hours} {activeSla.hours === 1 ? 'hour' : 'hours'}</span>}
         </div>
       </div>
       <div className="bp-row">

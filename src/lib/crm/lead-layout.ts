@@ -16,16 +16,16 @@ export const LEAD_SECTION_KEYS = [
 export type LeadSectionKey = (typeof LEAD_SECTION_KEYS)[number];
 
 export const LEAD_SECTION_LABELS: Record<LeadSectionKey, string> = {
-  related: 'Related List',
-  about: 'About & Details',
-  ai: 'AI Next Step',
+  related: 'Related list',
+  about: 'About',
+  ai: 'AI next step',
   calls: 'Calls',
-  consent: 'WhatsApp Permission',
-  next_action: 'Next Action',
-  open_activities: 'Open Activities',
-  closed_activities: 'Closed Activities',
-  notes: 'Add a Note',
-  timeline: 'Recent Timeline',
+  consent: 'WhatsApp permission',
+  next_action: 'Next action',
+  open_activities: 'Open activities',
+  closed_activities: 'Closed activities',
+  notes: 'Add a note',
+  timeline: 'Recent timeline',
 };
 
 export const LEAD_FIELD_KEYS = [
@@ -45,17 +45,17 @@ export const LEAD_FIELD_KEYS = [
 export type LeadFieldKey = (typeof LEAD_FIELD_KEYS)[number];
 
 export const LEAD_FIELD_LABELS: Record<LeadFieldKey, string> = {
-  stage: 'Lead Status',
+  stage: 'Lead status',
   phone: 'Phone',
   email: 'Email',
   owner: 'Owner',
   deal: 'Deal',
-  last_call: 'Last Call',
+  last_call: 'Last call',
   campaign: 'Campaign',
   ad: 'Ad',
-  landing_page: 'Landing Page',
+  landing_page: 'Landing page',
   contact: 'Contact',
-  summary: 'What They Need',
+  summary: 'What they need',
 };
 
 export type LeadLayoutMode = 'classic' | 'balanced' | 'single';

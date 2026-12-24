@@ -1,5 +1,5 @@
 'use client';
-// Blueprint builder: the stages from top to bottom, and under each one the places a record can go next. Press a place to choose its rules.
+// Blueprint builder: a picture of the whole process on top; below it the list of stages, and beside the list the one stage being changed.
 // Data, validation and actions are the same as before: a BlueprintDefinition checked by validateBlueprint here, on the server and in the database.
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -7,12 +7,11 @@ import type { BlueprintDefinition, BlueprintRole, BlueprintSla, BlueprintTransit
 import { simulateTransition, validateBlueprint } from '../../lib/blueprints/validate';
 import { publishBlueprintAction, saveBlueprintAction, toggleBlueprintAction } from '../../app/(app)/builder/blueprints/actions';
 import { Dialog } from '../ui/Dialog';
-import { Icon, type Tone } from '../ui/Icon';
+import { Icon } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
 import { BlueprintCanvas } from './BlueprintCanvas';
 
 const ALL_ROLES: BlueprintRole[] = ['owner', 'admin', 'manager', 'employee'];
-const TONES: Tone[] = ['blue', 'sky', 'cyan', 'navy', 'steel', 'aqua'];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** The checker speaks about states and transitions; people see stages and moves. */
 const plain = (s: string) => s.replace(/\btransition/g, 'move').replace(/\bTransition/g, 'Move').replace(/\bstate/g, 'stage').replace(/\bMandatory field/g, 'Required field').replace(/\bSLA\b/g, 'Time limit');
@@ -27,9 +26,9 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
   const [bpId, setBpId] = useState(initialId), [name, setName] = useState(initialName), [enabled, setEnabled] = useState(initialEnabled), [published, setPublished] = useState(!!publishedVersion);
   const [def, setDef] = useState<BlueprintDefinition>(initialDefinition);
   const [saved, setSaved] = useState(() => JSON.stringify([initialName, initialDefinition]));
-  const [openMove, setOpenMove] = useState<string | null>(null), [openStage, setOpenStage] = useState<string | null>(null);
-  // the map on a computer, stage cards on a phone (a wide drawing is hard to use there); anyone can switch
-  const [view, setView] = useState<'map' | 'cards'>('map'); useEffect(() => { if (matchMedia('(max-width: 860px)').matches) setView('cards'); }, []);
+  const [openMove, setOpenMove] = useState<string | null>(null), [picked, setPicked] = useState<string | null>(initialDefinition.states[0] ?? null);
+  // on a phone the list and the stage take turns; on a computer they sit side by side
+  const [inStage, setInStage] = useState(false);
   const [newStage, setNewStage] = useState(''), [newCheck, setNewCheck] = useState('');
   const [panel, setPanel] = useState<'try' | 'ai' | null>(null), [askOn, setAskOn] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string }>();
@@ -39,6 +38,9 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
 
   const check = validateBlueprint(def), dirty = !bpId || JSON.stringify([name, def]) !== saved;
   const common = def.transitions.filter(t => t.common);
+  // the stage being changed; null means the moves that work from any stage. A stage that was removed or replaced falls back to the first one.
+  const stage = picked === null || def.states.includes(picked) ? picked : def.states[0] ?? null, at = stage === null ? -1 : def.states.indexOf(stage);
+  const pick = (s: string | null) => { setPicked(s); setOpenMove(null); setNewCheck(''); setInStage(true); if (matchMedia('(max-width: 860px)').matches) focusNext.current = 'bx-title'; };
 
   // ----- editing -----
   const patch = (id: string, p: Partial<BlueprintTransition>) => setDef(d => ({ ...d, transitions: d.transitions.map(t => (t.id === id ? { ...t, ...p } : t)) }));
@@ -48,8 +50,8 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
     setOpenMove(id); setNewCheck(''); focusNext.current = `move-${id}`;
   };
   const removeMove = (id: string) => { setDef(d => ({ ...d, transitions: d.transitions.filter(t => t.id !== id) })); setOpenMove(null); };
-  const addStage = () => { const s = newStage.trim(); if (!s) return; if (def.states.some(x => x.toLowerCase() === s.toLowerCase())) { setMsg({ ok: false, text: `There is already a stage called ${s}.` }); return; } setDef(d => ({ ...d, states: [...d.states, s] })); setNewStage(''); setMsg(undefined); };
-  const removeStage = (s: string) => { setDef(d => ({ states: d.states.filter(x => x !== s), transitions: d.transitions.filter(t => t.to !== s && (t.common || t.from !== s)), slas: d.slas?.filter(x => x.state !== s) })); setOpenStage(null); setOpenMove(null); };
+  const addStage = () => { const s = newStage.trim(); if (!s) return; if (def.states.some(x => x.toLowerCase() === s.toLowerCase())) { setMsg({ ok: false, text: `There is already a stage called ${s}.` }); return; } setDef(d => ({ ...d, states: [...d.states, s] })); setPicked(s); setOpenMove(null); setNewStage(''); setMsg(undefined); };
+  const removeStage = (s: string) => { setDef(d => ({ states: d.states.filter(x => x !== s), transitions: d.transitions.filter(t => t.to !== s && (t.common || t.from !== s)), slas: d.slas?.filter(x => x.state !== s) })); setPicked(def.states.find(x => x !== s) ?? null); setInStage(false); setOpenMove(null); focusNext.current = 'stage-0'; };
   const setLimit = (state: string, l: Omit<BlueprintSla, 'state'> | null) => setDef(d => { const cur = d.slas ?? []; const at = cur.findIndex(x => x.state === state);
     return { ...d, slas: !l ? cur.filter(x => x.state !== state) : at < 0 ? [...cur, { state, ...l }] : cur.map((x, i) => (i === at ? { ...x, ...l } : x)) }; });
 
@@ -63,9 +65,9 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
   const toggle = () => start(async () => { const r = await toggleBlueprintAction(bpId!, !enabled); if (!r.ok) { setMsg({ ok: false, text: plain(r.error) }); return; } setEnabled(!enabled); setMsg({ ok: true, text: enabled ? 'Paused. Leads can move freely.' : 'It is on.' }); });
 
   // ----- one move and its rules -----
-  const chip = (t: BlueprintTransition) => { const n = ruleCount(t); return <button key={t.id} id={`move-${t.id}`} type="button" className="move" aria-expanded={openMove === t.id} aria-controls={openMove === t.id ? `rules-${t.id}` : undefined} onClick={() => { setOpenMove(o => (o === t.id ? null : t.id)); setNewCheck(''); }}><Icon name="next" size={16} />{t.to}{n > 0 && <small>{n} rule{n === 1 ? '' : 's'}</small>}</button>; };
+  const move = (t: BlueprintTransition) => { const n = ruleCount(t), open = openMove === t.id; return <li key={t.id}><button id={`move-${t.id}`} type="button" className="bx-move" aria-expanded={open} aria-controls={open ? `rules-${t.id}` : undefined} onClick={() => { setOpenMove(open ? null : t.id); setNewCheck(''); }}>{t.name !== defaultName(t.to) && t.name !== t.to && <span className="bx-name">{t.name}</span>}<Icon name="next" size={16} /><strong>{t.to}</strong><small>{n ? `${n} rule${n === 1 ? '' : 's'}` : 'No rules'}</small></button>{open && rules(t)}</li>; };
   const addChip = (from: string | undefined) => { const has = def.transitions.filter(t => (from ? !t.common && t.from === from : t.common)).map(t => t.to), left = def.states.filter(s => s !== from && !has.includes(s));
-    return left.length > 0 && <Menu align="left" label={from ? `Add a place to go after ${from}` : 'Add a place to go from any stage'} buttonClass="btn quiet" summary={<><Icon name="plus" size={16} />Add</>}>{left.map(s => <button key={s} type="button" data-close onClick={() => addMove(from, s)}>{s}</button>)}</Menu>; };
+    return left.length > 0 && <Menu align="left" label={from ? `Add another place to go after ${from}` : 'Add another place to go from any stage'} buttonClass="btn quiet" summary={<><Icon name="plus" size={16} />Add another</>}>{left.map(s => <button key={s} type="button" data-close onClick={() => addMove(from, s)}>{s}</button>)}</Menu>; };
   const rules = (t: BlueprintTransition) => { const list = t.during?.checklist ?? [], roles = t.before?.roles ?? ALL_ROLES, need = t.during?.mandatory_fields ?? [];
     const during = (p: object) => patch(t.id, { during: { ...t.during, ...p } }), after = (p: object) => patch(t.id, { after: { ...t.after, ...p } });
     const addItem = () => { const x = newCheck.trim(); if (x && !list.includes(x)) during({ checklist: [...list, x] }); setNewCheck(''); };
@@ -88,61 +90,49 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
       <div className="step-foot"><button type="button" className="btn primary" onClick={() => { setOpenMove(null); focusNext.current = `move-${t.id}`; }}>Done</button><button type="button" className="btn quiet danger end" onClick={() => removeMove(t.id)}>Remove this move</button></div>
     </section>; };
 
-  const stageBody = (s: string, i: number) => { const limit = def.slas?.find(x => x.state === s); return <div className="step-body">
-        <label className="tick"><input type="checkbox" checked={!!limit} onChange={e => setLimit(s, e.target.checked ? { hours: 24, escalate_role: 'manager' } : null)} />Tell someone if a lead waits here too long</label>
-        {limit && <div className="form-grid"><div className="field"><label htmlFor="sl-h">After how many hours?</label><input id="sl-h" className="input" type="number" min={1} max={720} value={limit.hours || ''} onChange={e => setLimit(s, { ...limit, hours: Number(e.target.value) })} /></div>
-          <div className="field"><label htmlFor="sl-r">Who should know?</label><select id="sl-r" className="input" value={limit.escalate_role ?? 'manager'} onChange={e => setLimit(s, { ...limit, escalate_role: e.target.value as BlueprintSla['escalate_role'] })}><option value="manager">Managers</option><option value="admin">Admins</option><option value="owner">Owners</option></select></div></div>}
-        <div className="step-foot"><button type="button" className="btn primary" onClick={() => { setOpenStage(null); focusNext.current = `stage-${i}`; }}>Done</button><button type="button" className="btn quiet danger end" disabled={def.states.length <= 2} onClick={() => removeStage(s)}>Remove this stage</button></div></div>; };
+  const limit = def.slas?.find(x => x.state === stage), moves = stage === null ? common : def.transitions.filter(t => !t.common && t.from === stage);
+  const timeLimit = (s: string) => <section className="bx-part" aria-label="Time limit"><h3>How long can a lead stay here?</h3>
+    <label className="tick"><input type="checkbox" checked={!!limit} onChange={e => setLimit(s, e.target.checked ? { hours: 24, escalate_role: 'manager' } : null)} />Tell someone if a lead waits here too long</label>
+    {limit && <div className="form-grid"><div className="field"><label htmlFor="sl-h">After how many hours?</label><input id="sl-h" className="input" type="number" min={1} max={720} value={limit.hours || ''} onChange={e => setLimit(s, { ...limit, hours: Number(e.target.value) })} /></div>
+      <div className="field"><label htmlFor="sl-r">Who should know?</label><select id="sl-r" className="input" value={limit.escalate_role ?? 'manager'} onChange={e => setLimit(s, { ...limit, escalate_role: e.target.value as BlueprintSla['escalate_role'] })}><option value="manager">Managers</option><option value="admin">Admins</option><option value="owner">Owners</option></select></div></div>}</section>;
 
-  const stage = (s: string, i: number) => { const limit = def.slas?.find(x => x.state === s), moves = def.transitions.filter(t => !t.common && t.from === s), open = moves.find(t => t.id === openMove), isOpen = openStage === s;
-    return <li key={s}><section className={`step${isOpen || open ? ' open' : ''}`} aria-label={`Stage ${i + 1}: ${s}`}>
-      <div className="step-top"><button type="button" id={`stage-${i}`} className="step-open" aria-expanded={isOpen} onClick={() => setOpenStage(isOpen ? null : s)}>
-        <span className={`tile lg t-${TONES[i % TONES.length]}`} style={{ fontSize: 24 }} aria-hidden="true">{i + 1}</span>
-        <span className="step-text"><span className="step-title">{s}</span>{limit && <span className="step-sub">Tell {limit.escalate_role ?? 'manager'}s if it waits here for {hoursText(limit.hours)}</span>}</span>
-        <span className="step-edit">{isOpen ? 'Close' : 'Change'}</span></button></div>
-      {isOpen && stageBody(s, i)}
-      <div className="moves"><span className="step-kind">{moves.length ? 'Can go to' : 'Nothing comes after this'}</span>{moves.map(chip)}{addChip(s)}</div>
-      {open && rules(open)}
-    </section><div className="join line" aria-hidden="true" /></li>; };
-
-  const openCommon = common.find(t => t.id === openMove);
-  const addStageForm = <form className="pick" style={{ margin: 0 }} onSubmit={e => { e.preventDefault(); addStage(); }}><div className="inline"><div className="field"><label htmlFor="new-stage">Add another stage</label><input id="new-stage" className="input" placeholder="Stage name" value={newStage} maxLength={60} onChange={e => setNewStage(e.target.value)} /></div><button className="btn" disabled={!newStage.trim() || def.states.length >= 20}><Icon name="plus" />Add stage</button></div></form>;
-  // ----- the map with one settings panel beside it -----
-  const picked = def.transitions.find(t => t.id === openMove), at = openStage ? def.states.indexOf(openStage) : -1;
-  const mapView = <div className="bm">
-    <section className="bm-map" aria-label="Map"><BlueprintCanvas definition={def} moveId={openMove} stage={openStage} ruleCount={ruleCount} onMove={id => { setOpenStage(null); setNewCheck(''); setOpenMove(id); }} onStage={x => { setOpenMove(null); setOpenStage(o => (o === x ? null : x)); }} />
-      <div className="bm-any"><span className="step-kind">From any stage</span>{common.map(chip)}{addChip(undefined)}</div></section>
-    <aside className="bm-side" aria-label="Settings">{picked ? rules(picked) : openStage && at >= 0 ? <div className="stack"><div className="ed-head"><h2>{openStage}</h2><button type="button" className="btn quiet icon-only" aria-label="Close stage" onClick={() => { setOpenStage(null); focusNext.current = `stage-${at}`; }}><Icon name="close" /></button></div>
-      <div className="bm-next"><span className="step-kind">Can go to</span>{def.transitions.filter(t => !t.common && t.from === openStage).map(t => <button key={t.id} type="button" className="move" onClick={() => { setOpenStage(null); setOpenMove(t.id); }}><Icon name="next" size={16} />{t.to}</button>)}{addChip(openStage)}</div>
-      {stageBody(openStage, at)}</div>
-      : <div className="stack"><h2>How to use the map</h2><p className="muted">Press a stage to set a time limit or add a step after it. Press the name on a line to choose its rules.</p>{addStageForm}</div>}</aside>
+  const row = (s: string, i: number) => { const l = def.slas?.find(x => x.state === s); return <li key={s}><button type="button" id={`stage-${i}`} className="bx-stage" aria-pressed={stage === s} onClick={() => pick(s)}><span className="bx-no" aria-hidden="true">{i + 1}</span><span className="bx-text"><strong>{s}</strong>{l && <small>Alert after {hoursText(l.hours)}</small>}</span></button></li>; };
+  const editor = <div className={`bx${inStage ? ' in' : ''}`}>
+    <div className="bx-list"><ol aria-label="Stages">{def.states.map(row)}</ol>
+      <button type="button" id="stage-any" className="bx-stage" aria-pressed={stage === null} onClick={() => pick(null)}><span className="bx-no" aria-hidden="true"><Icon name="overview" size={15} /></span><span className="bx-text"><strong>From any stage</strong>{common.length > 0 && <small>{common.map(t => t.to).join(', ')}</small>}</span></button>
+      <form className="bx-add" onSubmit={e => { e.preventDefault(); addStage(); }}><div className="field"><label htmlFor="new-stage">Add another stage</label><input id="new-stage" className="input" placeholder="Stage name" value={newStage} maxLength={60} onChange={e => setNewStage(e.target.value)} /></div><button className="btn" disabled={!newStage.trim() || def.states.length >= 20}><Icon name="plus" />Add stage</button></form></div>
+    <section className="bx-body" aria-label={stage === null ? 'From any stage' : `Stage ${at + 1}: ${stage}`}>
+      <button type="button" className="btn quiet bx-back" onClick={() => { setInStage(false); focusNext.current = stage === null ? 'stage-any' : `stage-${at}`; }}><Icon name="back" size={16} />All stages</button>
+      <h2 id="bx-title" tabIndex={-1}>{stage ?? 'From any stage'}</h2>
+      <section className="bx-part" aria-label="Next places"><h3>{stage === null ? 'Where can a lead always go?' : 'Where can a lead go from here?'}</h3>
+        {moves.length > 0 ? <ul className="bx-moves">{moves.map(move)}</ul> : <p className="muted">{stage === null ? 'Nothing yet.' : 'Nothing comes after this stage.'}</p>}
+        {addChip(stage ?? undefined)}
+        {stage !== null && common.some(t => t.to !== stage) && <p className="muted">It can also go to {common.filter(t => t.to !== stage).map(t => t.to).join(', ')}, from any stage.</p>}</section>
+      {stage !== null && <>{timeLimit(stage)}<div className="step-foot"><button type="button" className="btn quiet danger end" disabled={def.states.length <= 2} onClick={() => removeStage(stage)}>Remove this stage</button></div></>}
+    </section>
   </div>;
-  return <div className={`ed${panel ? ' open' : ''}${view === 'map' ? ' wide' : ''}`}>
+  return <div className={`ed${panel ? ' open' : ''} wide`}>
     <div className="ed-main">
       <div className="ed-bar"><label htmlFor="bp-name" className="sr-only">Blueprint name</label><input id="bp-name" className="input title-input" value={name} onChange={e => setName(e.target.value)} />
         <span className={`badge ${dirty && bpId ? 'warn' : enabled ? 'ok' : published ? 'warn' : ''}`} role="status">{dirty && bpId ? 'Not saved yet' : enabled ? 'On' : published ? 'Paused' : 'Off'}</span></div>
       <div className="ed-bar" role="toolbar" aria-label="Blueprint toolbar">
         <button type="button" className="btn" aria-pressed={panel === 'try'} onClick={() => setPanel(p => (p === 'try' ? null : 'try'))}>Try it</button>
         <button type="button" className="btn" aria-pressed={panel === 'ai'} onClick={() => setPanel(p => (p === 'ai' ? null : 'ai'))}>Ask AI</button>
-        <span className="seg" role="group" aria-label="How to show it"><button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>Map</button><button type="button" aria-pressed={view === 'cards'} onClick={() => setView('cards')}>Cards</button></span>
         <span className="end row">{bpId && published && <button type="button" className="btn quiet" disabled={pending} onClick={toggle}>{enabled ? 'Pause it' : 'Start it again'}</button>}
           <button type="button" className="btn" disabled={pending || !check.ok || !dirty} onClick={save}>Save</button>
           <button type="button" className="btn primary" disabled={pending || !check.ok} onClick={() => setAskOn(true)}>{enabled ? 'Update' : 'Turn on'}</button></span></div>
       {!check.ok && <section className="fix" role="alert"><strong>Fix this first</strong><ul>{check.errors.map(e => <li key={e}><span>{plain(e)}</span></li>)}</ul></section>}
 
-      {view === 'map' ? mapView : <><p className="say">Each card is a stage. Under it you see where a lead can go next. Press a place to choose its rules.</p>
-      <ol className="flow" aria-label="Stages">{def.states.map(stage)}</ol>
-      {addStageForm}
-      <section className={`step${openCommon ? ' open' : ''}`} aria-label="From any stage"><div className="step-top"><div className="step-open"><span className="tile lg plain" aria-hidden="true"><Icon name="overview" size={26} /></span><span className="step-text"><span className="step-title">From any stage</span><span className="step-sub">These buttons always show, wherever the lead is</span></span></div></div>
-        <div className="moves">{common.map(chip)}{addChip(undefined)}</div>{openCommon && rules(openCommon)}</section></>}
+      <BlueprintCanvas definition={def} stage={stage} onStage={pick} />
+      {editor}
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={`toast${msg.ok ? '' : ' err'}`}>{msg.text}<button type="button" className="btn quiet icon-only sm end" aria-label="Dismiss message" onClick={() => setMsg(undefined)}><Icon name="close" size={16} /></button></p>}
     </div>
     {panel && <aside className="ed-side" aria-label={panel === 'try' ? 'Try it' : 'Ask AI'}>
       <div className="ed-head"><h2>{panel === 'try' ? 'Try it' : 'Ask AI'}</h2><button type="button" className="btn quiet icon-only" aria-label="Close" onClick={() => setPanel(null)}><Icon name="close" /></button></div>
-      {panel === 'try' ? <TryMove def={def} fields={availableFields} picked={openMove} /> : <AskAi def={def} moduleKey={initialModuleKey} fields={availableFields} onChange={(d, n) => { setDef(d); if (n && !bpId) setName(n); setOpenMove(null); setOpenStage(null); }} />}
+      {panel === 'try' ? <TryMove def={def} fields={availableFields} picked={openMove} /> : <AskAi def={def} moduleKey={initialModuleKey} fields={availableFields} onChange={(d, n) => { setDef(d); if (n && !bpId) setName(n); setOpenMove(null); }} />}
     </aside>}
     <Dialog open={askOn} onClose={() => setAskOn(false)} label={enabled ? 'Update this blueprint' : 'Turn this on'}>
-      <h2>{enabled ? 'Use these changes?' : 'Turn this on?'}</h2><p>Your team will only be able to move leads the way these cards show.</p>
+      <h2>{enabled ? 'Use these changes?' : 'Turn this on?'}</h2><p>Your team will only be able to move leads the way these stages show.</p>
       {askOn && msg && !msg.ok && <p className="err" role="alert">{msg.text}</p>}
       <div className="row"><button type="button" className="btn primary big" disabled={pending} onClick={publish}>{pending ? 'One moment…' : enabled ? 'Yes, update it' : 'Yes, turn it on'}</button><button type="button" className="btn big" onClick={() => setAskOn(false)}>Not now</button></div>
     </Dialog>
@@ -166,7 +156,7 @@ function TryMove({ def, fields, picked }: { def: BlueprintDefinition; fields: { 
     <div className={`notice ${r.ok ? 'good' : 'bad'}`} role="status"><strong>{r.ok ? `Yes. The lead moves to ${r.nextState}.` : 'Not yet'}</strong>{r.reasons.length > 0 && <ul>{r.reasons.map(x => <li key={x}>{plain(x)}</li>)}</ul>}{r.ok && r.afterSummary.length > 0 && <ul>{r.afterSummary.map(x => <li key={x}>{plain(x)}</li>)}</ul>}</div></>;
 }
 
-/** Describe a change in words. The answer replaces the cards on screen; nothing is saved until the person saves. */
+/** Describe a change in words. The answer replaces the stages on screen; nothing is saved until the person saves. */
 function AskAi({ def, moduleKey, fields, onChange }: { def: BlueprintDefinition; moduleKey: string; fields: { key: string; label: string }[]; onChange: (d: BlueprintDefinition, name?: string) => void }) {
   const [text, setText] = useState(''), [busy, setBusy] = useState(false), [talk, setTalk] = useState<{ me: boolean; text: string }[]>([]);
   async function send() {
@@ -175,7 +165,7 @@ function AskAi({ def, moduleKey, fields, onChange }: { def: BlueprintDefinition;
     try {
       const res = await fetch('/api/blueprints/ai-draft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, moduleKey, states: def.states, fields, currentDefinition: def }) });
       const j = await res.json().catch(() => ({ error: `The server answered with error ${res.status}.` })) as { definition?: BlueprintDefinition; name?: string; reply?: string; error?: string };
-      if (res.ok && j.definition) { onChange(j.definition, j.name); reply = j.reply || 'Done. Check the cards.'; } else reply = j.error || 'That did not work. Try saying it another way.';
+      if (res.ok && j.definition) { onChange(j.definition, j.name); reply = j.reply || 'Done. Check the stages.'; } else reply = j.error || 'That did not work. Try saying it another way.';
     } catch { reply = 'The assistant could not be reached. Try again in a moment.'; }
     setTalk(t => [...t, { me: false, text: reply }]); setBusy(false);
   }

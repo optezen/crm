@@ -552,11 +552,9 @@ export function VoiceOnboarding({
                 const done = buildPhase > idx;
                 const active = buildPhase === idx;
                 return (
-                  <li key={label} className="row" style={{ padding: '10px 14px', borderRadius: 12, background: done ? 'var(--green-soft)' : active ? 'var(--accent-soft)' : 'var(--bg)' }}>
-                    <span style={{ fontWeight: 700, color: done ? 'var(--green)' : active ? 'var(--accent-ink)' : 'var(--muted)' }}>
-                      {done ? '✓' : active ? '✦' : '○'}
-                    </span>
-                    <span style={{ fontWeight: done || active ? 600 : 400 }}>{label}</span>
+                  <li key={label} className={`vo-build${done ? ' done' : active ? ' now' : ''}`}>
+                    <Icon name={done ? 'tick' : active ? 'sparkle' : 'clock'} size={17} />
+                    <span>{label}</span>
                   </li>
                 );
               })}

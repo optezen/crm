@@ -78,11 +78,37 @@ export function BlueprintTransitionBar({
 
   const blocked = activeTr && (activeTr.during?.mandatory_fields ?? []).some(f => !fields[f]?.trim()) || Boolean(activeTr?.during?.require_note && !note.trim()) || (activeTr?.during?.checklist ?? []).some(x => !checked.includes(x));
   return (
-    <section className="bp-bar" aria-label="Stage">
-      <div className="bp-now"><small>{blueprintName}</small><strong>{currentState}</strong>{activeSla && <small>Move on within {activeSla.hours} hours</small>}</div>
-      <div className="bp-moves">{transitions.length === 0 ? <span className="muted">You cannot move this lead from here.</span> : <><span className="muted">What happened?</span>
-        {transitions.map(tr => <button key={tr.id} type="button" className={`btn${tr.common ? '' : ' primary'}`} aria-haspopup="dialog" onClick={() => openTransition(tr)} title={`Moves to ${tr.to}`}>{tr.name}</button>)}</>}</div>
-      {hasPipelineMismatch && <p className="notice" role="status">One step leads to a stage that your pipeline does not have. Fix the pipeline or the blueprint to use it.</p>}
+    <section className="bp-bar" aria-label="Blueprint state and transitions">
+      <div className="bp-row">
+        <span className="bp-lbl">Current State</span>
+        <div className="bp-val">
+          <strong>{currentState}</strong>
+          <span className="badge">{blueprintName}</span>
+          {activeSla && <span className="badge warn">SLA: move within {activeSla.hours}h</span>}
+        </div>
+      </div>
+      <div className="bp-row">
+        <span className="bp-lbl">Transitions</span>
+        <div className="bp-moves">
+          {transitions.length === 0 ? (
+            <span className="muted">No transitions available from {currentState} for your role.</span>
+          ) : (
+            transitions.map(tr => (
+              <button
+                key={tr.id}
+                type="button"
+                className="btn primary sm"
+                aria-haspopup="dialog"
+                onClick={() => openTransition(tr)}
+                title={`Moves to ${tr.to}`}
+              >
+                {tr.name}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+      {hasPipelineMismatch && <p className="notice" role="status">One transition leads to a stage that your pipeline does not have. Fix the pipeline or the blueprint to use it.</p>}
 
       <Dialog open={!!activeTr} onClose={() => { if (!isPending) setActiveTr(null); }} label={activeTr?.name ?? 'Move'}>{activeTr && <>
         <div className="dlg-head"><h2>{activeTr.name}</h2><button type="button" className="btn quiet icon-only" aria-label="Close" disabled={isPending} onClick={() => setActiveTr(null)}><Icon name="close" /></button></div>

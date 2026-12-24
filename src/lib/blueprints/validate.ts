@@ -42,7 +42,7 @@ export function validateBlueprint(def: unknown): BlueprintValidationResult {
       if (!name || name.length > 60) errors.push(`Transition "${tr.id || '?'}" needs a name (1–60 characters).`);
       if (!tr.common && (!tr.from || !states.has(tr.from))) errors.push(`Transition "${name || tr.id}" has an unknown source state.`);
       if (!tr.to || !states.has(tr.to)) errors.push(`Transition "${name || tr.id}" has an unknown target state.`);
-      if (!tr.common && tr.from && tr.from === tr.to) errors.push(`Transition "${name || tr.id}" cannot start and end in the same state.`);
+      // a move may start and end in the same state: it records what happened and restarts the time limit
 
       if (tr.before?.roles) {
         for (const r of tr.before.roles) {
@@ -74,7 +74,7 @@ export function availableTransitions(
   allowedStates?: readonly string[],
 ): BlueprintTransition[] {
   return def.transitions.filter((tr) => {
-    if (tr.to === currentState) return false;
+    if (tr.common && tr.to === currentState) return false;
     if (allowedStates && !allowedStates.includes(tr.to)) return false;
     if (!tr.common && tr.from !== currentState) return false;
     if (tr.before?.roles?.length && !tr.before.roles.includes(userRole)) return false;

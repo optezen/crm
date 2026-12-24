@@ -35,3 +35,7 @@ test('a goal needs two earlier stages, and a lost lead is never the goal', () =>
   assert.equal(findGoal({ states: ['New', 'Quoted', 'Won', 'Lost'], transitions: [move('New', 'Quoted'), move('New', 'Lost'), move('Quoted', 'Lost'), move('Won', 'Lost')] }), null);
 });
 test('an empty or one-stage blueprint still has a size', () => { for (const states of [[], ['Only']]) { const m = layoutBlueprint({ states, transitions: [] }, 900); assert.ok(m.width > 0 && m.height > 0); assert.equal(m.lines.length, 0); } });
+test('a move that keeps the lead in its stage sits under that stage and covers nothing', () => {
+  const stay = (s, id) => ({ id, name: `${id} thinking`, from: s, to: s });
+  for (const width of [700, 1000]) for (const n of [0, 3, 5]) { const def = calling(n), all = { ...def, transitions: [...def.transitions, ...def.states.map((s, i) => stay(s, `s${i}`)), stay('Connected', 'again')] }, m = tidy(all, width); assert.ok(m.nodes.every(b => b.stays)); assert.deepEqual(m.nodes.find(b => b.state === 'Connected').stays.ids, [`s${n}`, 'again']); }
+});

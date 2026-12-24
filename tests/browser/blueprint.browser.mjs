@@ -23,16 +23,23 @@ test('[browser][blueprint] the list shows every stage, and the one you press ope
 });
 
 test('[browser][blueprint] the picture draws every move by name, fits, and follows the list both ways', async () => {
-  const { page, posts } = await open('blueprint/calling'); const pic = picture(page), box = name => pic.locator('.bmap-node').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }); await pic.locator('[data-shape=curve]').waitFor(); assert.equal(await pic.locator('.bmap-node').count(), 13); assert.equal(await pic.locator('svg > path').count(), 23); assert.equal(await pic.locator('.bmap-name').count(), 23, 'every line has its name'); assert.ok(!/no room/.test(await pic.innerText()));
-  assert.match(await box('Lost Lead').innerText(), /From Pre-Qualified, No-Show, Consultation Completed, Active Nurture, Contact in Future/); await box('Call Attempt 3').click(); assert.ok(await stage(page, 'Call Attempt 3').isVisible()); await pick(page, 'Active Nurture'); assert.equal(await box('Active Nurture').getAttribute('aria-pressed'), 'true'); assert.equal(await pic.locator('svg > path.ln-lit').count(), 3, 'its moves stand out');
-  await pic.getByRole('button', { name: 'Re-engaged', exact: true }).click(); assert.ok(await page.getByRole('region', { name: 'Rules for moving to Pre-Qualified' }).isVisible()); assert.equal(await pic.locator('svg > path.ln-lit').count(), 1);
+  const { page, posts } = await open('blueprint/calling'); const pic = picture(page), box = name => pic.locator('.bmap-node').filter({ has: page.locator('strong', { hasText: new RegExp(`^${name}$`) }) }); await pic.locator('[data-shape=curve]').waitFor(); assert.equal(await pic.locator('.bmap-node').count(), 13); assert.equal(await pic.locator('.bmap > svg > path').count(), 23); assert.equal(await pic.locator('.bmap-name').count(), 23, 'every line has its name'); assert.ok(!/no room/.test(await pic.innerText()));
+  assert.match(await box('Lost Lead').innerText(), /From Pre-Qualified, No-Show, Consultation Completed, Active Nurture, Contact in Future/); await box('Call Attempt 3').click(); assert.ok(await stage(page, 'Call Attempt 3').isVisible()); await pick(page, 'Active Nurture'); assert.equal(await box('Active Nurture').getAttribute('aria-pressed'), 'true'); assert.equal(await pic.locator('.bmap > svg > path.ln-lit').count(), 3, 'its moves stand out');
+  await pic.getByRole('button', { name: 'Re-engaged', exact: true }).click(); assert.ok(await page.getByRole('region', { name: 'Rules for moving to Pre-Qualified' }).isVisible()); assert.equal(await pic.locator('.bmap > svg > path.ln-lit').count(), 1);
   for (const width of [1440, 1100, 900, 827, 676]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(200); assert.ok((await overflow(page)) <= 0, `page fits ${width}`); assert.ok(await pic.evaluate(e => e.scrollWidth <= e.clientWidth), `picture fits ${width}`); assert.equal(await pic.locator('.bmap-name').count(), 23, `every name shows at ${width}`); }
   assert.deepEqual(await axe(page), []); assert.deepEqual(posts, []);
 });
 
+test('[browser][blueprint] a move can keep the lead in its stage: in the picture, the list, the rules and Try it', async () => {
+  const { page, posts } = await open('blueprint/calling'), pic = picture(page), s = () => stage(page, 'Consultation Completed'); await pic.getByRole('button', { name: 'Still Thinking', exact: true }).click(); assert.ok(await page.getByRole('region', { name: 'Rules for staying in Consultation Completed' }).isVisible());
+  assert.match(await s().locator('.bx-move[aria-expanded=true]').innerText(), /Still Thinking\s+Stays in Consultation Completed/); await button(page, 'Try it').click(); await page.locator('#sim-note').fill('Wants a week'); assert.match(await page.locator('.ed-side').innerText(), /Yes\. The lead stays in Consultation Completed\./);
+  await pick(page, 'Active Nurture'); await stage(page, 'Active Nurture').getByLabel('Add another place to go after Active Nurture').click(); await button(stage(page, 'Active Nurture'), 'Stay in Active Nurture').click(); await pic.getByRole('button', { name: 'Stay in Active Nurture', exact: true }).waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('.fix').count(), 0); assert.deepEqual(await axe(page), []); assert.deepEqual(posts, []);
+});
+
 test('[browser][blueprint] a new move appears in the picture at once', async () => {
-  const { page } = await open('blueprint'); await picture(page).locator('[data-shape=rows]').waitFor(); const lines = await picture(page).locator('svg > path').count(); await pick(page, 'Contacted'); await stage(page, 'Contacted').getByLabel('Add another place to go after Contacted').click(); await button(stage(page, 'Contacted'), 'New').click();
-  await picture(page).getByRole('button', { name: 'Move to New', exact: true }).waitFor({ timeout: 3000 }); assert.equal(await picture(page).locator('svg > path').count(), lines + 1);
+  const { page } = await open('blueprint'); await picture(page).locator('[data-shape=rows]').waitFor(); const lines = await picture(page).locator('.bmap > svg > path').count(); await pick(page, 'Contacted'); await stage(page, 'Contacted').getByLabel('Add another place to go after Contacted').click(); await button(stage(page, 'Contacted'), 'New').click();
+  await picture(page).getByRole('button', { name: 'Move to New', exact: true }).waitFor({ timeout: 3000 }); assert.equal(await picture(page).locator('.bmap > svg > path').count(), lines + 1);
 });
 
 test('[browser][blueprint] add a place to go, choose its rules, and remove it again, with the keyboard', async () => {

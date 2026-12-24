@@ -7,6 +7,7 @@ const PATHS = {
   deal: 'M3 8h18v12H3zM9 8V5h6v3M3 13h18',
   check: 'M9 11l2 2 4-4M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z',
   tick: 'M5 12l5 5L19 7',
+  loop: 'M20 12a8 8 0 11-2.5-5.8M20 3v5h-5',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',

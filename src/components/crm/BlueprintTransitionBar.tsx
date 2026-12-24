@@ -100,7 +100,7 @@ export function BlueprintTransitionBar({
                 className="btn primary sm"
                 aria-haspopup="dialog"
                 onClick={() => openTransition(tr)}
-                title={`Moves to ${tr.to}`}
+                title={tr.to === currentState ? `Stays in ${tr.to}` : `Moves to ${tr.to}`}
               >
                 {tr.name}
               </button>
@@ -112,7 +112,7 @@ export function BlueprintTransitionBar({
 
       <Dialog open={!!activeTr} onClose={() => { if (!isPending) setActiveTr(null); }} label={activeTr?.name ?? 'Move'}>{activeTr && <>
         <div className="dlg-head"><h2>{activeTr.name}</h2><button type="button" className="btn quiet icon-only" aria-label="Close" disabled={isPending} onClick={() => setActiveTr(null)}><Icon name="close" /></button></div>
-        <p className="bp-path"><span className="badge">{currentState}</span><Icon name="next" size={15} /><span className="badge accent">{activeTr.to}</span></p>
+        {activeTr.to === currentState ? <p className="bp-path">Stays in <span className="badge accent">{activeTr.to}</span></p> : <p className="bp-path"><span className="badge">{currentState}</span><Icon name="next" size={15} /><span className="badge accent">{activeTr.to}</span></p>}
         {activeTr.during?.message && <p className="muted">{activeTr.during.message}</p>}
         {(activeTr.during?.mandatory_fields ?? []).map(f => { const set = (v: string) => setFields(p => ({ ...p, [f]: v })); return <div key={f} className="field">
           <label htmlFor={`bt-${f}`}>{FIELD_WORDS[f] ?? (f[0] ?? '').toUpperCase() + f.slice(1).replaceAll('_', ' ')}</label>
@@ -123,7 +123,7 @@ export function BlueprintTransitionBar({
         <div className="field"><label htmlFor="bt-note">{activeTr.during?.require_note ? 'Note' : 'Note (optional)'}</label><textarea id="bt-note" className="input" rows={2} value={note} onChange={e => setNote(e.target.value)} /></div>
         {activeTr.after?.create_task && <p className="muted small">This also adds a to-do: {activeTr.after.create_task.title}.</p>}
         {error && <p className="err" role="alert">{error}</p>}
-        <div className="row"><button type="button" className="btn primary" disabled={isPending || blocked} onClick={submitTransition}>{isPending ? 'Saving' : `Move to ${activeTr.to}`}</button><button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button></div>
+        <div className="row"><button type="button" className="btn primary" disabled={isPending || blocked} onClick={submitTransition}>{isPending ? 'Saving' : activeTr.to === currentState ? `Stay in ${activeTr.to}` : `Move to ${activeTr.to}`}</button><button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button></div>
       </>}</Dialog>
     </section>
   );

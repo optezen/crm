@@ -1,11 +1,13 @@
 // Where every box, line and name goes in the blueprint picture. Pure, so it can be tested without a browser.
 // Stages that lead to one goal curve around it. After the goal (or from the first stage, when there is no goal) the main path runs left to right, with the other stages under it.
-// Every move is drawn. Lines find their own way around the boxes and never share a track. Leads that end (Lost) sit in a bar that says where they come from, because a line from every stage would hide the rest.
+// Every move is drawn. A move that keeps the lead where it is sits in a strip under its stage. Lines find their own way around the boxes and never share a track. Leads that end (Lost) sit in a bar that says where they come from, because a line from every stage would hide the rest.
 import type { BlueprintDefinition } from '../blueprints/types.ts';
 
 export const NODE_W = 150, NODE_H = 48, PAD = 12;
 const CELL = 10, SIDE = 60, LINE = 16;
-export type MapNode = { state: string; x: number; y: number; w: number; h: number; tone: 'stage' | 'goal' | 'out'; /** for a bar at the bottom: the stages that lead to it */ from?: string[] };
+/** The strip under a stage for the moves that keep a lead in it. */
+export const STAY_H = 24;
+export type MapNode = { state: string; x: number; y: number; w: number; h: number; tone: 'stage' | 'goal' | 'out'; /** for a bar at the bottom: the stages that lead to it */ from?: string[]; /** moves that start and end here */ stays?: { ids: string[]; name: string } };
 export type MapLine = { from: string; to: string; ids: string[]; name: string; path: string; goal: boolean; label?: { x: number; y: number; w: number; h: number } };
 export type BlueprintMap = { shape: 'curve' | 'rows'; goal: string | null; width: number; height: number; nodes: MapNode[]; lines: MapLine[]; /** moves with no room for a line, so the page can say so */ hidden: number };
 type Def = Pick<BlueprintDefinition, 'states' | 'transitions'>;
@@ -94,7 +96,8 @@ export function layoutBlueprint(def: Def, width: number): BlueprintMap {
 function draw(def: Def, width: number, bend: boolean, ROW: number): BlueprintMap {
   const moves = realMoves(def), goal = findGoal(def), W = Math.max(width, NODE_W + SIDE * 2), nodes: MapNode[] = [];
   const has = (a: string, b: string) => moves.some(t => t.from === a && t.to === b);
-  const put = (state: string, x: number, y: number) => nodes.push({ state, x: n1(x - NODE_W / 2), y: n1(y - NODE_H / 2), w: NODE_W, h: NODE_H, tone: isOut(state) ? 'out' : state === goal || (!moves.some(t => t.from === state) && moves.some(t => t.to === state)) ? 'goal' : 'stage' });
+  const staying = (s: string) => { const own = def.transitions.filter(t => !t.common && t.from === s && t.to === s); return own.length ? { stays: { ids: own.map(t => t.id), name: own.map(t => t.name).join(', ') } } : {}; }, tall = (s: string) => ('stays' in staying(s) ? STAY_H : 0);
+  const put = (state: string, x: number, y: number) => nodes.push({ state, ...staying(state), x: n1(x - NODE_W / 2), y: n1(y - NODE_H / 2), w: NODE_W, h: NODE_H + tall(state), tone: isOut(state) ? 'out' : state === goal || (!moves.some(t => t.from === state) && moves.some(t => t.to === state)) ? 'goal' : 'stage' });
   // several moves between the same two stages share a line that carries all their names
   const pairs: Pair[] = []; for (const t of moves) { const p = pairs.find(q => q.from === t.from && q.to === t.to); if (p) { p.ids.push(t.id); p.name += `, ${t.name}`; } else pairs.push({ from: t.from!, to: t.to, ids: [t.id], name: t.name }); }
 
@@ -102,7 +105,7 @@ function draw(def: Def, width: number, bend: boolean, ROW: number): BlueprintMap
   let ring = goal ? def.states.slice(0, def.states.indexOf(goal)).filter(s => !isOut(s)) : []; const n = ring.length;
   const rx = Math.min(W / 2 - NODE_W / 2 - 30, 190 + n * 40), ry = (n < 4 ? 126 : 112 + n * 7) + (ROW - 142) * 1.5, first = n === 2 ? 145 : 180, stepA = (first * 2 - 180) / (n - 1), top = PAD + 20 + NODE_H / 2;
   const centre: Point = { x: W / 2, y: top + ry * (n === 2 ? Math.sin(Math.PI * 35 / 180) : 1) }, angle = (i: number) => (first - i * stepA) * Math.PI / 180, on = (r: number): Point => ({ x: centre.x + rx * Math.cos(r), y: centre.y - ry * Math.sin(r) });
-  const spots = [...ring.map((_, i) => on(angle(i))), centre], clash = spots.some((a, i) => spots.slice(i + 1).some(b => Math.abs(a.x - b.x) < NODE_W + 16 && Math.abs(a.y - b.y) < NODE_H + 14));
+  const spots = [...ring.map((_, i) => on(angle(i))), centre], clash = spots.some((a, i) => spots.slice(i + 1).some(b => Math.abs(a.x - b.x) < NODE_W + 16 && Math.abs(a.y - b.y) < NODE_H + 14 + (def.states.some(tall) ? STAY_H : 0)));
   const curve = bend && !!goal && n >= 2 && n <= 7 && !clash; if (!curve) ring = [];
   if (curve) { ring.forEach((s, i) => put(s, spots[i]!.x, spots[i]!.y)); put(goal!, centre.x, centre.y); }
 
@@ -121,7 +124,7 @@ function draw(def: Def, width: number, bend: boolean, ROW: number): BlueprintMap
   }
   // ----- endings nobody aims for -----
   let bottom = nodes.length ? Math.max(...nodes.map(b => b.y + b.h)) : 0; const outs = def.states.filter(isOut); if (outs.length) bottom += 62;
-  for (const s of outs) { const from = def.transitions.some(t => t.common && t.to === s) ? ['any stage'] : [...new Set(moves.filter(t => t.to === s).map(t => t.from!))], w = W - SIDE * 2, h = 34 + (from.length ? Math.ceil((from.join(', ').length + 6) * 6.6 / (w - 32)) * 18 : 0); nodes.push({ state: s, x: SIDE, y: bottom, w, h, tone: 'out', from }); bottom += h + 12; }
+  for (const s of outs) { const from = def.transitions.some(t => t.common && t.to === s) ? ['any stage'] : [...new Set(moves.filter(t => t.to === s).map(t => t.from!))], w = W - SIDE * 2, h = 34 + (from.length ? Math.ceil((from.join(', ').length + 6) * 6.6 / (w - 32)) * 18 : 0) + tall(s); nodes.push({ state: s, ...staying(s), x: SIDE, y: bottom, w, h, tone: 'out', from }); bottom += h + 12; }
   const height = Math.max(bottom, 0) + (outs.length ? 0 : 34) + PAD, box = new Map(nodes.map(b => [b.state, b]));
 
   // ----- lines -----

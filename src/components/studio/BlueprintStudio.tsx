@@ -16,7 +16,8 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 /** The checker speaks about states and transitions; people see stages and moves. */
 const plain = (s: string) => s.replace(/\btransition/g, 'move').replace(/\bTransition/g, 'Move').replace(/\bstate/g, 'stage').replace(/\bMandatory field/g, 'Required field').replace(/\bSLA\b/g, 'Time limit');
 const hoursText = (h: number) => (h % 24 === 0 ? `${h / 24} day${h === 24 ? '' : 's'}` : `${h} hour${h === 1 ? '' : 's'}`);
-const defaultName = (to: string) => `Move to ${to}`;
+/** The button's words until someone writes better ones. A move can also keep the lead where it is. */
+const defaultName = (to: string, from?: string) => (from === to ? `Stay in ${to}` : `Move to ${to}`);
 const ruleCount = (t: BlueprintTransition) => [t.before?.only_owner, t.before?.roles && t.before.roles.length < ALL_ROLES.length, t.during?.require_note, t.during?.mandatory_fields?.length, t.during?.checklist?.length, t.after?.create_task, t.after?.notify].filter(Boolean).length;
 
 export function BlueprintStudio({ initialId, initialName, initialModuleKey, initialStageField, initialEnabled, publishedVersion, initialDefinition, availableFields }: {
@@ -46,7 +47,7 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
   const patch = (id: string, p: Partial<BlueprintTransition>) => setDef(d => ({ ...d, transitions: d.transitions.map(t => (t.id === id ? { ...t, ...p } : t)) }));
   const addMove = (from: string | undefined, to: string) => {
     const id = `tr_${Date.now().toString(36)}`;
-    setDef(d => ({ ...d, transitions: [...d.transitions, { id, name: defaultName(to), from, to, common: !from, before: { roles: [...ALL_ROLES] }, during: {}, after: {} }] }));
+    setDef(d => ({ ...d, transitions: [...d.transitions, { id, name: defaultName(to, from), from, to, common: !from, before: { roles: [...ALL_ROLES] }, during: {}, after: {} }] }));
     setOpenMove(id); setNewCheck(''); focusNext.current = `move-${id}`;
   };
   const removeMove = (id: string) => { setDef(d => ({ ...d, transitions: d.transitions.filter(t => t.id !== id) })); setOpenMove(null); };
@@ -65,16 +66,16 @@ export function BlueprintStudio({ initialId, initialName, initialModuleKey, init
   const toggle = () => start(async () => { const r = await toggleBlueprintAction(bpId!, !enabled); if (!r.ok) { setMsg({ ok: false, text: plain(r.error) }); return; } setEnabled(!enabled); setMsg({ ok: true, text: enabled ? 'Paused. Leads can move freely.' : 'It is on.' }); });
 
   // ----- one move and its rules -----
-  const move = (t: BlueprintTransition) => { const n = ruleCount(t), open = openMove === t.id; return <li key={t.id}><button id={`move-${t.id}`} type="button" className="bx-move" aria-expanded={open} aria-controls={open ? `rules-${t.id}` : undefined} onClick={() => { setOpenMove(open ? null : t.id); setNewCheck(''); }}>{t.name !== defaultName(t.to) && t.name !== t.to && <span className="bx-name">{t.name}</span>}<Icon name="next" size={16} /><strong>{t.to}</strong><small>{n ? `${n} rule${n === 1 ? '' : 's'}` : 'No rules'}</small></button>{open && rules(t)}</li>; };
-  const addChip = (from: string | undefined) => { const has = def.transitions.filter(t => (from ? !t.common && t.from === from : t.common)).map(t => t.to), left = def.states.filter(s => s !== from && !has.includes(s));
-    return left.length > 0 && <Menu align="left" label={from ? `Add another place to go after ${from}` : 'Add another place to go from any stage'} buttonClass="btn quiet" summary={<><Icon name="plus" size={16} />Add another</>}>{left.map(s => <button key={s} type="button" data-close onClick={() => addMove(from, s)}>{s}</button>)}</Menu>; };
+  const move = (t: BlueprintTransition) => { const n = ruleCount(t), open = openMove === t.id; return <li key={t.id}><button id={`move-${t.id}`} type="button" className="bx-move" aria-expanded={open} aria-controls={open ? `rules-${t.id}` : undefined} onClick={() => { setOpenMove(open ? null : t.id); setNewCheck(''); }}>{t.name !== defaultName(t.to, t.from) && t.name !== t.to && <span className="bx-name">{t.name}</span>}<Icon name={t.from === t.to ? 'loop' : 'next'} size={16} /><strong>{t.from === t.to ? `Stays in ${t.to}` : t.to}</strong><small>{n ? `${n} rule${n === 1 ? '' : 's'}` : 'No rules'}</small></button>{open && rules(t)}</li>; };
+  const addChip = (from: string | undefined) => { const has = def.transitions.filter(t => (from ? !t.common && t.from === from : t.common)).map(t => t.to), left = [...def.states.filter(s => s !== from), ...(from ? [from] : [])].filter(s => !has.includes(s));
+    return left.length > 0 && <Menu align="left" label={from ? `Add another place to go after ${from}` : 'Add another place to go from any stage'} buttonClass="btn quiet" summary={<><Icon name="plus" size={16} />Add another</>}>{left.map(s => <button key={s} type="button" data-close onClick={() => addMove(from, s)}>{s === from ? `Stay in ${s}` : s}</button>)}</Menu>; };
   const rules = (t: BlueprintTransition) => { const list = t.during?.checklist ?? [], roles = t.before?.roles ?? ALL_ROLES, need = t.during?.mandatory_fields ?? [];
     const during = (p: object) => patch(t.id, { during: { ...t.during, ...p } }), after = (p: object) => patch(t.id, { after: { ...t.after, ...p } });
     const addItem = () => { const x = newCheck.trim(); if (x && !list.includes(x)) during({ checklist: [...list, x] }); setNewCheck(''); };
-    return <section className="rules" id={`rules-${t.id}`} aria-label={`Rules for moving to ${t.to}`}>
-      <div className="ed-head"><h2>{t.common ? 'Any stage' : t.from} to {t.to}</h2><button type="button" className="btn quiet icon-only" aria-label="Close rules" onClick={() => { setOpenMove(null); focusNext.current = `move-${t.id}`; }}><Icon name="close" /></button></div>
+    return <section className="rules" id={`rules-${t.id}`} aria-label={t.from === t.to ? `Rules for staying in ${t.to}` : `Rules for moving to ${t.to}`}>
+      <div className="ed-head"><h2>{t.from === t.to ? `Stay in ${t.to}` : `${t.common ? 'Any stage' : t.from} to ${t.to}`}</h2><button type="button" className="btn quiet icon-only" aria-label="Close rules" onClick={() => { setOpenMove(null); focusNext.current = `move-${t.id}`; }}><Icon name="close" /></button></div>
       <div className="form-grid"><div className="field"><label htmlFor="tr-name">What should the button say?</label><input id="tr-name" className="input" maxLength={60} value={t.name} onChange={e => patch(t.id, { name: e.target.value })} /></div>
-        <div className="field"><label htmlFor="tr-to">Where does it go?</label><select id="tr-to" className="input" value={t.to} onChange={e => patch(t.id, { to: e.target.value, ...(t.name === defaultName(t.to) ? { name: defaultName(e.target.value) } : {}) })}>{def.states.filter(s => s !== t.from).map(s => <option key={s}>{s}</option>)}</select></div></div>
+        <div className="field"><label htmlFor="tr-to">Where does it go?</label><select id="tr-to" className="input" value={t.to} onChange={e => patch(t.id, { to: e.target.value, ...(t.name === defaultName(t.to, t.from) ? { name: defaultName(e.target.value, t.from) } : {}) })}>{def.states.map(s => <option key={s} value={s}>{s === t.from ? `Stay in ${s}` : s}</option>)}</select></div></div>
       <fieldset><legend>Who can do this?</legend><div className="ticks">{ALL_ROLES.map(r => <label key={r} className="tick"><input type="checkbox" checked={roles.includes(r)} onChange={e => patch(t.id, { before: { ...t.before, roles: e.target.checked ? [...roles, r] : roles.filter(x => x !== r) } })} />{cap(r)}s</label>)}</div>
         <label className="tick"><input type="checkbox" checked={!!t.before?.only_owner} onChange={e => patch(t.id, { before: { ...t.before, only_owner: e.target.checked } })} />Only the person looking after the lead</label></fieldset>
       <fieldset><legend>What must they do first?</legend>
@@ -146,14 +147,14 @@ function TryMove({ def, fields, picked }: { def: BlueprintDefinition; fields: { 
   const t = def.transitions.find(x => x.id === id) ?? def.transitions[0]; if (!t) return <p className="muted">Add a place to go first.</p>;
   const from = t.common ? anyFrom : t.from!, r = simulateTransition(def, { currentState: from, transitionId: t.id, role, isOwner: mine, fields: vals, note, checkedItems: ticked });
   return <><p className="notice good"><strong>Just pretend.</strong>No leads are changed.</p>
-    <div className="field"><label htmlFor="sim-tr">Which move?</label><select id="sim-tr" className="input" value={t.id} onChange={e => setId(e.target.value)}>{def.transitions.map(x => <option key={x.id} value={x.id}>{x.common ? 'Any stage' : x.from} to {x.to}</option>)}</select></div>
+    <div className="field"><label htmlFor="sim-tr">Which move?</label><select id="sim-tr" className="input" value={t.id} onChange={e => setId(e.target.value)}>{def.transitions.map(x => <option key={x.id} value={x.id}>{x.from === x.to ? `Stay in ${x.to}` : `${x.common ? 'Any stage' : x.from} to ${x.to}`}</option>)}</select></div>
     {t.common && <div className="field"><label htmlFor="sim-st">Where is the lead now?</label><select id="sim-st" className="input" value={anyFrom} onChange={e => setAnyFrom(e.target.value)}>{def.states.map(s => <option key={s}>{s}</option>)}</select></div>}
     <div className="field"><label htmlFor="sim-role">Who is doing it?</label><select id="sim-role" className="input" value={role} onChange={e => setRole(e.target.value as BlueprintRole)}>{ALL_ROLES.map(x => <option key={x} value={x}>{cap(x)}</option>)}</select></div>
     <label className="tick"><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} />They look after this lead</label>
     {(t.during?.mandatory_fields ?? []).map(f => <div className="field" key={f}><label htmlFor={`sim-${f}`}>{fields.find(x => x.key === f)?.label ?? f}</label><input id={`sim-${f}`} className="input" value={vals[f] ?? ''} onChange={e => setVals(x => ({ ...x, [f]: e.target.value }))} /></div>)}
     {t.during?.require_note && <div className="field"><label htmlFor="sim-note">Note</label><input id="sim-note" className="input" value={note} onChange={e => setNote(e.target.value)} /></div>}
     {(t.during?.checklist ?? []).map(x => <label key={x} className="tick"><input type="checkbox" checked={ticked.includes(x)} onChange={e => setTicked(c => (e.target.checked ? [...c, x] : c.filter(y => y !== x)))} />{x}</label>)}
-    <div className={`notice ${r.ok ? 'good' : 'bad'}`} role="status"><strong>{r.ok ? `Yes. The lead moves to ${r.nextState}.` : 'Not yet'}</strong>{r.reasons.length > 0 && <ul>{r.reasons.map(x => <li key={x}>{plain(x)}</li>)}</ul>}{r.ok && r.afterSummary.length > 0 && <ul>{r.afterSummary.map(x => <li key={x}>{plain(x)}</li>)}</ul>}</div></>;
+    <div className={`notice ${r.ok ? 'good' : 'bad'}`} role="status"><strong>{r.ok ? `Yes. The lead ${r.nextState === from ? 'stays in' : 'moves to'} ${r.nextState}.` : 'Not yet'}</strong>{r.reasons.length > 0 && <ul>{r.reasons.map(x => <li key={x}>{plain(x)}</li>)}</ul>}{r.ok && r.afterSummary.length > 0 && <ul>{r.afterSummary.map(x => <li key={x}>{plain(x)}</li>)}</ul>}</div></>;
 }
 
 /** Describe a change in words. The answer replaces the stages on screen; nothing is saved until the person saves. */

@@ -61,7 +61,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     switch (a.kind) {
       case 'created': return `Lead created (${m.stage}, ${SOURCE_LABEL[m.source as keyof typeof SOURCE_LABEL] ?? m.source})`;
       case 'updated': return `Details updated: ${(m.fields as string[]).join(', ')}`;
-      case 'stage_changed': return `Stage changed from ${m.from} to ${m.to}`;
+      case 'stage_changed': return m.from === m.to ? `${m.transition_name ?? 'Updated'}: stayed in ${m.to}` : `Stage changed from ${m.from} to ${m.to}`;
       case 'assigned': return m.to ? `Assigned to ${name(m.to as string)}` : 'Unassigned';
       case 'task_created': return `To-do added: ${a.body} (due ${fmtDate(m.due_date as string)}, owner ${name(m.owner_id as string)})`;
       case 'task_completed': return `To-do finished: ${m.title}. Outcome: ${a.body}`;

@@ -16,7 +16,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <div><h1>{titles[mode]}</h1>
         {sp.expired === '1' && <p role="alert" className="err">This link expired or was opened in a different browser. Request a new link and open it here.</p>}
         {next?.startsWith('/invite/') ? <p className="muted">Use the email address your invitation was sent to.</p>
-          : mode === 'signup' && <p className="muted">Confirm your email, then describe your business to create your dashboard.</p>}
+          : mode === 'signup' && <p className="muted">Create your account, then tell AI about your business to set up your entire CRM.</p>}
       </div>
       {supabaseConfigured() ? <LoginForm key={mode} mode={mode} next={next} /> : <SetupNotice />}
   </AuthFrame>;

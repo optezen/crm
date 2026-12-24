@@ -1,9 +1,12 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { supabaseConfigured, supabaseServer } from '../../lib/supabase/server';
-import { getWorkspaceState } from '../../lib/workspace/service';
+import { getWorkspaceState, ORG_COOKIE } from '../../lib/workspace/service';
+import { validateConfig } from '../../lib/workspace/schema';
+import { starterDashboard } from '../../lib/workspace/first-dashboard';
 import { validateAutomation } from '../../lib/automation/validate';
 import type { AiWorkspacePlan } from '../api/onboarding/ai-architect/route';
 
@@ -22,7 +25,7 @@ async function provisionBlueprintAndWorkflows(
     const { data: bpId, error: bpErr } = await sb.rpc('blueprint_save_draft', {
       p_org: orgId,
       p_blueprint: null,
-      p_name: `${plan.businessName} Blueprint`,
+      p_name: `${plan.businessName} Blueprint`.slice(0, 80),
       p_module_key: 'leads',
       p_stage_field: 'stage',
       p_definition: plan.blueprint,
@@ -72,8 +75,9 @@ async function provisionBlueprintAndWorkflows(
 
 /**
  * Full zero-touch enterprise onboarding:
- * Creates the organization, custom modules, pipeline stages, LIVE Process Blueprint,
- * and LIVE Automation Workflows before the user even enters /work.
+ * Creates the organization, custom modules, operations modules (appointments/billing/inventory),
+ * pipeline stages, LIVE Process Blueprint, LIVE Automation Workflows, and a Starter Dashboard
+ * before the user enters /work.
  */
 export async function launchAiWorkspaceAction(input: {
   plan: AiWorkspacePlan;
@@ -85,34 +89,74 @@ export async function launchAiWorkspaceAction(input: {
   if (!auth.user) redirect('/login?next=/onboarding');
 
   const { plan, paragraph } = input;
-  const definition = {
-    schemaVersion: 1,
-    businessName: plan.businessName,
-    description: paragraph.slice(0, 1000),
+  const businessName = (plan.businessName || '').trim().slice(0, 80);
+  if (businessName.length < 2) {
+    return { ok: false, error: 'Enter a business name of at least 2 characters.' };
+  }
+
+  const rawDefinition = {
+    schemaVersion: 1 as const,
+    businessName,
+    description: paragraph.trim().slice(0, 1000) || undefined,
     modules: [
-      { key: 'overview', label: 'Overview', status: 'active' },
-      { key: 'leads', label: 'Leads', status: 'active' },
-      ...plan.customModules.map((m) => ({ key: m.key, label: m.label, status: 'active' })),
+      { key: 'overview', label: 'Overview', status: 'active' as const },
+      { key: 'leads', label: 'Leads', status: 'active' as const },
+      ...(plan.customModules ?? []).map((m) => ({ key: m.key, label: m.label, status: 'active' as const })),
     ],
     pipeline: { stages: plan.pipelineStages },
-    objects: plan.customModules.map((m) => ({
+    objects: (plan.customModules ?? []).map((m) => ({
       key: m.key,
       label: m.label,
       fields: m.fields,
     })),
+    ...(plan.operations && Object.keys(plan.operations).length > 0 ? { operations: plan.operations } : {}),
   };
 
+  const validated = validateConfig(rawDefinition);
+  if (!validated.ok) {
+    return { ok: false, error: validated.errors[0] || 'Workspace configuration is invalid.' };
+  }
+  const config = validated.value;
+
   const { data: orgId, error } = await sb.rpc('create_workspace', {
-    p_name: plan.businessName,
-    p_description: paragraph.slice(0, 1000),
+    p_name: config.businessName,
+    p_description: config.description ?? null,
     p_preset: null,
-    p_definition: definition,
+    p_definition: config,
   });
   if (error || !orgId) {
     return { ok: false, error: error?.message || 'Could not create workspace.' };
   }
 
-  await provisionBlueprintAndWorkflows(sb, orgId as string, plan, true);
+  const id = String(orgId);
+  (await cookies()).set(ORG_COOKIE, id, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: process.env.NODE_ENV === 'production',
+  });
+
+  // Remap blueprint states to the validated stages before provisioning
+  const syncedPlan: AiWorkspacePlan = {
+    ...plan,
+    businessName: config.businessName,
+    pipelineStages: config.pipeline.stages,
+    blueprint: {
+      ...plan.blueprint,
+      states: config.pipeline.stages,
+      transitions: (plan.blueprint?.transitions ?? []).filter(
+        (t) => config.pipeline.stages.includes(t.to) && (t.common || (t.from && config.pipeline.stages.includes(t.from))),
+      ),
+      slas: (plan.blueprint?.slas ?? []).filter((sl) => config.pipeline.stages.includes(sl.state)),
+    },
+  };
+
+  await Promise.all([
+    provisionBlueprintAndWorkflows(sb, id, syncedPlan, true),
+    sb.rpc('dashboard_save', { p_org: id, ...starterDashboard(config) }),
+  ]);
+
+  revalidatePath('/work');
   redirect('/work');
 }
 
@@ -128,7 +172,6 @@ export async function applyAiPlanToCurrentOrgAction(input: {
   if (s.role !== 'owner' && s.role !== 'admin') return { ok: false, error: 'Only workspace owners and admins can apply an AI architecture.' };
 
   const sb = await supabaseServer();
-  // Map blueprint states to the current org's live pipeline stages so blueprint_save_draft always validates
   const liveStages = s.config.pipeline.stages;
   const remappedPlan: AiWorkspacePlan = {
     ...input.plan,

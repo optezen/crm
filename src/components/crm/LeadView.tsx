@@ -14,7 +14,7 @@ export function LeadTimeline({ items }: { items: LeadEvent[] }) {
 }
 
 /** One lead on one screen: who and which stage on top, what we know on the left, what to do and what happened on the right. The page fills in the parts. */
-export function LeadView({ id, name, sub, tags, prevId, nextId, history, actions, stage, related, about, aside, children }: { id: string; name: string; sub: ReactNode; tags?: string[]; prevId?: string | null; nextId?: string | null; history: boolean; actions: ReactNode; stage: ReactNode; related?: ReactNode; about: ReactNode; aside?: ReactNode; children: ReactNode }) {
+export function LeadView({ id, name, sub, tags, prevId, nextId, history, actions, stage, related, about, aside, body, children }: { id: string; name: string; sub: ReactNode; tags?: string[]; prevId?: string | null; nextId?: string | null; history: boolean; actions: ReactNode; stage: ReactNode; related?: ReactNode; about?: ReactNode; aside?: ReactNode; body?: ReactNode; children?: ReactNode }) {
   return <div className="stack ld">
     <div className="row between ld-nav"><Link className="crumb" href="/work/leads"><Icon name="back" size={16} />Leads</Link><span className="row">
       {prevId && <Link className="btn quiet icon-only sm" href={`/work/leads/${prevId}`} aria-label="Previous lead" title="Previous lead"><Icon name="back" size={16} /></Link>}
@@ -26,6 +26,6 @@ export function LeadView({ id, name, sub, tags, prevId, nextId, history, actions
     <nav className="views" aria-label="Lead pages">
       <Link href={`/work/leads/${id}`} aria-current={history ? undefined : 'page'}>Overview</Link>
       <Link href={`/work/leads/${id}?tab=history`} aria-current={history ? 'page' : undefined}>Timeline</Link></nav>
-    <div className="ld-body"><div className="stack">{related}<Card title="About">{about}</Card>{aside}</div><div className="stack">{children}</div></div>
+    {body ?? <div className="ld-body"><div className="stack">{related}{about && <Card title="About">{about}</Card>}{aside}</div><div className="stack">{children}</div></div>}
   </div>;
 }

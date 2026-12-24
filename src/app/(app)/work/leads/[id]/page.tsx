@@ -11,6 +11,8 @@ import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { LocalTime } from '../../../../../components/ui/LocalTime';
 import { Icon } from '../../../../../components/ui/Icon';
 import { LeadTimeline, LeadView, type LeadEvent } from '../../../../../components/crm/LeadView';
+import { LeadLayoutShell, type LeadAboutFieldItem } from '../../../../../components/crm/LeadLayoutShell';
+import { normalizeLeadLayout } from '../../../../../lib/crm/lead-layout';
 import { AskButton } from '../../../../../components/ux/AskBar';
 import { aiAvailable } from '../../../../../lib/ai/anthropic';
 import { money } from '../../../../../lib/crm/money';
@@ -32,7 +34,7 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en
 export default async function LeadDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
   const { id } = await params; const history = (await searchParams).tab === 'history';
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
-  const [res, mem, activeBp, conversion, origin, callsRes, neighborsRes] = await Promise.all([
+  const [res, mem, activeBp, conversion, origin, callsRes, neighborsRes, layoutRes] = await Promise.all([
     getLead(ctx, id),
     listMembers(ctx),
     getActiveBlueprintForModule(ctx.organizationId, 'leads'),
@@ -40,7 +42,9 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     ctx.db.from('lead_attribution').select('page_url').eq('organization_id', ctx.organizationId).eq('lead_id', id).maybeSingle(),
     ctx.db.from('crm_calls').select('id, direction, outcome, duration_sec, notes, called_at').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('called_at', { ascending: false }).limit(20),
     ctx.db.from('crm_lead_list').select('id').eq('organization_id', ctx.organizationId).order('created_at', { ascending: false }).limit(100),
+    ctx.db.from('user_page_layouts').select('layout').eq('organization_id', ctx.organizationId).eq('user_id', ctx.userId).eq('page_key', 'lead_detail').maybeSingle(),
   ]);
+  const initialLayout = normalizeLeadLayout(layoutRes.data?.layout);
   if (!res.ok) notFound();
   const { lead, activities, tasks } = res.value;
   const calls = (callsRes.data ?? []) as { id: string; direction: string; outcome: string | null; duration_sec: number | null; notes: string | null; called_at: string }[];
@@ -119,9 +123,39 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}</>;
-  return <LeadView id={lead.id} name={lead.fullName} tags={lead.tags} prevId={prevId} nextId={nextId} history={history} stage={stage}
-    sub={<>{SOURCE_LABEL[lead.source]}, {lead.assignedTo ? `looked after by ${name(lead.assignedTo)}` : 'nobody looks after this lead yet'}, added <LocalTime iso={lead.createdAt} /></>}
-    related={!history ? <nav className="card ld-related" aria-label="Related list">
+  const aboutFields: LeadAboutFieldItem[] = [
+    { key: 'stage', node: <div key="stage"><dt>Lead Status</dt><dd>{lead.stage}</dd></div> },
+    { key: 'phone', node: <div key="phone"><dt>Phone</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added'}</dd></div> },
+    { key: 'email', node: <div key="email"><dt>Email</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.email ?? 'Not added'}</dd></div> },
+    { key: 'owner', node: <div key="owner"><dt>Owner</dt><dd>{You(lead.assignedTo)}{canClaim && <ActionForm action={assignAction} submit="Assign to me" className="inline"><input type="hidden" name="leadId" value={lead.id} /><input type="hidden" name="assigneeId" value={ctx.userId} /></ActionForm>}</dd></div> },
+    ...(conversion.data ? [{ key: 'deal' as const, node: <div key="deal"><dt>Deal</dt><dd>{money(Number(conversion.data.amount) || 0, String(conversion.data.currency))}</dd></div> }] : []),
+    { key: 'last_call', node: <div key="last_call"><dt>Last call</dt><dd>{lead.lastCalledAt ? <LocalTime iso={lead.lastCalledAt} /> : 'Not called yet'}</dd></div> },
+    ...(campaign ? [{ key: 'campaign' as const, node: <div key="campaign"><dt>Campaign</dt><dd>{campaign}</dd></div> }] : []),
+    ...(ad ? [{ key: 'ad' as const, node: <div key="ad"><dt>Ad</dt><dd>{ad}</dd></div> }] : []),
+    ...(page ? [{ key: 'landing_page' as const, node: <div key="landing_page"><dt>Landing page</dt><dd><a href={page} target="_blank" rel="noopener noreferrer">{page.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a></dd></div> }] : []),
+    { key: 'contact', node: <div key="contact"><dt>Contact</dt><dd><Link href={`/work/contacts/${lead.contactId}`}>Open contact</Link></dd></div> },
+    { key: 'summary', node: <div key="summary" className="wide"><dt>What they need</dt><dd>{lead.summary ?? 'Not added'}</dd></div> },
+  ];
+
+  const aboutEditor = canEdit ? <details className="ld-more"><summary>Edit details</summary><div className="stack">
+    <ActionForm action={updateLeadAction} submit="Save details">
+      <input type="hidden" name="leadId" value={lead.id} />
+      <LeadFields lead={lead} />
+    </ActionForm>
+    <div className="form-grid">
+      {manager && <ActionForm action={assignAction} submit="Change owner">
+        <input type="hidden" name="leadId" value={lead.id} />
+        <div className="field"><label htmlFor="assigneeId">Owner</label><select id="assigneeId" name="assigneeId" className="input" defaultValue={lead.assignedTo ?? ''}><option value="">Unassigned</option>{members.map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
+      </ActionForm>}
+      <ActionForm action={setTagsAction} submit="Save tags">
+        <input type="hidden" name="leadId" value={lead.id} />
+        <Field id="tags" name="tags" label="Tags, separated by commas" defaultValue={(lead.tags ?? []).join(', ')} maxLength={330} />
+      </ActionForm>
+    </div>
+  </div></details> : undefined;
+
+  const sections = {
+    related: <nav className="card ld-related" aria-label="Related list">
       <h2>Related List</h2>
       <ul className="plain">
         <li><a href="#open-activities"><span>Open Activities</span><span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></a></li>
@@ -129,7 +163,65 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         <li><a href="#notes"><span>Notes</span><span className="badge">{notesCount}</span></a></li>
         {calls.length > 0 && <li><a href="#calls"><span>Calls</span><span className="badge">{calls.length}</span></a></li>}
       </ul>
-    </nav> : undefined}
+    </nav>,
+    ai: aiAvailable() ? <section className="card ld-ai"><h2><Icon name="sparkle" size={16} />Not sure what to do next?</h2><p className="muted">Ask AI to read this lead and suggest a next step.</p><AskButton question={`Look at the lead ${lead.fullName} (stage ${lead.stage}). Summarise what has happened and suggest what I should do next.`}>Ask AI</AskButton></section> : undefined,
+    calls: calls.length > 0 ? <div id="calls"><Card title="Calls"><ul className="linked">{calls.slice(0, 5).map(c => <li key={c.id}><span className="grow">{callLine(c)}</span><span className="muted"><LocalTime iso={c.called_at} /></span></li>)}</ul></Card></div> : undefined,
+    consent: consent?.ok ? <details className="card ld-fold"><summary>WhatsApp permission<span className={`badge ${consent.value.current?.status === 'opted_in' ? 'ok' : 'done'}`}>{consent.value.current?.status === 'opted_in' ? 'Agreed' : consent.value.current ? 'Asked us to stop' : 'Not recorded'}</span><Icon name="down" size={15} /></summary><ConsentCard view={consent.value} contactId={lead.contactId} hasPhone={!!lead.phone} action={setConsentAction} /></details> : undefined,
+    next_action: next ? <section className="card ld-next" aria-label="Next action">
+      <h2>Next Action</h2>
+      <div className="row between">
+        <div className="row">{chip(next.dueDate)}<strong>{next.title}</strong><small className="muted">{You(next.ownerId)}</small></div>
+        {(manager || next.ownerId === ctx.userId) && <TaskDone taskId={next.id} title={next.title} compact />}
+      </div>
+    </section> : undefined,
+    open_activities: <section id="open-activities" className="card">
+      <div className="row between" style={{ marginBottom: 12 }}>
+        <h2 className="row">Open Activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
+      </div>
+      {open.length > 0 ? <ul className="ld-tasks">{open.map(task)}</ul> : <p className="muted">No open activities.</p>}
+      <details className="ld-more"><summary>+ Add activity</summary>
+        <ActionForm action={createTaskAction} submit="Add activity" resetOnSuccess>
+          <input type="hidden" name="leadId" value={lead.id} />
+          <div className="form-grid">
+            <Field id="title" name="title" label="Activity / to-do" required maxLength={200} />
+            <Field id="dueDate" name="dueDate" label="Due date" type="date" required defaultValue={today} />
+            <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
+          </div>
+        </ActionForm>
+      </details>
+    </section>,
+    closed_activities: <section id="closed-activities" className="card">
+      <div className="row between" style={{ marginBottom: 12 }}>
+        <h2 className="row">Closed Activities <span className="badge">{closedItems.length}</span></h2>
+      </div>
+      {closedItems.length > 0 ? (
+        <ul className="ld-closed">
+          {closedItems.map(item => (
+            <li key={item.id}>
+              <span className={`closed-ic ${item.kind}`}><Icon name={item.kind === 'call' ? 'phone' : 'tick'} size={14} /></span>
+              <div className="grow">
+                <strong>{item.title}</strong>
+                {item.detail && <p className="muted small">{item.detail}</p>}
+                <small className="muted">{item.who} · <LocalTime iso={item.at} /></small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">No closed activities yet.</p>
+      )}
+    </section>,
+    notes: <section id="notes" className="card ld-note"><h2>Add a note</h2>
+      <ActionForm action={addNoteAction} submit="Save note" resetOnSuccess>
+        <input type="hidden" name="leadId" value={lead.id} />
+        <textarea id="note" name="note" className="input" required maxLength={4000} rows={2} aria-label="Note" placeholder="Add a note" />
+      </ActionForm>
+    </section>,
+    timeline: <Card title="Recent Timeline" action={activities.length > 8 ? <Link href={`/work/leads/${lead.id}?tab=history`}>See all</Link> : undefined}><LeadTimeline items={activities.slice(0, 8).map(event)} /></Card>,
+  };
+
+  return <LeadView id={lead.id} name={lead.fullName} tags={lead.tags} prevId={prevId} nextId={nextId} history={history} stage={stage}
+    sub={<>{SOURCE_LABEL[lead.source]}, {lead.assignedTo ? `looked after by ${name(lead.assignedTo)}` : 'nobody looks after this lead yet'}, added <LocalTime iso={lead.createdAt} /></>}
     actions={<>
       {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={17} />Call</a>}
       {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={17} />WhatsApp</a>}
@@ -140,94 +232,15 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
       {!isConverted && !conversion.error && !activeBp && <NextStage leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />}
     </>}
-    about={<>
-      <dl className="ld-facts">
-        {fact('Lead Status', lead.stage)}
-        {fact('Phone', lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added')}
-        {fact('Email', lead.contactHidden ? 'Hidden by your role' : lead.email ?? 'Not added')}
-        {fact('Owner', <>{You(lead.assignedTo)}{canClaim && <ActionForm action={assignAction} submit="Assign to me" className="inline"><input type="hidden" name="leadId" value={lead.id} /><input type="hidden" name="assigneeId" value={ctx.userId} /></ActionForm>}</>)}
-        {conversion.data && fact('Deal', money(Number(conversion.data.amount) || 0, String(conversion.data.currency)))}
-        {fact('Last call', lead.lastCalledAt ? <LocalTime iso={lead.lastCalledAt} /> : 'Not called yet')}
-        {campaign && fact('Campaign', campaign)}
-        {ad && fact('Ad', ad)}
-        {page && fact('Landing page', <a href={page} target="_blank" rel="noopener noreferrer">{page.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a>)}
-        {fact('Contact', <Link href={`/work/contacts/${lead.contactId}`}>Open contact</Link>)}
-        <div className="wide"><dt>What they need</dt><dd>{lead.summary ?? 'Not added'}</dd></div>
-      </dl>
-      {canEdit && <details className="ld-more"><summary>Edit details</summary><div className="stack">
-        <ActionForm action={updateLeadAction} submit="Save details">
-          <input type="hidden" name="leadId" value={lead.id} />
-          <LeadFields lead={lead} />
-        </ActionForm>
-        <div className="form-grid">
-          {manager && <ActionForm action={assignAction} submit="Change owner">
-            <input type="hidden" name="leadId" value={lead.id} />
-            <div className="field"><label htmlFor="assigneeId">Owner</label><select id="assigneeId" name="assigneeId" className="input" defaultValue={lead.assignedTo ?? ''}><option value="">Unassigned</option>{members.map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
-          </ActionForm>}
-          <ActionForm action={setTagsAction} submit="Save tags">
-            <input type="hidden" name="leadId" value={lead.id} />
-            <Field id="tags" name="tags" label="Tags, separated by commas" defaultValue={(lead.tags ?? []).join(', ')} maxLength={330} />
-          </ActionForm>
-        </div>
-      </div></details>}
-    </>}
-    aside={<>
-      {aiAvailable() && <section className="card ld-ai"><h2><Icon name="sparkle" size={16} />Not sure what to do next?</h2><p className="muted">Ask AI to read this lead and suggest a next step.</p><AskButton question={`Look at the lead ${lead.fullName} (stage ${lead.stage}). Summarise what has happened and suggest what I should do next.`}>Ask AI</AskButton></section>}
-    {calls.length > 0 && <div id="calls"><Card title="Calls"><ul className="linked">{calls.slice(0, 5).map(c => <li key={c.id}><span className="grow">{callLine(c)}</span><span className="muted"><LocalTime iso={c.called_at} /></span></li>)}</ul></Card></div>}
-    {consent?.ok && <details className="card ld-fold"><summary>WhatsApp permission<span className={`badge ${consent.value.current?.status === 'opted_in' ? 'ok' : 'done'}`}>{consent.value.current?.status === 'opted_in' ? 'Agreed' : consent.value.current ? 'Asked us to stop' : 'Not recorded'}</span><Icon name="down" size={15} /></summary><ConsentCard view={consent.value} contactId={lead.contactId} hasPhone={!!lead.phone} action={setConsentAction} /></details>}
-    </>}>
-    {history ? <Card title="Timeline"><LeadTimeline items={activities.map(event)} /></Card> : <>
-      {next && <section className="card ld-next" aria-label="Next action">
-        <h2>Next Action</h2>
-        <div className="row between">
-          <div className="row">{chip(next.dueDate)}<strong>{next.title}</strong><small className="muted">{You(next.ownerId)}</small></div>
-          {(manager || next.ownerId === ctx.userId) && <TaskDone taskId={next.id} title={next.title} compact />}
-        </div>
-      </section>}
-      <section id="open-activities" className="card">
-        <div className="row between" style={{ marginBottom: 12 }}>
-          <h2 className="row">Open Activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
-        </div>
-        {open.length > 0 ? <ul className="ld-tasks">{open.map(task)}</ul> : <p className="muted">No open activities.</p>}
-        <details className="ld-more"><summary>+ Add activity</summary>
-          <ActionForm action={createTaskAction} submit="Add activity" resetOnSuccess>
-            <input type="hidden" name="leadId" value={lead.id} />
-            <div className="form-grid">
-              <Field id="title" name="title" label="Activity / to-do" required maxLength={200} />
-              <Field id="dueDate" name="dueDate" label="Due date" type="date" required defaultValue={today} />
-              <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
-            </div>
-          </ActionForm>
-        </details>
-      </section>
-      <section id="closed-activities" className="card">
-        <div className="row between" style={{ marginBottom: 12 }}>
-          <h2 className="row">Closed Activities <span className="badge">{closedItems.length}</span></h2>
-        </div>
-        {closedItems.length > 0 ? (
-          <ul className="ld-closed">
-            {closedItems.map(item => (
-              <li key={item.id}>
-                <span className={`closed-ic ${item.kind}`}><Icon name={item.kind === 'call' ? 'phone' : 'tick'} size={14} /></span>
-                <div className="grow">
-                  <strong>{item.title}</strong>
-                  {item.detail && <p className="muted small">{item.detail}</p>}
-                  <small className="muted">{item.who} · <LocalTime iso={item.at} /></small>
-                </div>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">No closed activities yet.</p>
-        )}
-      </section>
-      <section id="notes" className="card ld-note"><h2>Add a note</h2>
-        <ActionForm action={addNoteAction} submit="Save note" resetOnSuccess>
-          <input type="hidden" name="leadId" value={lead.id} />
-          <textarea id="note" name="note" className="input" required maxLength={4000} rows={2} aria-label="Note" placeholder="Add a note" />
-        </ActionForm>
-      </section>
-      <Card title="Recent Timeline" action={activities.length > 8 ? <Link href={`/work/leads/${lead.id}?tab=history`}>See all</Link> : undefined}><LeadTimeline items={activities.slice(0, 8).map(event)} /></Card>
-    </>}
-  </LeadView>;
+    body={history ? (
+      <Card title="Timeline"><LeadTimeline items={activities.map(event)} /></Card>
+    ) : (
+      <LeadLayoutShell
+        initialLayout={initialLayout}
+        sections={sections}
+        aboutFields={aboutFields}
+        aboutEditor={aboutEditor}
+      />
+    )}
+  />;
 }

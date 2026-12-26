@@ -504,10 +504,6 @@ button.action{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}bu
 .due-chip.plain{background:var(--sunken);color:var(--ink-2)}
 .linked{list-style:none;margin:0;padding:0}.linked li{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.linked li:first-child{border-top:0;padding-top:0}.linked li:last-child{padding-bottom:0}.linked li>a:first-child,.linked .grow{flex:1 1 180px;min-width:0;font-weight:600;overflow-wrap:anywhere}.linked .grow{font-weight:400}.linked.pad{padding:12px 14px}
 .form-page{max-width:820px}
-/* contacts: the person on the left, everything linked to them on the right */
-.person{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}.person-card{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
-.person-top{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--line)}.person-top>span:last-child{display:grid;gap:1px;min-width:0}.person-top strong{font-size:16px;overflow-wrap:anywhere}
-.person-card dl{display:grid;gap:11px;margin:0}.person-card dt{font-size:13px;color:var(--muted)}.person-card dd{margin:0;font-weight:600;overflow-wrap:anywhere}.person-card dd.pre{white-space:pre-wrap;font-weight:400}.person-tags{padding-top:14px;border-top:1px solid var(--line)}.person-tags>.ld-more:first-child{margin-top:0}
 /* to-dos: grouped by when they are due */
 .lt-table .tk-group>th{position:static;background:var(--surface);padding:14px 14px 6px;font-size:13.5px;font-weight:700;color:var(--ink);text-align:left}.tk-group>th span{margin-left:7px;font-weight:600;color:var(--muted)}.tk-group.late>th{color:var(--red)!important}.lt-table tbody tr.tk-group:hover>th{background:var(--surface)}
 .tk-table .tk-what{width:44%}.tk-what .tags{margin-left:10px}.tk-for{color:var(--muted);font-size:13px}.tk-what .tk-for{margin-left:10px}.lt-table .tk-end{text-align:right}.tk-end .task-done{justify-content:flex-end;flex-wrap:nowrap}.tk-end button.ic{border:0;background:none;cursor:pointer}
@@ -552,7 +548,7 @@ button.action{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}bu
 .deal-board{gap:10px}.deal-board .kanban-col{flex-basis:168px;padding:8px}
 @media (max-width:1100px){.bm,.rp-body.two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:860px){
-  .person,.lib{grid-template-columns:minmax(0,1fr)}.lib-folders{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;padding:6px}.lib-folders h2{display:none}.lib-folders a{min-height:44px}
+  .lib{grid-template-columns:minmax(0,1fr)}.lib-folders{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;padding:6px}.lib-folders h2{display:none}.lib-folders a{min-height:44px}
   .lib-table td:first-child{max-width:none;min-width:250px}.lib-name small{max-width:240px}.tk-board .kanban-col,.deal-board .kanban-col{flex-basis:240px}
   .views-bar{flex-wrap:wrap}.views-bar>.views{flex-basis:100%;margin-bottom:0}.rp-pick{flex:1 1 100%}.lt-bar .rp-pick .input{flex:1}.switch{width:52px;height:44px;background-clip:content-box;padding:8px 0}.switch i{top:12px;left:4px;width:20px;height:20px}.switch[aria-checked=true] i{transform:translateX(24px)}.deal-strip dl{gap:12px 24px}
 }

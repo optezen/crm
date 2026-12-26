@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import { bulkContactsAction } from '../../app/(app)/work/contacts/actions';
 import { Icon } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
+import { saveTrail } from '../../lib/crm/record-trail';
 
 export type ContactRowView = {
   id: string;
@@ -27,29 +28,31 @@ export type ContactRowView = {
 
 const COLS = [
   ['account', 'Account'],
-  ['title', 'Title'],
+  ['title', 'Job title'],
   ['tags', 'Tags'],
-  ['owner', 'Owner'],
+  ['owner', 'Contact owner'],
   ['source', 'Source'],
-  ['location', 'Location'],
+  ['location', 'City'],
   ['deals', 'Deals'],
   ['won', 'Won'],
-  ['created', 'Created'],
+  ['created', 'Added'],
 ] as const;
 
 const DEFAULT_COLS = ['account', 'owner', 'tags', 'deals'];
 const wa = (p: string) => `https://wa.me/${p.replace(/\D/g, '')}`;
 
 export function ContactsTable({
-  rows, manager, sort, tools, range, lead, footer, empty,
+  rows, manager, sort, tools, total, range, prev, next, lead, empty,
 }: {
   rows: ContactRowView[];
   manager: boolean;
   sort: { by: string; dir: string; name: string; created: string };
   tools?: ReactNode;
-  range?: string;
+  total: number;
+  range: string;
+  prev?: string;
+  next?: string;
   lead?: ReactNode;
-  footer?: ReactNode;
   empty?: ReactNode;
 }) {
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -68,6 +71,9 @@ export function ContactsTable({
     } catch {}
   }, []);
 
+  // a contact opened from here steps through these same contacts
+  useEffect(() => { saveTrail('contacts', { href: location.pathname + location.search, ids: rows.map(r => r.id) }); }, [rows]);
+
   const flip = (k: string) => setCols(c => {
     const n = c.includes(k) ? c.filter(x => x !== k) : [...c, k];
     try { localStorage.setItem('contact-cols', JSON.stringify(n)); } catch {}
@@ -83,6 +89,9 @@ export function ContactsTable({
     if (!r?.error) setSel(new Set());
   });
 
+  const rest = COLS.filter(([k]) => k !== 'account' && on(k)); // the account sits next to the name
+  const order = (k: string) => sort.by === k ? (sort.dir === 'asc' ? 'ascending' as const : 'descending' as const) : undefined;
+  const page = (label: string, icon: 'back' | 'next', href?: string) => href ? <Link className="btn quiet icon-only sm" href={href} aria-label={label} title={label}><Icon name={icon} size={16} /></Link> : <button type="button" className="btn quiet icon-only sm" disabled aria-label={label}><Icon name={icon} size={16} /></button>;
   const arrow = (k: string) => sort.by === k && <Icon name={sort.dir === 'asc' ? 'up' : 'down'} size={13} />;
   const columns = (
     <Menu panel buttonClass="btn quiet sm" summary={<><Icon name="columns" size={16} />Columns</>}>
@@ -111,12 +120,12 @@ export function ContactsTable({
         <div className="lt-bar bulk" role="region" aria-label="Bulk contact actions">
           <strong>{sel.size} selected</strong>
           <form className="lt-tag" onSubmit={e => { e.preventDefault(); if (tag.trim()) { run([...sel], { tag }); setTag(''); } }}>
-            <input className="input sm" placeholder="Tag" maxLength={30} value={tag} onChange={e => setTag(e.target.value)} />
+            <input className="input sm" aria-label="Tag to add or remove" placeholder="Tag" maxLength={30} value={tag} onChange={e => setTag(e.target.value)} />
             <button className="btn sm" disabled={pending || !tag.trim()}>Add tag</button>
             <button type="button" className="btn quiet sm" disabled={pending || !tag.trim()} onClick={() => { if (tag.trim()) { run([...sel], { removeTag: tag }); setTag(''); } }}>Remove tag</button>
           </form>
           {manager && (
-            <button className="btn sm danger" disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} contacts? Contacts linked to leads or deals will be skipped.`)) run([...sel], { delete: true }); }}>
+            <button className="btn sm danger" disabled={pending} onClick={() => { if (confirm(`Delete ${sel.size} ${sel.size === 1 ? 'contact' : 'contacts'}? This cannot be undone. Contacts linked to leads or deals are skipped.`)) run([...sel], { delete: true }); }}>
               Delete
             </button>
           )}
@@ -133,11 +142,12 @@ export function ContactsTable({
               <thead>
                 <tr>
                   <th className="lt-chk" scope="col"><input type="checkbox" aria-label="Select all contacts on this page" checked={all} onChange={() => setSel(all ? new Set() : new Set(rows.map(r => r.id)))} /></th>
-                  <th scope="col" className="lt-stick"><Link href={sort.name} className="srt">Name{arrow('name')}</Link></th>
+                  <th scope="col" className="lt-stick" aria-sort={order('name')}><Link href={sort.name} className="srt">Contact name{arrow('name')}</Link></th>
+                  {on('account') && <th scope="col">Account</th>}
                   <th scope="col">Phone</th>
                   <th scope="col">Email</th>
-                  {COLS.filter(([k]) => on(k)).map(([k, l]) => (
-                    <th key={k} scope="col" className={k === 'deals' || k === 'won' ? 'right' : undefined}>
+                  {rest.map(([k, l]) => (
+                    <th key={k} scope="col" aria-sort={order(k)} className={k === 'deals' || k === 'won' ? 'right' : undefined}>
                       {k === 'created' ? <Link href={sort.created} className="srt">{l}{arrow('created')}</Link> : l}
                     </th>
                   ))}
@@ -148,6 +158,7 @@ export function ContactsTable({
                   <tr key={r.id} className={sel.has(r.id) ? 'sel' : undefined}>
                     <td className="lt-chk"><input type="checkbox" aria-label={`Select ${r.name}`} checked={sel.has(r.id)} onChange={() => toggle(r.id)} /></td>
                     <td className="lt-stick"><Link href={`/work/contacts/${r.id}`} className="lt-name">{r.name}</Link></td>
+                    {on('account') && <td>{cell(r, 'account')}</td>}
                     <td>
                       {r.hidden ? <span className="muted">Hidden</span> : (
                         <span className="lt-act">
@@ -162,7 +173,7 @@ export function ContactsTable({
                       )}
                     </td>
                     <td>{r.hidden ? <span className="muted">Hidden</span> : r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : null}</td>
-                    {COLS.filter(([k]) => on(k)).map(([k]) => (
+                    {rest.map(([k]) => (
                       <td key={k} className={k === 'deals' || k === 'won' ? 'right num' : k === 'created' ? 'muted' : undefined}>{cell(r, k)}</td>
                     ))}
                   </tr>
@@ -170,7 +181,7 @@ export function ContactsTable({
               </tbody>
             </table>
           </div>
-          <div className="lt-foot"><span>{range && `Showing ${range}`}</span>{footer}</div>
+          <div className="lt-foot"><span>Total records <strong>{total.toLocaleString('en-IN')}</strong></span><nav className="zl-pager" aria-label="Pages"><span>{range}</span>{page('Previous page', 'back', prev)}{page('Next page', 'next', next)}</nav></div>
         </>
       )}
     </div>

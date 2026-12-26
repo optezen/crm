@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCrmContext } from '../../../../../lib/crm/context';
 import { listMembers } from '../../../../../lib/crm/service';
+import { filterContacts, parseContactParams } from '../../../../../lib/crm/contact-list';
 
 const csvCell = (v: unknown) => {
   const s = v == null ? '' : String(v);
@@ -13,20 +14,12 @@ export async function GET(req: Request) {
   if (!ctx) return NextResponse.json({ error: 'Sign in required' }, { status: 401 });
   if (ctx.role === 'employee') return NextResponse.json({ error: 'Only managers and above can export contacts.' }, { status: 403 });
 
-  const url = new URL(req.url);
-  const q = url.searchParams.get('q')?.trim() ?? '';
-  const owner = url.searchParams.get('owner') ?? '';
-  const tag = url.searchParams.get('tag')?.trim() ?? '';
+  const params = parseContactParams(Object.fromEntries(new URL(req.url).searchParams));
 
-  let query = ctx.db.from('crm_contact_list')
+  const query = filterContacts(ctx.db.from('crm_contact_list')
     .select('id, full_name, title, account_name, phone, email, secondary_phone, lead_source, owner_id, mailing_city, mailing_country, tags, deal_count, won_amount, created_at, contact_hidden')
-    .eq('organization_id', ctx.organizationId)
-    .order('created_at', { ascending: false })
+    .eq('organization_id', ctx.organizationId), params, ctx)
     .limit(2000);
-
-  if (q) query = query.or(`full_name.ilike.%${q}%,title.ilike.%${q}%,account_name.ilike.%${q}%`);
-  if (owner) query = query.eq('owner_id', owner);
-  if (tag) query = query.contains('tags', [tag]);
 
   const [{ data, error }, membersRes] = await Promise.all([query, listMembers(ctx)]);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

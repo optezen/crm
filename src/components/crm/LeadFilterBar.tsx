@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, useTransition, 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon } from '../ui/Icon';
+import { FilterBox, FindFilter } from './FilterBox';
 import { LEAD_SOURCES, SOURCE_LABEL, type LeadListParams } from '../../lib/crm/types';
 import { leadFilterCount } from '../../lib/crm/validate';
 
@@ -34,10 +35,7 @@ export function LeadFilterBar({ params, members, currentUserId, timeZone, stages
   const auto = { onChange: (e: React.ChangeEvent<HTMLElement>) => { if (!(e.target instanceof HTMLInputElement && ['search', 'text', 'date'].includes(e.target.type))) apply(); } };
   const n = leadFilterCount(params), chosenStages = params.stages?.length ? params.stages : params.stage ? [params.stage] : [], chosenSources = params.sources?.length ? params.sources : params.source ? [params.source] : [];
   const [find, setFind] = useState('');
-  /** One filter: a box to tick that opens its choices. Unticking it clears those choices, and refreshes the list if it was filtering. */
-  const group = (title: string, active: number, body: ReactNode) => <details className="lf-group" open={active > 0} hidden={!` ${title.toLowerCase()}`.includes(` ${find.trim().toLowerCase()}`) /* from the start of a word, so "tag" does not find Stage */}>
-    <summary onClick={e => { const d = e.currentTarget.parentElement as HTMLDetailsElement; if (!d.open) return; for (const f of d.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) { if (f instanceof HTMLInputElement && ['checkbox', 'radio'].includes(f.type)) f.checked = false; else f.value = ''; } if (active > 0) { e.preventDefault(); apply(); } }}>
-      <span className="lf-box" aria-hidden="true"><Icon name="tick" size={12} /></span><span className="lf-name">{title}</span>{active > 1 && <span className="count">{active}</span>}</summary><div className="lf-opts">{body}</div></details>;
+  const group = (title: string, active: number, body: ReactNode) => <FilterBox title={title} active={active} find={find} onClear={apply}>{body}</FilterBox>;
   const radios = (name: string, title: string, value: string | null | undefined, options: [string, string][]) => group(title, value ? 1 : 0,
     <fieldset><legend className="sr-only">{title}</legend>{options.map(([v, l]) => <label key={v} className="chk"><input type="radio" name={name} value={v} defaultChecked={(value ?? '') === v} />{l}</label>)}</fieldset>);
   const range = (title: string, from: string, to: string, a?: string | null, b?: string | null) => group(title, (a ? 1 : 0) + (b ? 1 : 0), <div className="lf-dates">
@@ -50,7 +48,7 @@ export function LeadFilterBar({ params, members, currentUserId, timeZone, stages
         <form id={FORM} key={key} ref={form} method="get" action="/work/leads" role="search" aria-label="Filter leads" aria-busy={pending} onSubmit={e => { e.preventDefault(); apply(); }} {...auto}>
           <div className="lf-head"><h2>Filter leads by</h2>{n > 0 && <Link className="small" href={`/work/leads${params.q ? `?q=${encodeURIComponent(params.q)}` : ''}`}>Clear all</Link>}</div>
           {params.sort && params.sort !== 'created' && <input type="hidden" name="sort" value={params.sort} />}{params.dir === 'asc' && <input type="hidden" name="dir" value="asc" />}
-          <div className="lf-find lt-search"><Icon name="search" size={15} /><input type="search" className="input" placeholder="Find a filter" aria-label="Find a filter" value={find} onChange={e => setFind(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} /></div>
+          <FindFilter value={find} onChange={setFind} />
           <div className="lf-scroll">
           <h3>Work on the lead</h3>
           {radios('todo', 'Next to-do', params.todo, [['', 'Any time'], ['late', 'Late'], ['today', 'Today'], ['upcoming', 'Coming up']])}

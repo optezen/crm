@@ -45,8 +45,22 @@ test('[browser][fixture data] lead page: Actions reaches the note and task boxes
 test('[browser][fixture data] lead page: the arrows and the back button follow the list you came from', async () => {
   const { page, close } = await open('lead'); const href = name => page.getByRole('link', { name }).getAttribute('href');
   assert.deepEqual([await href('Back to leads'), await href('Previous lead'), await href('Next lead')], ['/work/leads', '/work/leads/l0', '/work/leads/l2']);
-  await page.goto(`${BASE}/ux-fixtures/leads?stage=New`); await page.waitForFunction(() => sessionStorage.getItem('lead-trail')); await page.goto(`${BASE}/ux-fixtures/lead`); await page.waitForFunction(() => document.querySelector('.ld-back').getAttribute('href') !== '/work/leads');
+  await page.goto(`${BASE}/ux-fixtures/leads?stage=New`); await page.waitForFunction(() => sessionStorage.getItem('leads-trail')); await page.goto(`${BASE}/ux-fixtures/lead`); await page.waitForFunction(() => document.querySelector('.ld-back').getAttribute('href') !== '/work/leads');
   assert.deepEqual([await href('Back to leads'), await href('Previous lead'), await href('Next lead')], ['/ux-fixtures/leads?stage=New', '/work/leads/a1', '/work/leads/a3']); await close();
+});
+test('[browser][fixture data] contacts: the list has named views, tick-box filters and a footer that stays, and fits every width', async () => {
+  const { page, close } = await open('contacts'); assert.equal((await page.locator('.zl-pick').innerText()).trim(), 'Key customers'); const panel = page.locator('#contacts-filters');
+  assert.deepEqual(await axe(page), []); await page.locator('.zl-do summary', { hasText: 'Actions' }).click(); assert.ok(await page.getByRole('link', { name: 'Export these contacts' }).isVisible()); await page.keyboard.press('Escape');
+  const foot = await page.locator('.lt-foot').boundingBox(); assert.ok(foot.y + foot.height <= 900); assert.match(await page.locator('.lt-foot').innerText(), /Total records 3/);
+  await panel.getByLabel('Find a filter').fill('acc'); assert.ok(await panel.locator('summary', { hasText: 'Account' }).isVisible()); assert.ok(!(await panel.locator('summary', { hasText: 'Owner' }).isVisible())); await panel.getByLabel('Find a filter').fill('');
+  for (const width of [1440, 1024, 768, 390, 340]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `no sideways scroll at ${width}`); }
+  await page.setViewportSize({ width: 1440, height: 900 }); const request = page.waitForRequest(q => new URL(q.url()).pathname === '/work/contacts' && !new URL(q.url()).searchParams.has('tag')); await panel.locator('summary', { hasText: 'Tag' }).click(); await request; await close();
+});
+test('[browser][fixture data] contact page: details first, everything linked is one press away, and the arrows follow the contact list', async () => {
+  const { page, close } = await open('contacts'); await page.waitForFunction(() => sessionStorage.getItem('contacts-trail')); await page.goto(`${BASE}/ux-fixtures/contact`); await page.waitForFunction(() => document.querySelector('.ld-back').getAttribute('href') !== '/work/contacts');
+  const href = name => page.getByRole('link', { name }).getAttribute('href'); assert.deepEqual([await href('Back to contacts'), await href('Previous contact'), await href('Next contact')], ['/ux-fixtures/contacts', '/work/contacts/c1', '/work/contacts/c3']);
+  await page.getByRole('navigation', { name: 'Related list' }).getByRole('link', { name: /^Deals/ }).click(); assert.ok(await page.getByRole('link', { name: 'Two rooms' }).isVisible()); assert.deepEqual(await axe(page), []);
+  for (const width of [1440, 1024, 768, 390, 340]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `no sideways scroll at ${width}`); } await close();
 });
 test('[browser][fixture data] scan: an exact code finds its item, an unclear name asks which one, and nothing can be recorded on a guess', async () => {
   const { page, close } = await open('stock'); await page.getByRole('button', { name: 'Scan', exact: true }).click(); const box = page.getByRole('dialog', { name: 'Scan stock barcode or SKU' }), save = box.getByRole('button', { name: 'Record stock out' });

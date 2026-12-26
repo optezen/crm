@@ -5,7 +5,7 @@ import { bulkLeadsAction } from '../../app/(app)/work/leads/actions';
 import { Icon } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
 import { LEAD_SOURCES, SOURCE_LABEL } from '../../lib/crm/types';
-import { saveLeadTrail } from '../../lib/crm/lead-trail';
+import { saveTrail } from '../../lib/crm/record-trail';
 import { DEFAULT_LEAD_COLUMNS, LEAD_OPTIONAL_COLUMNS, parseLeadColumnPreferences } from '../../lib/crm/lead-columns';
 
 export type LeadRowView = { id: string; name: string; summary: string | null; phone: string | null; email: string | null; hidden: boolean; stage: string; source: string; owner: string; ago: string; tasks: number; due: { text: string; tone: string } | null;
@@ -33,7 +33,7 @@ export function LeadsTable({ rows, stages, owners, manager, sort, tools, total, 
   const [cols, setCols] = useState<string[]>([...DEFAULT_LEAD_COLUMNS]);
   useEffect(() => { try { setCols(parseLeadColumnPreferences(localStorage.getItem('lead-cols'))); } catch {} }, []);
   // a lead opened from here steps through these same leads
-  useEffect(() => { saveLeadTrail({ href: location.pathname + location.search, ids: rows.map(r => r.id) }); }, [rows]);
+  useEffect(() => { saveTrail('leads', { href: location.pathname + location.search, ids: rows.map(r => r.id) }); }, [rows]);
   const flip = (k: string) => setCols(c => { const n = c.includes(k) ? c.filter(x => x !== k) : [...c, k]; try { localStorage.setItem('lead-cols', JSON.stringify(n)); } catch {} return n; });
   const on = (k: string) => cols.includes(k);
   const all = rows.length > 0 && sel.size === rows.length;

@@ -53,7 +53,7 @@ test('[browser][blueprint] add a place to go, choose its rules, and remove it ag
 test('[browser][blueprint] add, limit and remove a stage; a repeated name is refused in words', async () => {
   const { page } = await open('blueprint'); const field = page.getByLabel('Add another stage'); await field.fill('won'); await page.keyboard.press('Enter'); await page.getByRole('alert').filter({ hasText: 'There is already a stage called won.' }).waitFor();
   await field.fill('Thinking'); await page.keyboard.press('Enter'); const s = stage(page, 'Thinking'); await s.waitFor(); await s.getByLabel(/Tell someone if a lead waits here too long/).check(); await s.getByLabel('After how many hours?').fill('48'); assert.match(await page.getByRole('list', { name: 'Stages' }).innerText(), /Thinking\s*Alert after 2 days/); assert.equal(await picture(page).locator('.bmap-node', { hasText: 'Thinking' }).count(), 1);
-  await s.getByRole('button', { name: 'Remove this stage' }).click(); assert.equal(await s.count(), 0); assert.equal(await picture(page).locator('.bmap-node', { hasText: 'Thinking' }).count(), 0);
+  await s.getByRole('button', { name: 'Remove this stage' }).click(); await s.waitFor({ state: 'detached', timeout: 3000 }); await picture(page).locator('.bmap-node', { hasText: 'Thinking' }).waitFor({ state: 'detached', timeout: 3000 });
 });
 
 test('[browser][blueprint] Try it says yes or not yet, with reasons, and writes nothing', async () => {

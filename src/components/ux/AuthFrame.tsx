@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { AUTH_EXAMPLE } from '../../../config/auth-example';
+import { BrandMark } from '../ui/BrandMark';
 import { Icon } from '../ui/Icon';
 
 /** Sign-in, sign-up and password screens: what Optezen does on the left, the form on the right. On a phone the left side shrinks to a short band above the form. */
-export function AuthFrame({ children }: { children: ReactNode }) {
+export function AuthFrame({ children, brand }: { children: ReactNode; brand?: { name: string; logo?: string } | null }) {
   return <main className="auth">
     <section className="auth-story" aria-label="About Optezen">
       <div className="auth-brand"><span className="mark" aria-hidden="true"><Icon name="sparkle" size={18} /></span>Optezen</div>
@@ -17,6 +18,6 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       </div>
       <ul className="auth-points">{AUTH_EXAMPLE.points.map(p => <li key={p}><Icon name="tick" size={15} />{p}</li>)}</ul>
     </section>
-    <div className="auth-side"><section className="auth-form">{children}</section></div>
+    <div className="auth-side"><section className="auth-form">{brand && <div className="auth-own"><BrandMark name={brand.name} logo={brand.logo} size="lg" /><strong>{brand.name}</strong></div>}{children}</section></div>
   </main>;
 }

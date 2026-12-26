@@ -60,7 +60,7 @@ before(boot);
 import { executeTool, TOOLS } from '../src/lib/ai/tools.ts';
 import { runTurn } from '../src/lib/ai/chat.ts';
 import { AnthropicProvider } from '../src/lib/ai/anthropic.ts';
-import { OpenAiTranscriber, speechProviderFor, looksLikeAudio, SpeechError } from '../src/lib/ai/speech.ts';
+import { OpenAiTranscriber, GeminiTranscriber, speechProviderFor, looksLikeAudio, SpeechError } from '../src/lib/ai/speech.ts';
 import { transcribeRequest } from '../src/lib/ai/transcribe.ts';
 import { checkPlan } from '../src/lib/ai/plan.ts';
 import { runPlan } from '../src/lib/ai/planRun.ts';
@@ -88,6 +88,18 @@ test('speech provider: request shape, key stays in the header, errors are classi
   const ac = new AbortController(); ac.abort(); await assert.rejects(new OpenAiTranscriber('k', null, async (u, i) => { if (i.signal.aborted) throw Object.assign(new Error('x'), { name: 'AbortError' }); return {}; }).transcribe({ bytes: AUDIO, mime: 'audio/webm', filename: 'a' }, { signal: ac.signal }), e => e.kind === 'cancelled');
   assert.equal(speechProviderFor({}), null); assert.equal(speechProviderFor({ OPENAI_API_KEY: 'x' }).id, 'openai'); assert.equal(speechProviderFor({ OPTIZEN_SPEECH_PROVIDER: 'other', OPENAI_API_KEY: 'x' }), null);
   assert.ok(looksLikeAudio(AUDIO)); assert.ok(!looksLikeAudio(new Uint8Array(900))); assert.ok(!looksLikeAudio(new TextEncoder().encode('<html>'.repeat(200))));
+});
+
+test('Gemini speech: request shape, Safari audio, no-speech marker, errors and provider choice', async () => {
+  let seen; const answer = text => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: 'hidden', thought: true }, { text }] } }] }) });
+  const run = (res, mime = 'audio/webm;codecs=opus') => new GeminiTranscriber('g-secret', null, async (url, init) => { seen = { url, init }; return res; }).transcribe({ bytes: AUDIO, mime, filename: 'a' });
+  assert.equal((await run(answer(' create a  vehicles module\n'))).text, 'create a vehicles module');
+  assert.match(seen.url, /models\/gemini-3\.5-flash-lite:generateContent$/); assert.equal(seen.init.headers['x-goog-api-key'], 'g-secret'); assert.ok(!(seen.url + seen.init.body).includes('g-secret'));
+  const audio = JSON.parse(seen.init.body).contents[0].parts[1].inline_data; assert.equal(audio.mime_type, 'audio/webm'); assert.deepEqual(new Uint8Array(Buffer.from(audio.data, 'base64')), AUDIO);
+  await run(answer('hi'), 'audio/mp4'); assert.equal(JSON.parse(seen.init.body).contents[0].parts[1].inline_data.mime_type, 'audio/m4a');
+  for (const [res, kind] of [[answer('[NO_SPEECH]'), 'empty'], [{ ok: true, status: 200, json: async () => ({}) }, 'empty'], [{ ok: false, status: 403 }, 'auth'], [{ ok: false, status: 429 }, 'rate_limit'], [{ ok: false, status: 500 }, 'http']]) await assert.rejects(run(res), e => e instanceof SpeechError && e.kind === kind && !e.message.includes('g-secret'));
+  assert.equal(speechProviderFor({ GEMINI_API_KEY: 'g' }).id, 'gemini'); assert.equal(speechProviderFor({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o' }).id, 'openai');
+  assert.equal(speechProviderFor({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', OPTIZEN_SPEECH_PROVIDER: 'gemini' }).id, 'gemini'); assert.equal(speechProviderFor({ GEMINI_API_KEY: 'g', OPTIZEN_SPEECH_PROVIDER: 'openai' }), null);
 });
 
 test('voice request: authorization, validation, usage metering and no persistence of audio or transcript', async () => {
@@ -464,11 +476,14 @@ test('onboarding conversation: questions first, then a proposal built only from 
   for (const w of pr.workflows) await ok(call(owner, 'automation_save_draft', { p_org: org, p_workflow: null, p_name: w.name, p_definition: w.definition }));
   for (const d of pr.dashboards) await ok(call(owner, 'dashboard_save', { p_org: org, p_id: null, p_name: d.name, p_description: null, p_visibility: 'personal', p_widgets: d.widgets, p_version: null }));
   assert.equal((await q(`select count(*)::int n from public.automation_workflow_versions where organization_id=$1 and status='draft'`, [org]))[0].n, 2); assert.equal((await q(`select count(*)::int n from public.automation_workflows where organization_id=$1 and enabled`, [org]))[0].n, 0, 'starter workflows are drafts, never enabled');
-  // unsupported requests are sent back for ONE repair, then refused plainly; nothing unsupported is ever created
+  // unsupported requests are sent back for ONE repair, then left out with a warning (or refused plainly if the core itself is invalid); nothing unsupported is ever created
   const bad1 = { ...PROPOSAL, workflows: [{ name: 'x', definition: { trigger: { event: 'payroll.run' }, actions: [{ type: 'notify', recipient: 'event_actor', title: 'x' }] } }] };
   const pp = prov([[{ type: 'tool_use', id: 't1', name: 'propose_workspace', input: bad1 }], [{ type: 'tool_use', id: 't2', name: 'propose_workspace', input: PROPOSAL }]]);
   assert.equal((await onboardingTurn(pp, { name: 'A', description: '', transcript: [{ role: 'user', text: 'hi' }] })).type, 'proposal'); assert.equal(pp.calls.length, 2); assert.match(JSON.stringify(pp.calls[1].messages.at(-1)), /Not valid/);
-  const stuck = await onboardingTurn(prov([[{ type: 'tool_use', id: 't1', name: 'propose_workspace', input: bad1 }], [{ type: 'tool_use', id: 't2', name: 'propose_workspace', input: bad1 }]]), { name: 'A', description: '', transcript: [{ role: 'user', text: 'hi' }] }); assert.deepEqual([stuck.type, stuck.code], ['error', 'invalid_output']); assert.match(stuck.message, /blank workspace/);
+  const stuck = await onboardingTurn(prov([[{ type: 'tool_use', id: 't1', name: 'propose_workspace', input: bad1 }], [{ type: 'tool_use', id: 't2', name: 'propose_workspace', input: bad1 }]]), { name: 'A', description: '', transcript: [{ role: 'user', text: 'hi' }] });
+  assert.equal(stuck.type, 'proposal'); assert.deepEqual(stuck.proposal.workflows, [], 'the unsupported workflow is left out, never created'); assert.ok(stuck.proposal.warnings.some(w => /Left out.*: x\./.test(w)), 'and the customer is told');
+  const badCore = { ...bad1, pipeline_stages: [] };
+  const hopeless = await onboardingTurn(prov([[{ type: 'tool_use', id: 't1', name: 'propose_workspace', input: badCore }], [{ type: 'tool_use', id: 't2', name: 'propose_workspace', input: badCore }]]), { name: 'A', description: '', transcript: [{ role: 'user', text: 'hi' }] }); assert.deepEqual([hopeless.type, hopeless.code], ['error', 'invalid_output']); assert.match(hopeless.message, /blank workspace/);
   assert.equal((await onboardingTurn(prov([]), { name: 'A', description: '', transcript: [] })).code, 'invalid_message'); assert.equal((await onboardingTurn(prov([]), { name: 'A', description: '', transcript: [{ role: 'assistant', text: 'x' }] })).code, 'invalid_message');
   assert.equal((await onboardingTurn({ complete: async () => { throw new AiProviderError('x', 'auth'); } }, { name: 'A', description: '', transcript: [{ role: 'user', text: 'hi' }] })).code, 'provider_auth');
   // prompt injection in the customer's text cannot add capabilities: the tool schema has no field for anything else

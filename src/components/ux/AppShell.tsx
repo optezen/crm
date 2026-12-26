@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { CommandSearch, type CommandItem } from '../ui/CommandSearch';
-import { Avatar } from '../ui/Avatar';
+import { BrandMark } from '../ui/BrandMark';
 import { Icon, Tile, type IconName } from '../ui/Icon';
 import { Menu } from '../ui/Menu';
 import { NavLink } from '../ui/NavLink';
@@ -11,21 +11,20 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { SideNav, type NavGroup } from './SideNav';
 
 export type { NavGroup };
-export type ShellProps = { businessName: string; groups: NavGroup[]; settings: NavGroup[]; create: { label: string; href: string; icon: IconName }[]; unread: number; items: CommandItem[]; user: { name: string; role: string }; signOut: () => Promise<void>; ai: ReactNode; children: ReactNode };
+export type ShellProps = { businessName: string; logo?: string; groups: NavGroup[]; settings: NavGroup[]; create: { label: string; href: string; icon: IconName }[]; unread: number; items: CommandItem[]; user: { name: string; role: string }; signOut: () => Promise<void>; ai: ReactNode; children: ReactNode };
 
 /** The application frame: skip link, sidebar (desktop), top bar, and a menu plus bottom tabs on phones. Presentational only, so the real layout and the browser-test fixtures render the same markup. */
-export function AppShell({ businessName, groups, settings, create, unread, items, user, signOut, ai, children }: ShellProps) {
-  const brand = <Link className="brand" href="/work" title={businessName}><span className="mark" aria-hidden="true"><Icon name="sparkle" size={17} /></span><span className="bn">Optezen</span></Link>;
-  const workspace = <div className="ws"><Avatar name={businessName} /><span><strong title={businessName}>{businessName}</strong><small>{user.role}</small></span></div>;
+export function AppShell({ businessName, logo, groups, settings, create, unread, items, user, signOut, ai, children }: ShellProps) {
+  const brand = <Link className="brand" href="/work" title={businessName}><BrandMark name={businessName} logo={logo} /><span className="bn">{businessName}</span></Link>;
+  const workspace = <div className="ws"><BrandMark name={businessName} logo={logo} /><span><strong title={businessName}>{businessName}</strong><small>{user.role}</small></span></div>;
   const dot = unread > 0 && <span className="dot" aria-hidden="true" data-count={unread > 99 ? '99+' : unread} />;
   const alerts = `Notifications${unread > 0 ? ` (${unread} unread)` : ''}`;
   return <div className="shell">
     <a className="skip" href="#main">Skip to content</a>
     <aside className="side">
       <div className="brandrow">{brand}</div>
-      {workspace}
       <SideNav id="nav-side" label="Workspace" groups={groups} settings={settings} />
-      <div className="side-foot">{settings.length > 0 && <div className="nav"><NavLink href="/builder/home" icon="settings" tone="plain">Settings</NavLink></div>}<SideToggle /></div>
+      <div className="side-foot">{settings.length > 0 && <div className="nav"><NavLink href="/builder/home" icon="settings" tone="plain">Settings</NavLink></div>}<SideToggle /><small className="by">Powered by <b>Optezen</b></small></div>
     </aside>
     <div className="page">
       <header className="topbar">

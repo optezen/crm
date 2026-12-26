@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { supabaseServer } from '../../../../../lib/supabase/server';
+import { opsAccess, opsEnabled } from '../../../../../lib/operations/ops';
 import { Card } from '../../../../../components/ui/Card';
 import { PageHeader } from '../../../../../components/ui/PageHeader';
 import { day, money } from '../../../../../lib/crm/money';
@@ -30,7 +31,8 @@ export default async function DealDetail({ params, searchParams }: { params: Pro
   const linkedAccount = deal.account_id && accounts?.find(a => a.id === deal.account_id);
 
   return <div className="stack">
-    <PageHeader title={deal.title} back={{ href: '/work/deals', label: 'Deals' }} badge={<span className={`badge ${deal.stage === 'Closed Won' ? 'ok' : deal.stage === 'Closed Lost' ? 'late' : 'accent'}`}>{deal.stage}</span>} />
+    <PageHeader title={deal.title} back={{ href: '/work/deals', label: 'Deals' }} badge={<span className={`badge ${deal.stage === 'Closed Won' ? 'ok' : deal.stage === 'Closed Lost' ? 'late' : 'accent'}`}>{deal.stage}</span>}
+      actions={opsEnabled(s.config, 'billing') && opsAccess(s.role, 'billing') && <Link className="btn" href={`/work/billing/new?deal=${deal.id}`}>Create bill</Link>} />
     <div className="figures">
       <div><span className="fl">Amount</span><span className="fv">{money(Number(deal.amount), deal.currency)}</span></div>
       <div><span className="fl">Weighted forecast</span><span className="fv">{money(Number(deal.amount) * deal.win_probability / 100, deal.currency)}</span><span className="fs">{deal.win_probability}% win probability</span></div>

@@ -70,8 +70,8 @@ export interface LeadPageLayout {
 
 export const DEFAULT_LEAD_LAYOUT: LeadPageLayout = {
   mode: 'classic',
-  left: ['related', 'about', 'ai', 'calls', 'consent'],
-  main: ['next_action', 'open_activities', 'closed_activities', 'notes', 'timeline'],
+  left: ['related', 'about', 'calls', 'consent', 'ai'],
+  main: ['next_action', 'notes', 'open_activities', 'timeline', 'closed_activities'],
   hidden: [],
   hiddenFields: [],
 };

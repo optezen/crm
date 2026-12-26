@@ -1,10 +1,13 @@
+import { BrandMark } from '../ui/BrandMark';
 import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { InvoiceBalance, invoiceDetail } from '../../lib/operations/service';
 import { money } from '../../lib/operations/format';
 import { day } from '../../lib/crm/money';
-import { Avatar } from '../ui/Avatar';
+import type { BillingMetrics } from '../../lib/operations/metrics';
+import { BillingBoard } from './BillingBoard';
+import { LiveRefresh } from './LiveRefresh';
 import { Card } from '../ui/Card';
 import { Icon } from '../ui/Icon';
 import { LocalTime } from '../ui/LocalTime';
@@ -13,22 +16,24 @@ import { PageHeader } from '../ui/PageHeader';
 
 const METHODS: [string, string][] = [['cash', 'Cash'], ['bank_transfer', 'Bank transfer'], ['card', 'Card (recorded manually)'], ['upi', 'UPI (recorded manually)'], ['cheque', 'Cheque'], ['other', 'Other']];
 const words = (v: unknown) => { const t = String(v ?? '').replaceAll('_', ' '); return t ? t[0]!.toUpperCase() + t.slice(1) : ''; };
-const FILTERS = [['all', 'All'], ['unpaid', 'Unpaid'], ['paid', 'Paid'], ['draft', 'Quotes / Drafts']] as const;
+const FILTERS = [['all', 'All'], ['unpaid', 'Unpaid'], ['late', 'Overdue'], ['paid', 'Paid'], ['draft', 'Quotes / Drafts']] as const;
+export const BILLS_SHOWN = 100;
 export type BillFilter = (typeof FILTERS)[number][0];
 export const billFilter = (v: unknown): BillFilter => FILTERS.find(([k]) => k === v)?.[0] ?? 'all';
 /** Drafts first, because they still need work, then the newest number. */
 export const billsFor = (list: InvoiceBalance[], show: BillFilter) => list
-  .filter(i => show === 'all' || (show === 'draft' ? i.status === 'draft' : show === 'paid' ? i.payment_state === 'paid' : i.status === 'issued' && Number(i.balance_due) > 0))
+  .filter(i => show === 'all' || (show === 'draft' ? i.status === 'draft' : show === 'late' ? !!i.overdue : show === 'paid' ? i.payment_state === 'paid' : i.status === 'issued' && Number(i.balance_due) > 0))
   .sort((a, b) => Number(b.status === 'draft') - Number(a.status === 'draft') || (b.number ?? '').localeCompare(a.number ?? '', 'en', { numeric: true }));
 const state = (i: { status: string; payment_state?: unknown; overdue?: unknown }): [string, string] => i.status === 'draft' ? ['Draft', ''] : i.status === 'cancelled' ? ['Cancelled', ''] : i.overdue ? ['Overdue', 'late'] : [words(i.payment_state), i.payment_state === 'paid' ? 'paid' : 'warn'];
 
 /** The list of bills on the left and the open one on the right, like a mail app. On a phone it is one or the other. */
-export function BillsView({ list, names, show, openId, reading, children }: { list: InvoiceBalance[]; names: Map<string, string>; show: BillFilter; openId?: string; reading: boolean; children?: ReactNode }) {
+export function BillsView({ list, names, show, openId, reading, children, metrics }: { metrics?: BillingMetrics; list: InvoiceBalance[]; names: Map<string, string>; show: BillFilter; openId?: string; reading: boolean; children?: ReactNode }) {
   const owing = list.filter(i => i.status === 'issued' && Number(i.balance_due) > 0), late = list.filter(i => i.overdue).length, out = new Map<string, number>();
   for (const i of owing) out.set(i.currency, (out.get(i.currency) ?? 0) + Number(i.balance_due));
-  const rows = billsFor(list, show), keep = show === 'all' ? '' : `?show=${show}`;
+  const all = billsFor(list, show), rows = all.slice(0, BILLS_SHOWN), keep = show === 'all' ? '' : `?show=${show}`;
   return <div className={`stack bills${reading ? ' reading' : ''}`}>
-    <PageHeader title="Bills & quotes" description={list.length === 0 ? undefined : <>{out.size === 0 ? 'Nobody owes you money' : `${[...out].map(([c, v]) => money(v, c)).join(', ')} to collect from ${owing.length} ${owing.length === 1 ? 'bill' : 'bills'}`}{late > 0 && <span className="danger-text">, {late} overdue</span>}</>} actions={<Link className="btn primary" href="/work/billing/new"><Icon name="plus" />New bill / quote</Link>} />
+    <PageHeader title="Bills & quotes" description={list.length === 0 ? undefined : <>{out.size === 0 ? 'Nobody owes you money' : `${[...out].map(([c, v]) => money(v, c)).join(', ')} to collect from ${owing.length} ${owing.length === 1 ? 'bill' : 'bills'}`}{late > 0 && <span className="danger-text">, {late} overdue</span>}</>} actions={<><LiveRefresh /><Link className="btn primary" href="/work/billing/new"><Icon name="plus" />New bill / quote</Link></>} />
+    {metrics && !reading && list.length > 0 && <BillingBoard m={metrics} names={names} show={show} />}
     <div className="bills-grid">
       <section className="card bill-list" aria-label="All bills">
         <nav className="tabs" aria-label="Show bills">{FILTERS.map(([k, l]) => <Link key={k} href={`/work/billing${k === 'all' ? '' : `?show=${k}`}`} aria-current={k === show ? 'page' : undefined}>{l}</Link>)}</nav>
@@ -36,6 +41,7 @@ export function BillsView({ list, names, show, openId, reading, children }: { li
           : <ul>{rows.map(i => { const [text, tone] = state(i); return <li key={i.invoice_id}><Link href={`/work/billing/${i.invoice_id}${keep}`} aria-current={i.invoice_id === openId ? 'true' : undefined}>
             <span><small>{i.number ?? 'Draft'}</small><strong>{i.contact_id ? names.get(i.contact_id) ?? 'Customer' : 'No customer'}</strong></span>
             <span className="end"><strong className="num">{money(i.total, i.currency)}</strong><span className={`badge ${tone}`}>{text}</span></span></Link></li>; })}</ul>}
+        {all.length > rows.length && <p className="muted small">Showing the newest {rows.length} of {all.length}.</p>}
       </section>
       <div className="bill-open">{reading && <Link className="crumb bill-back" href={`/work/billing${keep}`}><Icon name="back" size={16} />All bills</Link>}{children ?? <section className="card empty-state"><strong>No bill open</strong>Choose one from the list to read it here.</section>}</div>
     </div>
@@ -54,7 +60,7 @@ export function BillLines({ d }: { d: Detail }) {
 }
 
 /** One issued bill, drawn like the paper the customer gets, with its payments underneath. */
-export function Bill({ d, id, business, customer, admin }: { d: Detail; id: string; business: string; customer: string; admin: boolean }) {
+export function Bill({ d, id, business, logo, customer, admin }: { d: Detail; id: string; business: string; logo?: string; customer: string; admin: boolean }) {
   const i = d.invoice as Record<string, string | null>, cur = String(i.currency), b = d.balance ?? {}, owed = Number(b.balance_due ?? 0);
   const [text, tone] = state({ status: String(i.status), payment_state: b.payment_state, overdue: b.overdue });
   const issued = i.issue_date;
@@ -66,7 +72,7 @@ export function Bill({ d, id, business, customer, admin }: { d: Detail; id: stri
         {admin && owed < 0 && <OpDialog label="Record refund" note="Records money returned to the customer. Optezen does not send money." fn="refund_record" fixed={{ p_invoice: id, p_key: randomUUID() }} fields={[{ name: 'p_amount', label: 'Amount', type: 'number', required: true, step: '0.01', defaultValue: (-owed).toFixed(2) }, { name: 'p_method', label: 'Method', type: 'select', required: true, options: METHODS, defaultValue: 'bank_transfer' }, { name: 'p_reference', label: 'Reference' }, { name: 'p_reason', label: 'Reason', required: true }]} submit="Record refund" message="Refund recorded." />}
         {owed > 0 && <OpDialog label="Record payment" primary note="Records money you received. It does not charge the customer." fn="payment_record" fixed={{ p_invoice: id, p_key: randomUUID(), p_received: null }} fields={[{ name: 'p_amount', label: 'Amount', type: 'number', required: true, step: '0.01', defaultValue: owed.toFixed(2) }, { name: 'p_method', label: 'Method', type: 'select', required: true, options: METHODS, defaultValue: 'cash' }, { name: 'p_reference', label: 'Reference' }, { name: 'p_note', label: 'Note' }]} submit="Record payment" message="Payment recorded." />}</span>}</div>
     <article className="card paper" aria-label={`Bill ${i.number ?? ''}`}>
-      <header><span className="who"><Avatar name={business} size="lg" /><strong>{business}</strong></span><div className="paper-no"><h2>{i.number ?? 'Cancelled draft'}</h2><small>{issued && <>Issued {day(String(issued).slice(0, 10))}</>}{i.due_date && <><br />Due {day(i.due_date)}</>}</small></div></header>
+      <header><span className="who"><BrandMark name={business} logo={logo} size="lg" /><strong>{business}</strong></span><div className="paper-no"><h2>{i.number ?? 'Cancelled draft'}</h2><small>{issued && <>Issued {day(String(issued).slice(0, 10))}</>}{i.due_date && <><br />Due {day(i.due_date)}</>}</small></div></header>
       <div><small className="muted">For</small><p><strong>{customer}</strong></p></div>
       <BillLines d={d} />
       {i.notes && <p className="paper-note">{i.notes}</p>}

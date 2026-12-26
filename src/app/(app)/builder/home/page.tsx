@@ -30,6 +30,7 @@ export default async function BuilderHome() {
   return <div className="stack">
     <PageHeader title="Settings" description={live.businessName} />
     {changes.length > 0 && <Notice title={`${plural(changes.length, 'change')} not published`}>Saved {draftV ? <LocalTime iso={draftV.createdAt} /> : 'earlier'}. Your team does not see {changes.length === 1 ? 'it' : 'them'} yet. <Link href="/builder">Review and publish</Link></Notice>}
+    {group('Your business', <>{item('star', 'Name, logo and web address', live.businessName, '', '/builder/business')}</>)}
     {group('What you keep track of', <>
       {item('table', 'Lists and fields', custom.length === 0 ? 'Add your own lists and fields' : custom.map(m => m.label).join(', '), liveV ? `Version ${liveV.revision}` : '', '/builder')}
       {item('form', 'Forms', 'What people fill in', '', '/builder/forms')}

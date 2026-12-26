@@ -51,7 +51,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   const views: [string, Record<string, string>, boolean][] = [['My leads', { assignee: 'me' }, only('assignee', 'me')], ...(manager ? [['Nobody yet', { assignee: 'unassigned' }, only('assignee', 'unassigned')] as [string, Record<string, string>, boolean]] : []),
     ['Late to-dos', { todo: 'late' }, only('todo', 'late')], ['To-do today', { todo: 'today' }, only('todo', 'today')], ['Never called', { calls: 'never' }, only('calls', 'never')], ['Became a deal', { converted: 'yes' }, only('converted', 'yes')]];
   return <div className="stack zl">
-    <LeadHead view="list" exportHref={manager ? exportHref : undefined} picker={<LeadViewPicker
+    <LeadHead view="list" manager={manager} exportHref={manager ? exportHref : undefined} picker={<LeadViewPicker
       presets={[{ label: 'All leads', href: qs(clear), active: !filtered }, ...views.map(([l, v, cur]) => ({ label: l, href: qs({ ...clear, ...v }), active: cur && !params.q }))]}
       customViews={customViews} currentQuery={qs({ page: null }).slice('/work/leads'.length).replace(/^\?/, '')} currentUserId={ctx.userId} manager={manager} />} />
 

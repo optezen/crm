@@ -3,13 +3,13 @@
 import pg from 'pg';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { targetProblem, describeTarget, loadEnvFile } from './lib/target.mjs';
+import { targetProblem, describeTarget, loadEnvFile, actAsOwner } from './lib/target.mjs';
 
 const arg = n => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : undefined; };
 loadEnvFile(arg('--env-file'));
 const url = process.env.STAGING_DATABASE_URL; if (!url) { console.error('Set STAGING_DATABASE_URL.'); process.exit(2); }
 const problem = targetProblem(url, { confirmRef: arg('--confirm-ref') }); if (problem) { console.error(`REFUSED: ${problem}`); process.exit(2); }
-const c = new pg.Client({ connectionString: url, ssl: describeTarget(url).local ? false : { rejectUnauthorized: false } }); await c.connect(); const q = async (s, p) => (await c.query(s, p)).rows;
+const c = new pg.Client({ connectionString: url, ssl: describeTarget(url).local ? false : { rejectUnauthorized: false } }); await c.connect(); await actAsOwner(c, url); const q = async (s, p) => (await c.query(s, p)).rows;
 const ANON_API = ['integration_ingest_form', 'integration_ingest_public_form', 'integration_public_form_info', 'integration_receive_webhook', 'payment_gateway_connection', 'payment_gateway_receive', 'worker_health_check'];
 const results = [];
 const check = (id, name, pass, detail) => results.push({ id, name, pass: !!pass, detail: detail ?? '' });
@@ -26,7 +26,7 @@ try {
   const anonFns = (await q(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.prosecdef and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e') order by 1`)).map(r => r.proname); check('4', 'the anonymous API is exactly the seven approved functions', JSON.stringify(anonFns) === JSON.stringify([...ANON_API].sort()), anonFns.join(', '));
   const inv = await q(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and not p.prosecdef and has_function_privilege('anon', p.oid, 'execute') and p.prokind='f' and not exists (select 1 from pg_depend d where d.objid=p.oid and d.deptype='e')`); check('4b', 'no invoker function is callable anonymously', inv.length === 0, inv.map(r => r.proname).join(', '));
   const roles = await q(`select (select count(*) from pg_roles where rolname='optizen_worker')::int w, (select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE' and table_name <> 'optizen_schema_migrations')::int t, (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='v' and coalesce(c.reloptions::text,'') not like '%security_invoker=true%')::int v`);
-  check('5', 'worker role exists; 85 tables; every view runs with the caller\'s permissions', roles[0].w === 1 && roles[0].t === 85 && roles[0].v === 0, `worker_role=${roles[0].w} tables=${roles[0].t} views_without_invoker=${roles[0].v}`);
+  check('5', 'worker role exists; 90 tables; every view runs with the caller\'s permissions', roles[0].w === 1 && roles[0].t === 90 && roles[0].v === 0, `worker_role=${roles[0].w} tables=${roles[0].t} views_without_invoker=${roles[0].v}`);
   const sec = (await q(`select has_column_privilege('authenticated','public.integration_credentials','ciphertext','SELECT') a, has_column_privilege('authenticated','public.integration_connections','secret_hash','SELECT') b, has_column_privilege('authenticated','public.invitations','token_hash','SELECT') c, has_column_privilege('authenticated','public.contacts','phone','SELECT') d, has_column_privilege('authenticated','public.contacts','email','SELECT') e`))[0];
   check('6', 'secret columns and contact phone/email are not readable by browsers', !sec.a && !sec.b && !sec.c && !sec.d && !sec.e, JSON.stringify(sec));
   const trg = await q(`select (select count(*) from pg_trigger where tgname='integration_payments_evidence')::int t`); check('7', 'payments activation evidence trigger present (0024)', trg[0].t === 1);

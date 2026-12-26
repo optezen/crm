@@ -7,13 +7,15 @@ import { totalByCurrency } from '../../lib/crm/money';
 import { COLOR_HEX } from '../../lib/builder/pipeline';
 import { Avatar } from '../ui/Avatar';
 import { Icon } from '../ui/Icon';
+import { isBookingStage } from '../../lib/crm/consult';
+import { ConsultDialog } from '../crm/Consult';
 import type { StageSettings } from '../../lib/workspace/types';
 
 export type BoardCard = { id: string; stage: string; title: string; meta: string; summary: string | null; href: string;
   /** Extra facts the lead board shows. Custom lists leave them out. */
   owner?: string; tag?: string; amount?: { amount: number; currency: string }; due?: { text: string; tone: 'late' | 'today' | 'plain' } };
 // Stages without a colour of their own go from light to dark blue, so the board reads left to right. White text is readable on all of them.
-const RAMP = ['#1a74b5', '#1b63e8', '#1c51b8', '#1d3f94', '#17337a', '#122a63'];
+const RAMP = ['#6a7069', '#55806d', '#3f7a60', '#2b6a4e', '#1c5c42', '#134733'];
 const shade = (i: number, n: number) => RAMP[n < 2 ? 0 : Math.round((i / (n - 1)) * (RAMP.length - 1))]!;
 /** Generic board: columns are values of one field. `move` is a server action that decides (validates, authorizes) and may refuse; a card only moves on screen after it accepts. */
 export function KanbanBoard({ stages, settings = {}, cards: initial, totals = {}, move: moveFn, noun = 'lead', addHref }: { stages: string[]; settings?: Record<string, StageSettings>; cards: BoardCard[]; totals?: Record<string, number>; move: (id: string, stage: string) => Promise<{ ok: true } | { ok: false; error: string }>; noun?: string; addHref?: string }) {
@@ -23,8 +25,9 @@ export function KanbanBoard({ stages, settings = {}, cards: initial, totals = {}
   const shown = leads.filter(l => (!owner || l.owner === owner) && (!q.trim() || `${l.title} ${l.summary ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())));
   const narrowed = !!owner || !!q.trim();
   const [over, setOver] = useState<string | null>(null), [drag, setDrag] = useState<string | null>(null);
+  const [ask, setAsk] = useState<string | null>(null);
   const move = (id: string, stage: string) => { const cur = leads.find(l => l.id === id); if (!cur || cur.stage === stage) return;
-    start(async () => { const r = await moveFn(id, stage); if (!r.ok) { setMsg({ ok: false, text: `${cur.title}: ${r.error}` }); return; } setLeads(ls => ls.map(l => (l.id === id ? { ...l, stage } : l))); setMsg({ ok: true, text: `${cur.title} moved to ${stage}.` }); }); };
+    start(async () => { const r = await moveFn(id, stage); if (!r.ok) { setMsg({ ok: false, text: `${cur.title}: ${r.error}` }); return; } setLeads(ls => ls.map(l => (l.id === id ? { ...l, stage } : l))); setMsg({ ok: true, text: `${cur.title} moved to ${stage}.` }); if (noun === 'lead' && isBookingStage(stage)) setAsk(id); }); };
   return <div className="stack" style={{ gap: 10 }}>
     <div className="kb-bar"><div className="lt-search"><Icon name="search" size={16} /><input type="search" className="input" aria-label={`Find a ${noun} on this board`} placeholder={`Find a ${noun}`} value={q} onChange={e => setQ(e.target.value)} /></div>
       {owners.length > 1 && <select className="input" aria-label="Show one person's cards" value={owner} onChange={e => setOwner(e.target.value)}><option value="">Everyone</option>{owners.map(o => <option key={o}>{o}</option>)}</select>}
@@ -46,5 +49,6 @@ export function KanbanBoard({ stages, settings = {}, cards: initial, totals = {}
       {col.length === 0 && <span className="muted small">No {noun}s</span>}
       {!narrowed && (totals[st] ?? 0) > col.length && <span className="muted small">Showing the latest {col.length} of {totals[st]}. Open the list to see all.</span>}
     </section>; })}</div>
+    {noun === 'lead' && <ConsultDialog leadId={ask ?? ''} open={ask !== null} onClose={() => setAsk(null)} allowLater />}
   </div>;
 }

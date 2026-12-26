@@ -6,6 +6,9 @@ import type { BlueprintDefinition, BlueprintRole, BlueprintTransition } from '..
 import { availableTransitions } from '../../lib/blueprints/validate';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { isBookingStage } from '../../lib/crm/consult';
+import { bookConsultation } from '../../app/(app)/work/leads/consult-actions';
+import { ConsultFields, consultReady, emptyConsult } from './Consult';
 import { executeBlueprintTransitionAction } from '../../app/(app)/builder/blueprints/actions';
 
 const FIELD_WORDS: Record<string, string> = { summary: 'What they need', assigned_to: 'Who will look after this lead?' };
@@ -39,6 +42,8 @@ export function BlueprintTransitionBar({
   const [fields, setFields] = useState<Record<string, string>>(existingFields);
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState<string[]>([]);
+  const [consult, setConsult] = useState(emptyConsult);
+  const [booked, setBooked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -52,6 +57,8 @@ export function BlueprintTransitionBar({
     setFields(existingFields);
     setNote('');
     setChecked([]);
+    setConsult(emptyConsult);
+    setBooked(false);
     setError(null);
   }
 
@@ -59,6 +66,12 @@ export function BlueprintTransitionBar({
     if (!activeTr) return;
     setError(null);
     startTransition(async () => {
+      if (asksTime && !consult.later && !booked) {
+        const { later: _, ...choice } = consult;
+        const b = await bookConsultation({ leadId: recordId, ...choice });
+        if (!b.ok) { setError(b.error); return; }
+        setBooked(true);
+      }
       const res = await executeBlueprintTransitionAction({
         blueprintId,
         recordId,
@@ -76,7 +89,8 @@ export function BlueprintTransitionBar({
     });
   }
 
-  const blocked = activeTr && (activeTr.during?.mandatory_fields ?? []).some(f => !fields[f]?.trim()) || Boolean(activeTr?.during?.require_note && !note.trim()) || (activeTr?.during?.checklist ?? []).some(x => !checked.includes(x));
+  const asksTime = !!activeTr && activeTr.to !== currentState && isBookingStage(activeTr.to);
+  const blocked = (asksTime && !consultReady(consult)) || activeTr && (activeTr.during?.mandatory_fields ?? []).some(f => !fields[f]?.trim()) || Boolean(activeTr?.during?.require_note && !note.trim()) || (activeTr?.during?.checklist ?? []).some(x => !checked.includes(x));
   return (
     <section className="bp-bar" aria-label="Blueprint state and transitions">
       <div className="bp-row">
@@ -120,6 +134,7 @@ export function BlueprintTransitionBar({
             : f === 'summary' ? <textarea id={`bt-${f}`} className="input" rows={2} value={fields[f] ?? ''} onChange={e => set(e.target.value)} required />
             : <input id={`bt-${f}`} className="input" value={fields[f] ?? ''} onChange={e => set(e.target.value)} required />}</div>; })}
         {(activeTr.during?.checklist ?? []).length > 0 && <fieldset className="bp-checks"><legend>Tick these off first</legend>{activeTr.during!.checklist!.map(x => <label key={x} className="chk"><input type="checkbox" checked={checked.includes(x)} onChange={e => setChecked(p => (e.target.checked ? [...p, x] : p.filter(y => y !== x)))} />{x}</label>)}</fieldset>}
+        {asksTime && <ConsultFields value={consult} onChange={setConsult} />}
         <div className="field"><label htmlFor="bt-note">{activeTr.during?.require_note ? 'Note' : 'Note (optional)'}</label><textarea id="bt-note" className="input" rows={2} value={note} onChange={e => setNote(e.target.value)} /></div>
         {activeTr.after?.create_task && <p className="muted small">This also adds a to-do: {activeTr.after.create_task.title}.</p>}
         {error && <p className="err" role="alert">{error}</p>}

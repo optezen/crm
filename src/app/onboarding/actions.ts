@@ -1,7 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { createWorkspace, getWorkspaceState } from '../../lib/workspace/service';
-import { aiConfigured, draftWorkspace } from '../../lib/workspace/ai';
+import { draftWorkspace } from '../../lib/workspace/ai';
 import { validateOnboarding } from '../../lib/workspace/schema';
 import type { Result, SetupChoice, WorkspaceConfig } from '../../lib/workspace/types';
 import { supabaseServer } from '../../lib/supabase/server';
@@ -18,10 +18,10 @@ export async function createWorkspaceAction(name: string, description: string, c
 export async function aiDraftAction(name: string, description: string): Promise<Result<WorkspaceConfig>> {
   const s = await getWorkspaceState();
   if (s.status !== 'no-organization' && s.status !== 'ready') return { ok: false, error: 'Sign in to use AI drafting.' };
-  if (!aiConfigured()) return { ok: false, error: 'AI drafting is not configured on this deployment.' };
+  const provider = providerFor(); if (!provider) return { ok: false, error: 'AI drafting is not configured on this deployment.' };
   const v = validateOnboarding({ name, description });
   if (!v.ok) return { ok: false, error: Object.values(v.errors)[0]! };
-  return draftWorkspace(v.value, { apiKey: process.env.ANTHROPIC_API_KEY!, model: process.env.OPTIZEN_AI_MODEL });
+  return draftWorkspace(v.value, provider);
 }
 
 /** One turn of the optional conversational setup. Signed-in users only, metered per user per day (atomic), and it can only ever return a PROPOSAL or a question. */

@@ -1,3 +1,4 @@
+import { logoUrl } from '../../lib/workspace/brand';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { getWorkspaceState } from '../../lib/workspace/service';
@@ -37,7 +38,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     { title: '', more: true, links: [...custom.slice(4).map(m => ({ label: m.label, href: `/work/${m.key}` })), { label: 'Dashboards', href: '/dashboards' }] },
   ].filter(g => g.links.length > 0);
   const settings: NavGroup[] = builder ? [
-    { title: '', links: [{ label: 'All settings', href: '/builder/home' }, { label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Stages', href: '/builder/pipeline' }, { label: 'Lists and fields', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Team', href: '/team' }, { label: 'Connections', href: '/builder/connections' }] },
+    { title: '', links: [{ label: 'All settings', href: '/builder/home' }, { label: 'Your business', href: '/builder/business' }, { label: 'Automations', href: '/automations' }, { label: 'Blueprints', href: '/builder/blueprints' }, { label: 'Stages', href: '/builder/pipeline' }, { label: 'Lists and fields', href: '/builder' }, { label: 'Forms', href: '/builder/forms' }, { label: 'Team', href: '/team' }, { label: 'Connections', href: '/builder/connections' }] },
     { title: '', more: true, links: [{ label: 'AI setup', href: '/onboarding?preview=1' }, { label: 'Schedules', href: '/builder/schedules' }, { label: 'Cadences', href: '/builder/cadences' }, { label: 'Roles', href: '/team/roles' }, { label: 'API and webhooks', href: '/builder/api' }, { label: 'Background jobs', href: '/builder/operations' }, ...(s.role === 'owner' ? [{ label: 'AI settings', href: '/settings/ai' }] : [])] },
   ] : [];
   const create: ShellProps['create'] = [
@@ -49,7 +50,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   ];
   const items = [...new Map([...groups, ...settings].flatMap(g => g.links).concat([{ label: 'Notifications', href: '/notifications' }, { label: 'Account', href: '/account' }, { label: 'Search', href: '/search' }]).map(l => [l.href, l])).values()];
   const { data: auth } = await db.auth.getClaims(); // verified locally from the session token, no extra request
-  return <AppShell businessName={s.config.businessName} groups={groups} settings={settings} create={create} unread={unread} items={items} user={{ name: auth?.claims.email ?? 'Signed in', role: s.role[0]!.toUpperCase() + s.role.slice(1) }} signOut={signOut} ai={<AiPanel available={aiAvailable()} role={s.role} voice={speechAvailable()} />}>{children}</AppShell>;
+  return <AppShell businessName={s.config.businessName} logo={logoUrl(s.brand)} groups={groups} settings={settings} create={create} unread={unread} items={items} user={{ name: auth?.claims.email ?? 'Signed in', role: s.role[0]!.toUpperCase() + s.role.slice(1) }} signOut={signOut} ai={<AiPanel available={aiAvailable()} role={s.role} voice={speechAvailable()} />}>{children}</AppShell>;
 }
 
 export const dynamic = 'force-dynamic'; // reads env + session per request; never prerender

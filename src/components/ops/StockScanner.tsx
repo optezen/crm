@@ -1,10 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { callOps } from '../../app/(app)/work/ops-actions';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { useCodeCamera } from './useCodeCamera';
 
 export interface ScanProduct {
   id: string;
@@ -12,10 +14,6 @@ export interface ScanProduct {
   sku: string;
   onHand: number;
   unit: string;
-}
-
-interface BarcodeDetectorLike {
-  detect(source: HTMLVideoElement): Promise<{ rawValue?: string }[]>;
 }
 
 export function StockScanner({
@@ -34,79 +32,11 @@ export function StockScanner({
   const [locationId, setLocationId] = useState(locations[0]?.id ?? '');
   const [qty, setQty] = useState('1');
   const [note, setNote] = useState('');
-  const [camActive, setCamActive] = useState(false);
-  const [camStatus, setCamStatus] = useState<string | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
-  const openRef = useRef(false); // the camera may be allowed only after the window was closed
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const rafRef = useRef<number | null>(null);
-
-  const stopCamera = useCallback(() => {
-    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-    rafRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    setCamActive(false);
-  }, []);
-
-  useEffect(() => () => stopCamera(), [stopCamera]);
-  useEffect(() => {
-    openRef.current = open;
-    if (!open) stopCamera();
-  }, [open, stopCamera]);
-
-  const startCamera = useCallback(async () => {
-    setCamStatus(null);
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCamStatus('Camera is not available in this browser. Type or use a handheld barcode scanner below.');
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      if (!openRef.current) { stream.getTracks().forEach((t) => t.stop()); return; }
-      streamRef.current = stream;
-      setCamActive(true);
-      requestAnimationFrame(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      });
-
-      const DetectorCtor = (window as unknown as { BarcodeDetector?: new (opts?: { formats?: string[] }) => BarcodeDetectorLike }).BarcodeDetector;
-      if (!DetectorCtor) {
-        setCamStatus('This browser cannot read barcodes from the camera. Type the code below, or use a USB scanner.');
-        return;
-      }
-      const detector = new DetectorCtor({ formats: ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code', 'upc_a', 'upc_e'] });
-      const scanFrame = async () => {
-        if (!streamRef.current) return;
-        const vid = videoRef.current;
-        if (vid && vid.readyState >= 2) {
-          try {
-            const hits = await detector.detect(vid);
-            const raw = hits[0]?.rawValue?.trim();
-            if (raw) {
-              setCode(raw);
-              setCamStatus(`Scanned: ${raw}`);
-              stopCamera();
-              return;
-            }
-          } catch {
-            // ignore transient frame read errors
-          }
-        }
-        rafRef.current = requestAnimationFrame(() => { void scanFrame(); });
-      };
-      rafRef.current = requestAnimationFrame(() => { void scanFrame(); });
-    } catch {
-      setCamStatus('Camera permission was denied. Type or scan the barcode into the box below.');
-      stopCamera();
-    }
-  }, [stopCamera]);
+  const again = useRef(false); // the last code came from the camera, so start it again for the next one
+  const cam = useCodeCamera(open, (raw) => { again.current = true; setStatus(null); setCode(raw); });
 
   // An exact code wins. Otherwise a part of a code or name counts only when one item fits, so stock is never changed on a guess.
   const found = useMemo(() => {
@@ -141,13 +71,14 @@ export function StockScanner({
       setQty('1');
       setNote('');
       router.refresh();
+      if (again.current) { again.current = false; void cam.start(); }
     });
   }
 
   return (
     <>
       <button type="button" className="btn" onClick={() => { setOpen(true); setStatus(null); }}>
-        <Icon name="search" size={16} />
+        <Icon name="scan" size={16} />
         Scan
       </button>
 
@@ -161,18 +92,18 @@ export function StockScanner({
 
         <div className="stack" style={{ gap: 14 }}>
           <div className="row between">
-            <span className="muted small">Use your camera or a USB scanner, or type the name.</span>
-            <button type="button" className="btn sm" onClick={camActive ? stopCamera : startCamera}>
-              {camActive ? 'Stop camera' : 'Use camera'}
+            <span className="muted small">Scan a QR code or barcode, or type the name.</span>
+            <button type="button" className="btn sm" onClick={cam.active ? cam.stop : cam.start}>
+              {cam.active ? 'Stop camera' : 'Use camera'}
             </button>
           </div>
 
-          {camActive && (
+          {cam.active && (
             <div className="scan-cam">
-              <video ref={videoRef} muted playsInline />
+              <video ref={cam.video} muted playsInline /><i aria-hidden="true" />
             </div>
           )}
-          {camStatus && <p className="muted small">{camStatus}</p>}
+          {cam.status && <p className="muted small">{cam.status}</p>}
 
           <div className="field">
             <label htmlFor="scan-code">Barcode, SKU or item name</label>
@@ -191,6 +122,7 @@ export function StockScanner({
               <div className="notice" role="status">
                 <strong>{matched.name}</strong>
                 <span>SKU: {matched.sku} · On hand: {matched.onHand} {matched.unit}</span>
+                <Link href={`/work/inventory/${matched.id}`}>Open item</Link>
               </div>
             ) : found.length > 1 ? (
               <div className="notice" role="status">

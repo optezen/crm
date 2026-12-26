@@ -142,7 +142,7 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
         <div className="row" style={{ flexBasis: '100%', flexWrap: 'nowrap' }}><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>
           {convId && <button type="button" className="btn" aria-label="Delete this conversation" onClick={async () => { if (confirm('Delete this conversation?')) { await deleteConversationAction(convId); newChat(); setHistory(await listConversationsAction()); } }}>Delete</button>}</div></header>
       <div className="ai-body" aria-live="polite">
-        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY), so the assistant is off.</div>}
+        {!available && <div className="notice"><strong>AI is not configured</strong>No model API key is set on this deployment (ANTHROPIC_API_KEY or GEMINI_API_KEY), so the assistant is off.</div>}
         {available && msgs.length === 0 && !busy && <div className="stack"><p className="muted">Ask about your workspace, or describe a change you want. For example:</p>
           {examples.map(x => <button key={x} type="button" className="btn ai-example" onClick={() => send(x)}>{x}</button>)}
           <p className="muted small">The assistant sees only what your role allows. Nothing changes until you approve it.</p></div>}

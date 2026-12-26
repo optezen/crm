@@ -11,6 +11,7 @@ import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { LocalTime } from '../../../../../components/ui/LocalTime';
 import { Icon } from '../../../../../components/ui/Icon';
 import { LeadTimeline, LeadView, type LeadEvent } from '../../../../../components/crm/LeadView';
+import { LeadQuick } from '../../../../../components/crm/LeadQuick';
 import { LeadLayoutShell, type LeadAboutFieldItem } from '../../../../../components/crm/LeadLayoutShell';
 import { normalizeLeadLayout } from '../../../../../lib/crm/lead-layout';
 import { AskButton } from '../../../../../components/ux/AskBar';
@@ -122,7 +123,8 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
       />
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
-    )}</>;
+    )}
+    {canEdit && <LeadQuick leadId={lead.id} email={email} canBook={!isConverted} />}</>;
   const aboutFields: LeadAboutFieldItem[] = [
     { key: 'stage', node: <div key="stage"><dt>Lead status</dt><dd>{lead.stage}</dd></div> },
     { key: 'phone', node: <div key="phone"><dt>Phone</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added'}</dd></div> },
@@ -179,11 +181,11 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         <h2 className="row">Open activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
       </div>
       {open.length > 0 ? <ul className="ld-tasks">{open.map(task)}</ul> : <p className="muted">No open activities.</p>}
-      <details className="ld-more"><summary>Add activity</summary>
-        <ActionForm action={createTaskAction} submit="Add activity" resetOnSuccess>
+      <details className="ld-more"><summary>Add task</summary>
+        <ActionForm action={createTaskAction} submit="Add task" resetOnSuccess>
           <input type="hidden" name="leadId" value={lead.id} />
           <div className="form-grid">
-            <Field id="title" name="title" label="Activity / to-do" required maxLength={200} />
+            <Field id="title" name="title" label="What needs doing?" required maxLength={200} />
             <Field id="dueDate" name="dueDate" label="Due date" type="date" required defaultValue={today} />
             <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
           </div>
@@ -225,7 +227,6 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     actions={<>
       {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={17} />Call</a>}
       {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={17} />WhatsApp</a>}
-      {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={17} />Email</a>}
       {!isConverted && <LeadMacrosBar leadId={lead.id} />}
       {conversion.error ? null : conversion.data
         ? <Link className="btn primary" href={`/work/deals/${conversion.data.id}`}>View deal</Link>

@@ -26,12 +26,27 @@ test('sign up waits for confirmation unless Supabase returns a session', async (
       assert.equal(args.email, email);
       assert.equal(args.options.emailRedirectTo, callbackUrl(site, invite));
       return { data: { session } };
-    } }, input, site);
+    }, signInWithPassword: async () => ({ error: { code: 'email_not_confirmed' } }) }, input, site);
     assert.equal(result.ok, true);
     assert.equal(result.destination, session ? invite : undefined);
   }
   input.set('password', 'short');
   assert.equal((await emailAccount({}, input, site)).ok, false);
+});
+
+test('signing up again signs in with the right password and otherwise reveals nothing', async () => {
+  const input = form({ email, mode: 'signup', password: 'sample-password', next: invite });
+  const attempt = (code, signUpError = null) => emailAccount({
+    signUp: async () => ({ data: { session: null }, error: signUpError }),
+    signInWithPassword: async () => ({ error: code ? { code } : null }),
+  }, input, site);
+  assert.equal((await attempt(null)).destination, invite);
+  const isNew = await attempt('email_not_confirmed');
+  const taken = await attempt('invalid_credentials');
+  const takenError = await attempt('invalid_credentials', { code: 'user_already_exists' });
+  assert.equal(isNew.destination, undefined);
+  assert.deepEqual(taken, isNew);
+  assert.deepEqual(takenError, isNew);
 });
 
 test('sign-in never creates a new account and invalid credentials do not leak provider messages', async () => {
@@ -82,4 +97,27 @@ test('new password requires matching input and a verified user before update', a
   auth.getUser = async () => ({data:{user:{id:'verified'}}});
   assert.equal((await changePassword(auth, input)).destination, '/work');
   assert.equal(updates, 1);
+});
+
+test('an emailed code signs in, opens the reset page for recovery, and fails safely', async () => {
+  const calls = [];
+  const auth = reply => ({ verifyOtp: async args => { calls.push(args); return reply; } });
+  const good = { data: { session: {} }, error: null };
+  const input = form({ email, mode: 'code', code: '1234 5678', next: invite });
+  assert.equal((await emailAccount(auth(good), input)).destination, invite);
+  assert.deepEqual(calls[0], { email, token: '12345678', type: 'email' });
+  input.set('flow', 'recovery');
+  assert.equal((await emailAccount(auth(good), input)).destination, '/auth/reset?next=' + encodeURIComponent(invite));
+  assert.equal(calls[1].type, 'recovery');
+  input.set('next', '//evil.test'); input.delete('flow');
+  assert.equal((await emailAccount(auth(good), input)).destination, '/work');
+  for (const reply of [{ data: {}, error: { code: 'otp_expired', message: 'private details' } }, { data: { session: null }, error: null }]) {
+    const result = await emailAccount(auth(reply), input);
+    assert.equal(result.ok, false);
+    assert.equal(result.destination, undefined);
+    assert.match(result.message, /wrong or has expired/);
+  }
+  const before = calls.length;
+  for (const code of ['', '123', 'abcdef']) { input.set('code', code); assert.equal((await emailAccount(auth(good), input)).ok, false); }
+  assert.equal(calls.length, before);
 });

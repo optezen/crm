@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getCrmContext } from '../../../../lib/crm/context';
 import * as crm from '../../../../lib/crm/service';
-import { leadsFromCsv } from '../../../../lib/crm/csv';
+import { leadsFromCsv, sheetCsvUrl } from '../../../../lib/crm/csv';
 import { setConsent } from '../../../../lib/crm/consent';
 import type { Result } from '../../../../lib/crm/types';
 import type { FormState } from '../../../../components/ui/ActionForm';
@@ -32,12 +32,29 @@ export const createTaskAction = async (_: FormState, f: FormData) => run(f, 'To-
 export const completeTaskAction = async (_: FormState, f: FormData) => run(f, 'To-do finished.', c => crm.completeTask(c, str(f, 'taskId'), f.get('outcome')));
 export const setConsentAction = async (_: FormState, f: FormData) => run(f, 'Consent saved.', c => setConsent(c, str(f, 'contactId'), f.get('status'), f.get('note'), f.get('confirm') === 'on'));
 
+const MAX_IMPORT_CHARS = 2_000_000;
+/** Reads a Google Sheet that is open to "anyone with the link". Only docs.google.com is contacted, and only signed-in members can ask. */
+export async function readSheetAction(link: string): Promise<{ ok: true; csv: string } | { ok: false; error: string }> {
+  if (!(await getCrmContext())) return { ok: false, error: 'Your session has ended. Please sign in again.' };
+  const url = typeof link === 'string' ? sheetCsvUrl(link) : null; if (!url) return { ok: false, error: 'Paste the link of a Google Sheet (it starts with https://docs.google.com/spreadsheets).' };
+  const closed = 'Google did not let us read this sheet. In the sheet press Share, set "Anyone with the link" to Viewer, then try again.';
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15_000), cache: 'no-store' });
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('text/csv')) return { ok: false, error: closed };
+    const csv = await r.text(); return csv.length > MAX_IMPORT_CHARS ? { ok: false, error: 'That sheet is too large (2 MB maximum).' } : { ok: true, csv };
+  } catch { return { ok: false, error: 'The sheet could not be read just now. Please try again.' }; }
+}
+
 /** Bulk import: every row goes through the same createLead path as the form (validation, dedupe, RLS, activity log, automation events). 10 at a time. */
 export async function importLeadsAction(_: FormState, f: FormData): Promise<FormState> {
   const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
-  const file = f.get('file'); if (!(file instanceof File) || file.size === 0) return { error: 'Choose a CSV file.' };
-  if (file.size > 2_000_000) return { error: 'That file is too large (2 MB maximum).' };
-  const p = leadsFromCsv(await file.text()); if (!p.ok) return { error: p.error };
+  const file = f.get('file'), typed = f.get('csv');
+  if (typeof typed !== 'string' && (!(file instanceof File) || file.size === 0)) return { error: 'Choose a CSV file.' };
+  const text = typeof typed === 'string' ? typed : await (file as File).text();
+  if (text.length > MAX_IMPORT_CHARS) return { error: 'That file is too large (2 MB maximum).' };
+  let mapping: string[] | undefined; const m = str(f, 'mapping');
+  if (m) { try { const x: unknown = JSON.parse(m); if (Array.isArray(x) && x.every(y => typeof y === 'string')) mapping = x; } catch { /* handled below */ } if (!mapping) return { error: 'Match the columns again, then import.' }; }
+  const p = leadsFromCsv(text, mapping ? { mapping, stages: c.stages } : {}); if (!p.ok) return { error: p.error };
   let created = 0; const failed: string[] = [];
   for (let i = 0; i < p.rows.length; i += 10) await Promise.all(p.rows.slice(i, i + 10).map(async r => {
     const x = await crm.createLead(c, r.data); if (x.ok) created++; else failed.push(`row ${r.line}: ${x.error}`);

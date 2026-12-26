@@ -5,7 +5,7 @@
 import pg from 'pg';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { targetProblem, describeTarget, loadEnvFile } from './lib/target.mjs';
+import { targetProblem, describeTarget, loadEnvFile, actAsOwner } from './lib/target.mjs';
 
 const arg = n => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : undefined; }; const apply = process.argv.includes('--apply');
 loadEnvFile(arg('--env-file'));
@@ -14,7 +14,7 @@ const problem = targetProblem(url, { confirmRef: arg('--confirm-ref') }); if (pr
 const dir = new URL('../supabase/migrations/', import.meta.url); const files = readdirSync(dir).filter(f => f.endsWith('.sql')).sort();
 files.forEach((f, i) => { if (Number(f.slice(0, 4)) !== i + 1) { console.error(`REFUSED: migration chain is not contiguous at ${f}`); process.exit(2); } });
 const sha = f => createHash('sha256').update(readFileSync(new URL(f, dir))).digest('hex');
-const c = new pg.Client({ connectionString: url, ssl: describeTarget(url).local ? false : { rejectUnauthorized: false } }); await c.connect();
+const c = new pg.Client({ connectionString: url, ssl: describeTarget(url).local ? false : { rejectUnauthorized: false } }); await c.connect(); await actAsOwner(c, url);
 try {
   if (!apply) await c.query('begin read only');
   const ledger = (await c.query("select to_regclass('public.optizen_schema_migrations') is not null as present")).rows[0].present;

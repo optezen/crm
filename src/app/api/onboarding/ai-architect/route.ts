@@ -7,6 +7,7 @@ import type { OperationsConfig } from '../../../../lib/workspace/types';
 import { validateOperations } from '../../../../lib/workspace/schema';
 import { validateAutomation } from '../../../../lib/automation/validate';
 import { extractLocally } from '../../../../lib/onboarding/live-extract';
+import { DEFAULT_GEMINI_MODEL } from '../../../../lib/ai/gemini';
 
 export const maxDuration = 30;
 
@@ -230,7 +231,7 @@ export async function POST(request: Request) {
     if (!gate?.allowed || !gate.id) return NextResponse.json({ error: 'AI setup is unavailable. Try again later.' }, { status: 429 });
     let input = 0, output = 0, succeeded = false;
     try {
-      const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
       const systemPrompt =
         'You are the Optezen CRM Enterprise Architect. Read the business description (which may be in English, Hindi, or Hinglish) and design a complete CRM configuration BEFORE they start using it. Return ONLY valid JSON matching this schema: ' +
         '{"businessName": string (extracted or cleaned business name), "summary": string, "pipelineStages": string[] (4 to 8 stages, first is entry like New enquiry, last is Lost; include Call Attempt 1/2/3 & Connected if they do outbound sales/calling), ' +

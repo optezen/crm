@@ -1,0 +1,26 @@
+// Cloudflare Workers config for Optezen CRM (account optezen@gmail.com).
+//   npm run cf:deploy    -> builds and deploys https://optezen-crm.optezen.workers.dev (public settings come from .env.local and .env.production.local)
+//   npm run cf:preview   -> builds with OpenNext and runs locally in workerd (Miniflare R2 = local disk, nothing leaves this machine)
+// Secrets (never here): `wrangler secret put NAME` — see .dev.vars.example for the list.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "optezen-crm",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "optezen-crm" }],
+  // Customer files and photos. Private bucket: browsers get short-lived signed URLs only (src/lib/files/r2.ts).
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "optezen-files" }],
+  // Replaces the Fly.io workers: one trigger a minute; each run loops ~50 s (src/lib/workers/cron.ts).
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  // Run next to the database (Supabase ap-south-1, Mumbai): one page makes several queries, so the short hop belongs between the app and the database.
+  "placement": { "region": "aws:ap-south-1" },
+  "vars": {
+    "OPTIZEN_ENV": "production",
+    "NEXT_PUBLIC_SITE_URL": "https://optezen-crm.optezen.workers.dev",
+    // For the cron worker; not secret. Supabase project optezen-mumbai.
+    "SUPABASE_URL": "https://ynvnpxeasmhwsrvytzte.supabase.co"
+  }
+}

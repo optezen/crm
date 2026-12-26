@@ -3,8 +3,9 @@
 // Renderer: PDFKit with embedded Noto Sans (SIL Open Font License, assets/fonts) subsets for Latin, Latin Extended, Vietnamese, Greek, Cyrillic and Devanagari
 // (shaped by the font engine). Characters in other scripts are not covered by the bundled fonts and are replaced by "?" (see UNSUPPORTED below and docs).
 import PDFDocument from 'pdfkit';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { Buffer } from 'node:buffer';
+import { inflateSync } from 'node:zlib';
+import { FONTS } from './fonts.generated.ts';
 
 type Line = { description: string; quantity: string | number; unit_price: string | number; discount: string | number; net: string | number; tax: string | number; line_total: string | number };
 export type Snapshot = {
@@ -14,19 +15,32 @@ export type Snapshot = {
 
 const SCRIPTS = ['latin', 'latin-ext', 'vietnamese', 'cyrillic', 'cyrillic-ext', 'greek', 'greek-ext', 'devanagari'] as const;
 const fontFile = (s: string, w: 400 | 700) => `noto-sans-${s === 'devanagari' ? 'devanagari-devanagari' : s}-${w}-normal.woff`;
-const FONT_DIR = () => path.join(process.cwd(), 'assets', 'fonts');
 const cache = new Map<string, Buffer>();
-const load = (file: string) => { let b = cache.get(file); if (!b) { b = readFileSync(path.join(FONT_DIR(), file)); cache.set(file, b); } return b; };
+const load = (file: string) => { const hit = cache.get(file); if (hit) return hit; const data = FONTS[file]; if (!data) throw new Error(`Invoice font missing: ${file} (run node scripts/embed-fonts.mjs)`); const b = Buffer.from(data, 'base64'); cache.set(file, b); return b; };
 /** Scripts the bundled fonts do not cover (not exhaustive): such characters print as "?". */
 export const UNSUPPORTED = 'Arabic, Hebrew, Thai, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia, CJK and emoji';
 
 const money = (v: string | number, cur: string) => `${cur} ${Number(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 const clip = (s: string, n: number) => { const a = Array.from(s); return a.length > n ? a.slice(0, n - 1).join('') + '.' : s; };
 
-export async function invoicePdf(s: Snapshot): Promise<Buffer> {
+/** Whether every pixel row of a PNG can be read. PDFKit unpacks pictures in the background, where a damaged one would throw out of reach of any catch. */
+function drawable(png: Buffer): boolean {
+  try {
+    const w = png.readUInt32BE(16), h = png.readUInt32BE(20), kind = png[25];
+    if (png[24] !== 8 || (kind !== 2 && kind !== 6) || png[28] !== 0 || !w || !h || w > 1024 || h > 1024) return false;
+    const parts: Buffer[] = [];
+    for (let at = 8; at + 12 <= png.length;) { const n = png.readUInt32BE(at), type = png.toString('latin1', at + 4, at + 8); if (type === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + n)); if (type === 'IEND') break; at += n + 12; }
+    const row = w * (kind === 6 ? 4 : 3) + 1, px = inflateSync(Buffer.concat(parts), { maxOutputLength: row * h });
+    if (px.length !== row * h) return false;
+    for (let y = 0; y < h; y++) if (px[y * row]! > 4) return false;
+    return true;
+  } catch { return false; }
+}
+
+export async function invoicePdf(s: Snapshot, logo?: Buffer | null): Promise<Buffer> {
   const W = 595.28, H = 841.89, M = 48;
   const issue = new Date(`${String(s.issue_date).slice(0, 10)}T00:00:00Z`);
-  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, font: undefined as never, compress: true, info: { Title: `Invoice ${s.number}`, Producer: 'Optezen', Creator: 'Optezen', CreationDate: issue, ModDate: issue } });
+  const doc = new PDFDocument({ size: 'A4', margin: 0, autoFirstPage: false, font: null as never, /* no built-in Helvetica: it is read from disk, which Workers do not have */ compress: true, info: { Title: `Invoice ${s.number}`, Producer: 'Optezen', Creator: 'Optezen', CreationDate: issue, ModDate: issue } });
   const chunks: Buffer[] = []; doc.on('data', (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((res, rej) => { doc.on('end', () => res(Buffer.concat(chunks))); doc.on('error', rej); });
   // register every subset (regular + bold); remember which characters each can draw
@@ -55,6 +69,8 @@ export async function invoicePdf(s: Snapshot): Promise<Buffer> {
   const need = (h: number) => { if (y + h > H - M - 40) { page(); header(); } };
 
   page();
+  // The logo sits above the heading; a picture that cannot be read is left out rather than stopping the bill.
+  if (logo && drawable(logo)) try { doc.image(logo, M, y - 8, { fit: [150, 44] }); y += 52; } catch { /* bill without a logo */ }
   text(M, y, 'INVOICE', 22, true); text(W - M, y, s.number, 16, true, 'right'); y += 30;
   if (s.business) { text(M, y, clip(s.business, 60), 12, true); y += 18; }
   text(M, y, `Issue date: ${s.issue_date}`); text(M + 200, y, `Due date: ${s.due_date}`); y += 15; text(M, y, `Currency: ${s.currency}`); y += 24;
@@ -83,7 +99,7 @@ export async function invoicePdf(s: Snapshot): Promise<Buffer> {
 
 /** Characters of `str` the bundled fonts cannot draw (they print as "?"). Used by tests and by callers that want to warn before issuing. */
 export function unsupportedCharacters(str: string): string[] {
-  const doc = new PDFDocument({ font: undefined as never, autoFirstPage: false }); const sets: ((cp: number) => boolean)[] = [];
+  const doc = new PDFDocument({ font: null as never, /* no built-in Helvetica: it is read from disk, which Workers do not have */ autoFirstPage: false }); const sets: ((cp: number) => boolean)[] = [];
   for (const sc of SCRIPTS) { doc.registerFont(`c-${sc}`, load(fontFile(sc, 400))); doc.font(`c-${sc}`); const f = (doc as unknown as { _font: { font: { hasGlyphForCodePoint(c: number): boolean } } })._font.font; sets.push(cp => f.hasGlyphForCodePoint(cp)); }
   return [...new Set(Array.from(str.normalize('NFC')).filter(ch => { const cp = ch.codePointAt(0)!; return cp >= 0x20 && cp !== 0x7f && !sets.some(h => h(cp)); }))];
 }

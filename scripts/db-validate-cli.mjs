@@ -32,7 +32,7 @@ check('2', 'every table has row level security', r.no_rls.length === 0, r.no_rls
 check('3', 'anon has no table privileges; browsers have no table write privileges', r.anon_tables.length === 0 && r.auth_writes.length === 0, [...r.anon_tables, ...r.auth_writes].slice(0, 8).join(', '));
 check('4', 'the anonymous API is exactly the seven approved functions', JSON.stringify(r.anon_definer) === JSON.stringify([...ANON_API].sort()), r.anon_definer.join(', '));
 check('4b', 'no invoker function is callable anonymously', r.anon_invoker.length === 0, r.anon_invoker.join(', '));
-check('5', "worker role exists; 85 tables; every view runs with the caller's permissions", r.worker_role === 1 && r.tables === 85 && r.views_not_invoker === 0, `worker_role=${r.worker_role} tables=${r.tables} views_without_invoker=${r.views_not_invoker}`);
+check('5', "worker role exists; 90 tables; every view runs with the caller's permissions", r.worker_role === 1 && r.tables === 90 && r.views_not_invoker === 0, `worker_role=${r.worker_role} tables=${r.tables} views_without_invoker=${r.views_not_invoker}`);
 check('6', 'secret columns and contact phone/email are not readable by browsers', !Object.values(r.secret_cols).some(Boolean), JSON.stringify(r.secret_cols)); check('7', 'payments activation evidence trigger present (0024)', r.trigger === 1);
 const failed = results.filter(x => !x.pass); if (process.argv.includes('--json')) console.log(JSON.stringify({ pass: !failed.length, results }, null, 1)); else { for (const x of results) console.log(`${x.pass ? 'PASS' : 'FAIL'}  ${x.id.padEnd(7)} ${x.name}${x.detail ? `  [${x.detail}]` : ''}`); console.log(failed.length ? `\n${failed.length} FAILED: do not continue.` : '\nAll checks passed.'); }
 process.exit(failed.length ? 1 : 0);

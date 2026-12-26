@@ -9,3 +9,9 @@ export function resolveMembership(memberships: Membership[], preferredOrgId?: st
 }
 
 export const canBuild = (role: Role) => BUILDER_ROLES.includes(role);
+
+/** Memberships with each business's name, address and logo. A database without migration 0059 has no address or logo yet: it is asked again for the name alone, so the app still opens. */
+export async function withoutMissingColumns<R extends { error: { code?: string } | null }>(read: (columns: string) => PromiseLike<R>): Promise<R> {
+  const full = await read('organization_id, role, organizations(name, slug, logo_version)');
+  return full.error?.code === '42703' ? read('organization_id, role, organizations(name)') : full;
+}

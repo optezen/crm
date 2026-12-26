@@ -2,18 +2,19 @@ import 'server-only';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { supabaseConfigured, supabaseServer } from '../supabase/server';
-import { resolveMembership } from './resolve';
+import { resolveMembership, withoutMissingColumns } from './resolve';
 import { slugFromHost } from './brand';
 import { configFromChoice } from './schema';
 import type { Membership, Role, SetupChoice, WorkspaceConfig, WorkspaceState } from './types';
 
 export const ORG_COOKIE = 'bos_org';
 
-type OrgRow = { name: string; slug: string; logo_version: string | null };
+type OrgRow = { name: string; slug?: string; logo_version?: string | null };
+const memberRows = (db: Awaited<ReturnType<typeof supabaseServer>>, userId: string) => withoutMissingColumns(cols => db.from('organization_members').select(cols).eq('user_id', userId).returns<{ organization_id: string; role: string; organizations: unknown }[]>());
 /** PostgREST returns a to-one embed as an object; the generated types call it a list. */
 const member = (r: { organization_id: string; role: string; organizations: unknown }): Membership => {
   const o = (Array.isArray(r.organizations) ? r.organizations[0] : r.organizations) as OrgRow | null | undefined;
-  return { organizationId: r.organization_id, role: r.role as Role, ...(o && { name: o.name, brand: { slug: o.slug, logo: o.logo_version } }) };
+  return { organizationId: r.organization_id, role: r.role as Role, ...(o && { name: o.name, ...(o.slug && { brand: { slug: o.slug, logo: o.logo_version ?? null } }) }) };
 };
 /** The name on screen is the business's own current one, not the one its settings were first published with. */
 const branded = (m: Membership, config: WorkspaceConfig) => ({ config: m.name ? { ...config, businessName: m.name } : config, brand: m.brand });
@@ -48,7 +49,7 @@ export const getWorkspaceState = cache(async (): Promise<WorkspaceState> => {
   // If we already know the active org from cookie, fetch membership AND published config IN PARALLEL
   if (cookieOrg) {
     const [memRes, cfgRes] = await Promise.all([
-      db.from('organization_members').select('organization_id, role, organizations(name, slug, logo_version)').eq('user_id', userId),
+      memberRows(db, userId),
       db.from('workspace_configuration_versions').select('definition')
         .eq('organization_id', cookieOrg).eq('status', 'published').order('revision', { ascending: false }).limit(1).maybeSingle(),
     ]);
@@ -67,7 +68,7 @@ export const getWorkspaceState = cache(async (): Promise<WorkspaceState> => {
     return { status: 'ready', userId, organizationId: active.organizationId, role: active.role, ...branded(active, cfg.definition as WorkspaceConfig) };
   }
 
-  const { data, error } = await db.from('organization_members').select('organization_id, role, organizations(name, slug, logo_version)').eq('user_id', userId);
+  const { data, error } = await memberRows(db, userId);
   if (error) return { status: 'error', message: error.message };
   const memberships: Membership[] = (data ?? []).map(member);
   const active = resolveMembership(memberships, ownAddress(memberships));

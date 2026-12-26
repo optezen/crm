@@ -5,6 +5,7 @@ import {
   type ChecklistKey,
   type LiveExtraction,
 } from '../../../../lib/onboarding/live-extract';
+import { DEFAULT_GEMINI_MODEL } from '../../../../lib/ai/gemini';
 
 export const maxDuration = 20;
 
@@ -51,7 +52,7 @@ export async function POST(request: Request) {
     const { data: { user } } = await db.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Sign in to continue.' }, { status: 401 });
 
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
     const systemPrompt =
       'You are Optezen CRM live onboarding listener. The user is speaking or typing naturally about their business in English, Hindi, or Hinglish. ' +
       'Extract what they said into structured CRM building blocks and return ONLY valid JSON matching this schema: ' +

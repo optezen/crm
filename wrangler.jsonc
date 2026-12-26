@@ -14,5 +14,7 @@
   // Replaces the Fly.io workers: one trigger a minute; each run loops ~50 s (src/lib/workers/cron.ts).
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
+  // Run next to the database (Supabase ap-south-1, Mumbai): one page makes several queries, so the short hop belongs between the app and the database.
+  "placement": { "region": "aws:ap-south-1" },
   "vars": { "OPTIZEN_ENV": "development" }
 }

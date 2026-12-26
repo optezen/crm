@@ -67,6 +67,15 @@ function toGeminiContents(messages: ChatMessage[]) {
   return contents;
 }
 
+/** How long to wait before the single retry of a throttled or overloaded call; null when waiting would not help (a daily quota) or would take too long. */
+export function geminiRetryDelay(status: number, body: string): number | null {
+  if (status === 503) return 1_000;
+  if (status !== 429 || /PerDay/i.test(body)) return null;
+  const hinted = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(body)?.[1];
+  const ms = hinted ? Math.ceil(Number(hinted) * 1000) + 250 : 2_000;
+  return ms <= 10_000 ? ms : null;
+}
+
 /** Google Gemini REST adapter implementing Optezen's ModelProvider (with full tool-calling). */
 export class GeminiProvider implements ModelProvider {
   readonly id = 'gemini';
@@ -100,12 +109,24 @@ export class GeminiProvider implements ModelProvider {
       ];
     }
 
+    if (req.toolChoice) payload.toolConfig = { functionCallingConfig: { mode: 'ANY', allowedFunctionNames: [req.toolChoice.name] } };
+
     let res: Response;
     try {
-      res = await fetch(
+      const send = () => fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`,
         { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal },
       );
+      res = await send();
+      const wait = res.ok ? null : geminiRetryDelay(res.status, await res.clone().text());
+      if (wait !== null) {
+        await new Promise<void>((resolve, reject) => {
+          const stop = () => { clearTimeout(timer); reject(signal.reason); };
+          const timer = setTimeout(() => { signal.removeEventListener('abort', stop); resolve(); }, wait);
+          if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+        });
+        res = await send();
+      }
     } catch (e) {
       if (req.signal?.aborted) throw new AiProviderError('The request was cancelled.', 'cancelled');
       const isTimeout = (e as Error)?.name === 'TimeoutError' || (e as Error)?.name === 'AbortError';

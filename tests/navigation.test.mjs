@@ -37,7 +37,7 @@ test('a converted lead opens its specific deal, whose detail page links back to 
 });
 test('every form posts to a server action or a real route, and search/login/invite flows are wired', () => {
   const layout = readFileSync('src/components/ux/AppShell.tsx', 'utf8'); assert.match(layout, /action="\/search" method="get"/);
-  assert.match(readFileSync('src/app/login/actions.ts', 'utf8'), /safeNext/); assert.match(readFileSync('src/app/auth/callback/route.ts', 'utf8'), /safeNext/);
+  assert.match(readFileSync('src/lib/auth/email.ts', 'utf8'), /safeNext/); assert.match(readFileSync('src/app/auth/callback/route.ts', 'utf8'), /safeNext/);
 });
 test('browser-test fixtures are gated off unless OPTIZEN_UX_FIXTURES=1 (no sample data can reach a real workspace)', () => {
   const l = readFileSync('src/app/ux-fixtures/layout.tsx', 'utf8'); assert.match(l, /process\.env\.OPTIZEN_UX_FIXTURES !== '1'\) notFound\(\)/);

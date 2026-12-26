@@ -15,7 +15,7 @@ export type Snapshot = {
 const SCRIPTS = ['latin', 'latin-ext', 'vietnamese', 'cyrillic', 'cyrillic-ext', 'greek', 'greek-ext', 'devanagari'] as const;
 const fontFile = (s: string, w: 400 | 700) => `noto-sans-${s === 'devanagari' ? 'devanagari-devanagari' : s}-${w}-normal.woff`;
 const cache = new Map<string, Buffer>();
-const load = (file: string) => { let b = cache.get(file); if (!b) { const data = FONTS[file]; if (!data) throw new Error(`Invoice font missing: ${file} (run node scripts/embed-fonts.mjs)`); b = Buffer.from(data, 'base64'); cache.set(file, b); } return b; };
+const load = (file: string) => { const hit = cache.get(file); if (hit) return hit; const data = FONTS[file]; if (!data) throw new Error(`Invoice font missing: ${file} (run node scripts/embed-fonts.mjs)`); const b = Buffer.from(data, 'base64'); cache.set(file, b); return b; };
 /** Scripts the bundled fonts do not cover (not exhaustive): such characters print as "?". */
 export const UNSUPPORTED = 'Arabic, Hebrew, Thai, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Odia, CJK and emoji';
 

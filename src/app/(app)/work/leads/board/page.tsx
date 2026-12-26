@@ -1,13 +1,11 @@
-import Link from 'next/link';
 import { getCrmContext } from '../../../../../lib/crm/context';
 import { getWorkspaceState } from '../../../../../lib/workspace/service';
 import { listMembers, stageCounts } from '../../../../../lib/crm/service';
 import { KanbanBoard, type BoardCard } from '../../../../../components/studio/KanbanBoard';
-import { ModuleBar } from '../../../../../components/crm/ModuleBar';
+import { LeadHead } from '../../../../../components/crm/LeadHead';
 import { SOURCE_LABEL, type LeadSource } from '../../../../../lib/crm/types';
 import { localDay } from '../../../../../lib/crm/validate';
 import { moveLeadAction } from './actions';
-import { Icon } from '../../../../../components/ui/Icon';
 import { Notice } from '../../../../../components/ui/Notice';
 
 export default async function LeadBoard() {
@@ -25,7 +23,7 @@ export default async function LeadBoard() {
     return { id: r.id, stage: r.stage, title: r.full_name, meta: owner, owner, tag: SOURCE_LABEL[r.source as LeadSource] ?? String(r.source), summary: r.summary, href: `/work/leads/${r.id}`, amount: worth.get(r.id), due: r.next_due ? when(r.next_due) : undefined }; });
   const all = counts.ok ? Object.values(counts.value).reduce((a, b) => a + b, 0) : null;
   return <div className="stack">
-    <ModuleBar title="Leads" view="board" meta={all === null ? undefined : `${all.toLocaleString('en-IN')} in total`} actions={<Link className="btn primary" href="/work/leads/new"><Icon name="plus" />New lead</Link>} />
+    <LeadHead view="board" meta={all === null ? undefined : `${all.toLocaleString('en-IN')} in total`} />
     <KanbanBoard stages={s.config.pipeline.stages} settings={s.config.pipeline.stageSettings ?? {}} cards={cards} totals={counts.ok ? counts.value : {}} move={moveLeadAction} addHref="/work/leads/new" />
   </div>;
 }

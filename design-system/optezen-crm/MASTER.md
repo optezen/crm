@@ -52,6 +52,7 @@ Check light and dark, 1440px and 375px wide, keyboard only, and an employee acco
 
 - People are shown with `Avatar` (initials, a blue shade picked from the name).
 - Board (`.kb`): a solid heading per stage, light to dark blue unless the customer chose a colour. Cards never show a phone number or email.
+- Lead list (`LeadHead`, `LeadViewPicker`, `LeadFilterBar`, `LeadsTable`, all under `.zl`): laid out like Zoho CRM. The view name opens the list of views; Create lead and Actions sit on the right. On a computer the filter panel and the table fill the window and scroll on their own. Ticking a filter opens its choices, unticking clears it.
 - Lead (`LeadView`): facts on the left; note, next to-do and history on the right.
 - Bills (`BillsView`): list on the left, the open bill on the right. Under 1180px only one shows at a time.
 - Stock (`StockView`): the three numbers on top are also the filters.

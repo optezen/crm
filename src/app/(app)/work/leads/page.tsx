@@ -6,8 +6,9 @@ import { leadFilterCount, leadListHref, localDay, parseListParams } from '../../
 import { PAGE_SIZE, SOURCE_LABEL, type LeadListParams } from '../../../../lib/crm/types';
 import { LeadsTable } from '../../../../components/crm/LeadsTable';
 import { FilterTools, LeadFilterBar } from '../../../../components/crm/LeadFilterBar';
-import { ModuleBar } from '../../../../components/crm/ModuleBar';
-import { SavedViewsBar, type SavedViewItem } from '../../../../components/crm/SavedViewsBar';
+import { LeadHead } from '../../../../components/crm/LeadHead';
+import { LeadViewPicker } from '../../../../components/crm/LeadViewPicker';
+import type { SavedViewItem } from '../../../../components/crm/SavedViewsBar';
 import { Menu } from '../../../../components/ui/Menu';
 import { Notice } from '../../../../components/ui/Notice';
 
@@ -40,8 +41,8 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   if (rows.some(r => r.nextDue === undefined)) { const t = await ctx.db.from('tasks').select('lead_id, due_date').eq('organization_id', ctx.organizationId).eq('status', 'open').in('lead_id', rows.map(r => r.id)).order('due_date'); const first = new Map<string, string>(); for (const x of t.data ?? []) if (!first.has(x.lead_id)) first.set(x.lead_id, x.due_date); for (const r of rows) r.nextDue = first.get(r.id) ?? null; }
   const qs = (o: Record<string, string | string[] | number | null | undefined>) => leadListHref(params, o);
   const n = leadFilterCount(params), filtered = Boolean(params.q || params.assignee || n);
-  const sum = Object.values(counts.ok ? counts.value : {}).reduce((a, b) => a + b, 0);
-  const sortHref = (k: 'name' | 'updated') => qs({ sort: k, dir: params.sort === k && params.dir === 'asc' ? null : params.dir === 'desc' && params.sort === k ? 'asc' : k === 'name' ? 'asc' : null, page: null });
+  /** Clicking the column in use turns it round; another column starts with the order people expect (A to Z, soonest, newest). */
+  const sortHref = (k: 'name' | 'due' | 'created' | 'updated') => { const asc = (params.sort ?? 'created') === k ? params.dir !== 'asc' : k === 'name' || k === 'due'; return qs({ sort: k === 'created' ? null : k, dir: asc ? 'asc' : null, page: null }); };
   const exportHref = `/work/leads/export${qs({ page: null }).slice('/work/leads'.length)}`;
   const sorted = SORTS.find(([, k, d]) => (params.sort ?? 'created') === (k ?? 'created') && (params.dir ?? 'desc') === (d ?? 'desc')) ?? SORTS[0]!;
   // saved views: each is one filter on its own, the same as ticking it in the panel
@@ -49,28 +50,16 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   const only = (k: keyof LeadListParams, v: string) => params[k] === v && n + (params.assignee ? 1 : 0) === 1;
   const views: [string, Record<string, string>, boolean][] = [['My leads', { assignee: 'me' }, only('assignee', 'me')], ...(manager ? [['Nobody yet', { assignee: 'unassigned' }, only('assignee', 'unassigned')] as [string, Record<string, string>, boolean]] : []),
     ['Late to-dos', { todo: 'late' }, only('todo', 'late')], ['To-do today', { todo: 'today' }, only('todo', 'today')], ['Never called', { calls: 'never' }, only('calls', 'never')], ['Became a deal', { converted: 'yes' }, only('converted', 'yes')]];
-  return <div className="stack">
-    <ModuleBar title="Leads" meta={`${total.toLocaleString('en-IN')} ${filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}`} view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link>{manager && <a className="btn" href={exportHref}>Export</a>}<Link className="btn primary" href="/work/leads/new">New lead</Link></>} />
-
-    <SavedViewsBar
-      module="leads"
-      basePath="/work/leads"
-      presets={[
-        { label: `All leads${counts.ok ? ` (${sum.toLocaleString('en-IN')})` : ''}`, href: qs(clear), active: !filtered },
-        ...views.map(([l, v, cur]) => ({ label: l, href: qs({ ...clear, ...v }), active: cur && !params.q })),
-      ]}
-      customViews={customViews}
-      currentQuery={qs({ page: null }).slice('/work/leads'.length).replace(/^\?/, '')}
-      currentUserId={ctx.userId}
-      manager={manager}
-    />
+  return <div className="stack zl">
+    <LeadHead view="list" exportHref={manager ? exportHref : undefined} picker={<LeadViewPicker
+      presets={[{ label: 'All leads', href: qs(clear), active: !filtered }, ...views.map(([l, v, cur]) => ({ label: l, href: qs({ ...clear, ...v }), active: cur && !params.q }))]}
+      customViews={customViews} currentQuery={qs({ page: null }).slice('/work/leads'.length).replace(/^\?/, '')} currentUserId={ctx.userId} manager={manager} />} />
 
     <LeadFilterBar params={params} members={members} currentUserId={ctx.userId} timeZone={ctx.timeZone ?? 'UTC'} stages={[...ctx.stages]} counts={counts.ok ? counts.value : null}>
-      <LeadsTable lead={<FilterTools />} range={`${((page - 1) * PAGE_SIZE + 1).toLocaleString('en-IN')} to ${Math.min(page * PAGE_SIZE, total).toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}`}
+      <LeadsTable lead={<FilterTools />} total={total} range={`${((page - 1) * PAGE_SIZE + 1).toLocaleString('en-IN')} to ${Math.min(page * PAGE_SIZE, total).toLocaleString('en-IN')}`} prev={page > 1 ? qs({ page: page - 1 }) : undefined} next={page < pageCount ? qs({ page: page + 1 }) : undefined}
         tools={<Menu buttonClass="btn quiet sm" summary={<span>Sort<span className="lt-sortname">: {sorted[0]}</span></span>}>{SORTS.map(([l, k, d]) => <Link key={l} href={qs({ sort: k, dir: d, page: null })} aria-current={l === sorted[0] ? 'true' : undefined}>{l}</Link>)}</Menu>}
-        empty={<div className="empty-state"><strong>{filtered ? 'No leads match these filters' : 'No leads yet'}</strong><p>{filtered ? 'Change the search or clear the filters.' : 'Add your first lead, or import a spreadsheet.'}</p>{filtered ? <Link className="btn" href="/work/leads">Clear filters</Link> : <Link className="btn primary" href="/work/leads/new">New lead</Link>}</div>}
-        footer={pageCount > 1 ? <nav className="row" aria-label="Pages" style={{ gap: 6 }}><span>Page {page} of {pageCount}</span><Link className="btn sm" aria-disabled={page <= 1} href={qs({ page: Math.max(1, page - 1) })}>Previous</Link><Link className="btn sm" aria-disabled={page >= pageCount} href={qs({ page: Math.min(pageCount, page + 1) })}>Next</Link></nav> : null}
-        sort={{ by: params.sort ?? 'created', dir: params.dir ?? 'desc', name: sortHref('name'), updated: sortHref('updated') }} stages={[...ctx.stages]} manager={manager} owners={members.map(m => ({ id: m.userId, label: label(m) }))}
+        empty={<div className="empty-state"><strong>{filtered ? 'No leads match these filters' : 'No leads yet'}</strong><p>{filtered ? 'Change the search or clear the filters.' : 'Add your first lead, or import a spreadsheet.'}</p>{filtered ? <Link className="btn" href="/work/leads">Clear filters</Link> : <Link className="btn primary" href="/work/leads/new">Create lead</Link>}</div>}
+        sort={{ by: params.sort ?? 'created', dir: params.dir ?? 'desc', href: { name: sortHref('name'), due: sortHref('due'), created: sortHref('created'), updated: sortHref('updated') } }} stages={[...ctx.stages]} manager={manager} owners={members.map(m => ({ id: m.userId, label: label(m) }))}
         rows={rows.map(r => ({ id: r.id, name: r.fullName, summary: r.summary, phone: r.phone, email: r.email, hidden: r.contactHidden, stage: r.stage, source: SOURCE_LABEL[r.source], owner: who(r.assignedTo), ago: ago(r.updatedAt), tasks: r.openTasks, due: chip(r.nextDue),
           tags: r.tags, calls: r.callAttempts, lastCall: r.lastCalledAt ? stamp(r.lastCalledAt) : null, campaign: r.utm?.campaign, ad: r.utm?.content, created: short(localDay(new Date(r.createdAt), ctx.timeZone)) }))} />
     </LeadFilterBar>

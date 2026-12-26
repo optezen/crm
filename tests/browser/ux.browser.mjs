@@ -184,6 +184,20 @@ test('[browser][fixture data] lead list: filter panel beside the table, ticking 
   const b = await p2.getByRole('checkbox', { name: /^New/ }).locator('xpath=..').boundingBox(); assert.ok(b.height >= 44, 'filter rows are big enough to tap'); await m.close();
 });
 
+test('[browser][fixture data] lead list: view menu, columns menu and filter search work, unticking a filter removes it, header and footer stay while rows scroll', async () => {
+  const { page, close } = await open('/ux-fixtures/leads', { width: 1280, height: 800 }); const panel = page.locator('#lead-filters');
+  try {
+    const pick = page.locator('.zl-pick'); assert.equal((await pick.innerText()).trim(), 'New this week', 'the header names the view in use');
+    await pick.click(); assert.ok(await page.getByRole('link', { name: 'Hot leads', exact: true }).isVisible()); assert.deepEqual(await axe(page), []); await page.keyboard.press('Escape');
+    await page.locator('.lt-bar summary', { hasText: 'Columns' }).click(); const last = page.getByRole('checkbox', { name: 'Last changed' }); await last.click({ timeout: 3000 }); assert.ok(await last.isChecked(), 'the last column can be reached'); await page.keyboard.press('Escape');
+    await panel.getByLabel('Find a filter').fill('tag'); assert.ok(await panel.locator('summary', { hasText: /^Tag$/ }).isVisible()); assert.ok(!(await panel.locator('summary', { hasText: 'Stage' }).isVisible())); await panel.getByLabel('Find a filter').fill('');
+    await page.locator('.lt-table tbody').evaluate(b => { const row = b.rows[0]; for (let i = 0; i < 60; i++) b.append(row.cloneNode(true)); }); await page.locator('.table-wrap').first().evaluate(e => { e.scrollTop = 900; });
+    const box = async l => { const b = await l.boundingBox(); return [b.y, b.y + b.height]; }; const [wrapTop] = await box(page.locator('.table-wrap').first()), [headTop] = await box(page.locator('.lt-table thead th').nth(1)), [, footEnd] = await box(page.locator('.lt-foot').first());
+    assert.ok(Math.abs(headTop - wrapTop) < 2, 'headings stay on top'); assert.ok(footEnd <= 800, 'the footer stays on screen');
+    const request = page.waitForRequest(q => new URL(q.url()).pathname === '/work/leads'); await panel.locator('summary', { hasText: 'Stage' }).click(); assert.equal(new URL((await request).url()).searchParams.has('stage'), false, 'unticking Stage removes the filter');
+  } finally { await close(); }
+});
+
 test('[browser] first dashboard asks only for the business description', async () => {
   for (const width of [360, 1280]) {
     const { page, close } = await open('/ux-fixtures/business-prompt', { width, height: 740 });

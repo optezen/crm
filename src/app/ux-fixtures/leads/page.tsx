@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { Frame } from '../fixture';
-import { ModuleBar } from '../../../components/crm/ModuleBar';
+import { LeadHead } from '../../../components/crm/LeadHead';
+import { LeadViewPicker } from '../../../components/crm/LeadViewPicker';
 import { LeadsTable } from '../../../components/crm/LeadsTable';
 import { FilterTools, LeadFilterBar } from '../../../components/crm/LeadFilterBar';
 import { parseListParams } from '../../../lib/crm/validate';
@@ -14,11 +15,11 @@ export default function Page() {
     { id: 'a3', name: 'Chitra Menon', summary: 'Asked for pricing', phone: null, email: 'chitra@example.com', hidden: false, stage: 'New', source: 'Walk-in', owner: 'Unassigned', ago: '4d ago', tasks: 0, due: null },
   ];
   return <Frame>
-    <div className="stack lt-page">
-      <ModuleBar title="Leads" meta="3 records" view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link><Link className="btn primary" href="/work/leads/new">Create Lead</Link></>} />
-      <nav className="tabs" aria-label="Filter by stage"><Link href="/ux-fixtures/leads" aria-current="page">All<span>3</span></Link><Link href="/ux-fixtures/leads">New<span>2</span></Link><Link href="/ux-fixtures/leads">Qualified<span>1</span></Link></nav>
+    <div className="stack zl">
+      <LeadHead view="list" exportHref="/work/leads/export" picker={<LeadViewPicker currentUserId="u1" manager currentQuery="stage=New" presets={[{ label: 'All leads', href: '/ux-fixtures/leads', active: false }, { label: 'My leads', href: '/ux-fixtures/leads?assignee=me', active: false }]}
+        customViews={[{ id: 'v1', name: 'New this week', query_string: 'stage=New', is_shared: false, created_by: 'u1' }, { id: 'v2', name: 'Hot leads', query_string: 'tag=Hot', is_shared: true, created_by: 'u2' }]} />} />
       <LeadFilterBar params={parseListParams({ stage: 'New' }, ['New', 'Qualified', 'Won'])} members={[{ userId: 'u2', email: 'priya@example.com' }]} currentUserId="u1" timeZone="UTC" stages={['New', 'Qualified', 'Won']} counts={{ New: 2, Qualified: 1, Won: 0 }}>
-        <LeadsTable lead={<FilterTools />} range="1 to 3 of 3" rows={rows} stages={['New', 'Qualified', 'Won']} owners={[{ id: '1', label: 'Me' }]} manager sort={{ by: 'created', dir: 'desc', name: '/ux-fixtures/leads', updated: '/ux-fixtures/leads' }} />
+        <LeadsTable lead={<FilterTools />} total={3} range="1 to 3" rows={rows} stages={['New', 'Qualified', 'Won']} owners={[{ id: '1', label: 'Me' }]} manager sort={{ by: 'created', dir: 'desc', href: { name: '/ux-fixtures/leads', due: '/ux-fixtures/leads', created: '/ux-fixtures/leads', updated: '/ux-fixtures/leads' } }} />
       </LeadFilterBar>
     </div>
     <div className="stack zrec" style={{ marginTop: 28 }}>

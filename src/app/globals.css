@@ -766,4 +766,4 @@ button.action{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}bu
 .ld-about h3{margin:18px 0 8px;font-size:14.5px}.ld-empty{margin-top:10px}.btn.danger{background:var(--red-soft);border-color:var(--red-line);color:var(--red)}.menu-pop .danger{color:var(--red)}
 /* a business's own lead fields */
 .lfe{margin:10px 0 14px}.lfe>li{border-top:1px solid var(--line);padding:4px 0}.lfe>li[data-off] strong{color:var(--muted);font-weight:500}.lfe .row{flex-wrap:nowrap}.lfe-name{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;min-height:var(--ctl);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.lfe-do{display:flex;flex:none}.lfe-open{padding:8px 0 16px}.lfe-open .chk{display:flex;align-items:center;gap:9px}.lfe-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 0;background:var(--bg)}.lfe-save p{margin:0}
-input[type=file]{max-width:100%}
+.imp-drop{grid-template-columns:minmax(0,auto)}.imp-drop input{width:100%;max-width:max-content;min-width:0}

@@ -1,0 +1,303 @@
+'use client';
+
+import { useState, useTransition, type ReactNode } from 'react';
+import {
+  DEFAULT_LEAD_LAYOUT,
+  LEAD_FIELD_KEYS,
+  LEAD_FIELD_LABELS,
+  LEAD_SECTION_LABELS,
+  normalizeLeadLayout,
+  type LeadFieldKey,
+  type LeadLayoutMode,
+  type LeadPageLayout,
+  type LeadSectionKey,
+} from '../../lib/crm/lead-layout';
+import { saveLeadLayoutAction } from '../../app/(app)/work/leads/layout-actions';
+import { Card } from '../ui/Card';
+import { Dialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
+
+export interface LeadAboutFieldItem {
+  key: LeadFieldKey;
+  node: ReactNode;
+}
+
+export function LeadLayoutShell({
+  initialLayout,
+  sections,
+  aboutFields,
+  aboutEditor,
+}: {
+  initialLayout: LeadPageLayout;
+  sections: Partial<Record<LeadSectionKey, ReactNode>>;
+  aboutFields: LeadAboutFieldItem[];
+  aboutEditor?: ReactNode;
+}) {
+  const [layout, setLayout] = useState<LeadPageLayout>(() => normalizeLeadLayout(initialLayout));
+  const [draft, setDraft] = useState<LeadPageLayout>(() => normalizeLeadLayout(initialLayout));
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [saving, startSave] = useTransition();
+
+  function openEditor() {
+    setDraft(structuredClone(layout));
+    setError(null);
+    setOpen(true);
+  }
+
+  function moveWithin(col: 'left' | 'main', idx: number, dir: -1 | 1) {
+    setDraft((prev) => {
+      const list = [...prev[col]];
+      const target = idx + dir;
+      if (target < 0 || target >= list.length) return prev;
+      [list[idx], list[target]] = [list[target]!, list[idx]!];
+      return { ...prev, [col]: list };
+    });
+  }
+
+  function moveAcross(from: 'left' | 'main', key: LeadSectionKey) {
+    const to = from === 'left' ? 'main' : 'left';
+    setDraft((prev) => ({
+      ...prev,
+      [from]: prev[from].filter((k) => k !== key),
+      [to]: [...prev[to], key],
+    }));
+  }
+
+  function hideSection(from: 'left' | 'main', key: LeadSectionKey) {
+    setDraft((prev) => ({
+      ...prev,
+      [from]: prev[from].filter((k) => k !== key),
+      hidden: prev.hidden.includes(key) ? prev.hidden : [...prev.hidden, key],
+    }));
+  }
+
+  function restoreSection(key: LeadSectionKey) {
+    const targetCol = DEFAULT_LEAD_LAYOUT.left.includes(key) ? 'left' : 'main';
+    setDraft((prev) => ({
+      ...prev,
+      hidden: prev.hidden.filter((k) => k !== key),
+      [targetCol]: [...prev[targetCol], key],
+    }));
+  }
+
+  function toggleField(key: LeadFieldKey) {
+    setDraft((prev) => {
+      const isHidden = prev.hiddenFields.includes(key);
+      return {
+        ...prev,
+        hiddenFields: isHidden
+          ? prev.hiddenFields.filter((f) => f !== key)
+          : [...prev.hiddenFields, key],
+      };
+    });
+  }
+
+  function handleReset() {
+    setDraft(structuredClone(DEFAULT_LEAD_LAYOUT));
+  }
+
+  function handleSave() {
+    setError(null);
+    const clean = normalizeLeadLayout(draft);
+    startSave(async () => {
+      const res = await saveLeadLayoutAction(clean);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setLayout(res.layout);
+      setOpen(false);
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 3000);
+    });
+  }
+
+  const visibleAboutFields = aboutFields.filter((f) => !layout.hiddenFields.includes(f.key));
+
+  const renderSection = (key: LeadSectionKey) => {
+    if (key === 'about') {
+      return (
+        <Card key="about" title="About">
+          {visibleAboutFields.length > 0 ? (
+            <dl className="ld-facts">{visibleAboutFields.map((f) => f.node)}</dl>
+          ) : (
+            <p className="muted">All fields are hidden. Press Customize layout to show them.</p>
+          )}
+          {aboutEditor}
+        </Card>
+      );
+    }
+    const node = sections[key];
+    if (!node) return null;
+    return <div key={key}>{node}</div>;
+  };
+
+  const renderColumnList = (col: 'left' | 'main', title: string) => (
+    <div className="ll-col">
+      <h3>{title}</h3>
+      {draft[col].length === 0 ? (
+        <p className="muted small">No sections in this column.</p>
+      ) : (
+        <ul className="plain ll-list">
+          {draft[col].map((key, idx) => (
+            <li key={key} className="ll-item">
+              <span className="grow">{LEAD_SECTION_LABELS[key]}</span>
+              <span className="ll-btns">
+                <button
+                  type="button"
+                  className="btn quiet sm"
+                  disabled={idx === 0}
+                  onClick={() => moveWithin(col, idx, -1)}
+                  aria-label={`Move ${LEAD_SECTION_LABELS[key]} up`}
+                  title="Move up"
+                >
+                  <Icon name="up" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="btn quiet sm"
+                  disabled={idx === draft[col].length - 1}
+                  onClick={() => moveWithin(col, idx, 1)}
+                  aria-label={`Move ${LEAD_SECTION_LABELS[key]} down`}
+                  title="Move down"
+                >
+                  <Icon name="down" size={15} />
+                </button>
+                {draft.mode !== 'single' && (
+                  <button
+                    type="button"
+                    className="btn quiet sm"
+                    onClick={() => moveAcross(col, key)}
+                    aria-label={`Move ${LEAD_SECTION_LABELS[key]} to the ${col === 'left' ? 'main' : 'left'} column`}
+                    title={col === 'left' ? 'Move to Main column' : 'Move to Left column'}
+                  >
+                    <Icon name={col === 'left' ? 'next' : 'back'} size={15} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn quiet sm"
+                  onClick={() => hideSection(col, key)}
+                  aria-label={`Hide ${LEAD_SECTION_LABELS[key]}`}
+                  title="Hide section"
+                >
+                  Hide
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  const leftNodes = layout.left.map(renderSection).filter(Boolean);
+  const mainNodes = layout.main.map(renderSection).filter(Boolean);
+
+  return (
+    <div className="stack">
+      <div className="row between ll-bar">
+        <span className="muted small">
+          {savedNotice ? 'Layout saved.' : layout.hidden.length > 0 ? `${layout.hidden.length} ${layout.hidden.length === 1 ? 'section' : 'sections'} hidden` : ''}
+        </span>
+        <button type="button" className="btn sm" onClick={openEditor}>
+          <Icon name="settings" size={15} />
+          Customize layout
+        </button>
+      </div>
+
+      {layout.mode === 'single' ? (
+        <div className="stack">
+          {leftNodes}
+          {mainNodes}
+        </div>
+      ) : (
+        <div className={`ld-body${layout.mode === 'balanced' ? ' ld-balanced' : ''}`}>
+          <div className="stack">{leftNodes}</div>
+          <div className="stack">{mainNodes}</div>
+        </div>
+      )}
+
+      <Dialog open={open} onClose={() => { if (!saving) setOpen(false); }} label="Customize lead page">
+        <div className="dlg-head">
+          <h2>Customize lead page</h2>
+          <button type="button" className="btn quiet icon-only" aria-label="Close" disabled={saving} onClick={() => setOpen(false)}>
+            <Icon name="close" />
+          </button>
+        </div>
+
+        <div className="ll-section">
+          <span className="lbl-top">Page columns</span>
+          <div className="row">
+            {([
+              ['classic', 'Side and main'],
+              ['balanced', 'Two equal'],
+              ['single', 'One column'],
+            ] as [LeadLayoutMode, string][]).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                className="btn sm"
+                aria-pressed={draft.mode === m}
+                onClick={() => setDraft((p) => ({ ...p, mode: m }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="ll-cols">
+          {renderColumnList('left', draft.mode === 'single' ? 'Top sections' : 'Left column')}
+          {renderColumnList('main', draft.mode === 'single' ? 'Bottom sections' : 'Main column')}
+        </div>
+
+        {draft.hidden.length > 0 && (
+          <div className="ll-section">
+            <span className="lbl-top">Hidden sections</span>
+            <div className="row">
+              {draft.hidden.map((key) => (
+                <button key={key} type="button" className="btn sm" onClick={() => restoreSection(key)}>
+                  Show {LEAD_SECTION_LABELS[key]}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="ll-section">
+          <span className="lbl-top">Visible fields in About card</span>
+          <div className="ll-fields">
+            {LEAD_FIELD_KEYS.map((fk) => {
+              const checked = !draft.hiddenFields.includes(fk);
+              return (
+                <label key={fk} className="ll-field-chk">
+                  <input type="checkbox" checked={checked} onChange={() => toggleField(fk)} />
+                  <span>{LEAD_FIELD_LABELS[fk]}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        {error && <p className="err" role="alert">{error}</p>}
+
+        <div className="row between">
+          <button type="button" className="btn quiet" disabled={saving} onClick={handleReset}>
+            Reset to default
+          </button>
+          <div className="row">
+            <button type="button" className="btn" disabled={saving} onClick={() => setOpen(false)}>
+              Cancel
+            </button>
+            <button type="button" className="btn primary" disabled={saving} onClick={handleSave}>
+              {saving ? 'Saving…' : 'Save layout'}
+            </button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}

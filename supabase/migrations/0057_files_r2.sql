@@ -1,4 +1,4 @@
--- 0055: Files and photos, stored in Cloudflare R2 (bucket optezen-files). Postgres keeps only the record; the bytes never pass through the database.
+-- 0057: Files and photos, stored in Cloudflare R2 (bucket optezen-files). Postgres keeps only the record; the bytes never pass through the database.
 -- Flow: file_begin_upload (checks membership, type, size, quota) -> the app signs a short-lived PUT URL for object_key -> browser uploads to R2
 --       -> the app confirms the object exists with the declared size -> file_mark_ready. Reads go through RLS, then a short-lived signed GET URL.
 -- Object keys never contain the file name or any customer data. Deleting marks the row; the Cloudflare cron removes the object later (files_purge_*).

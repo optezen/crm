@@ -14,5 +14,5 @@ const stop = () => { try { server.kill(); } catch { /* already gone */ } };
 process.on('exit', stop);
 const base = `http://localhost:${PORT}`;
 for (let i = 0; i < 60; i++) { try { if ((await fetch(base + '/login')).status < 500) break; } catch { /* not up yet */ } await new Promise(r => setTimeout(r, 500)); if (i === 59) { console.error('The app did not start.'); stop(); process.exit(1); } }
-const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', 'tests/browser/ux.browser.mjs', 'tests/browser/automation.browser.mjs', 'tests/browser/blueprint.browser.mjs'], { stdio: 'inherit', env: { ...process.env, BASE_URL: base } });
+const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', 'tests/browser/ux.browser.mjs', 'tests/browser/automation.browser.mjs', 'tests/browser/blueprint.browser.mjs', 'tests/browser/screens.browser.mjs', 'tests/browser/voice.browser.mjs'], { stdio: 'inherit', env: { ...process.env, BASE_URL: base } });
 stop(); process.exit(r.status ?? 1);

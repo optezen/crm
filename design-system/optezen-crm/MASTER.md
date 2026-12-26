@@ -43,7 +43,17 @@ Check light and dark, 1440px and 375px wide, keyboard only, and an employee acco
 
 ## Home and side menu
 
-- The side menu is dark navy in both themes (`.side` redefines the colour tokens) with plain line icons. Everyday screens come first, then "Your CRM", then the customer's own lists, then More.
-- Home is four numbers (`.num-tiles`), then "Contact today", then "Late" (`.work-table`), then everything else. Managers can switch between Everyone and Only me.
+- The side menu is dark navy in both themes (`.side` redefines the colour tokens) with plain line icons. Everyday screens come first, then "Your CRM", "Money and stock", "Set up" (people who can build), the customer's own lists, then More. The Optezen mark is on top with the business in its own box under it. A count on a link means work waiting for this person.
+- Home greets by name, then the ask bar (only when AI is connected), then four numbers (`.num-tiles`), then "Contact today", then "Late" (`.work-table`), then everything else. Managers can switch between Everyone and Only me.
 - On phones each `.work-table` row becomes a small card, so Call and Done are always visible.
 - A number that could not be read says "Not available", never 0.
+
+## Everyday screens
+
+- People are shown with `Avatar` (initials, a blue shade picked from the name).
+- Board (`.kb`): a solid heading per stage, light to dark blue unless the customer chose a colour. Cards never show a phone number or email.
+- Lead (`LeadView`): facts on the left; note, next to-do and history on the right.
+- Bills (`BillsView`): list on the left, the open bill on the right. Under 1180px only one shows at a time.
+- Stock (`StockView`): the three numbers on top are also the filters.
+- Blueprint (`BlueprintStudio`): the whole process as a still picture on top (`.bmap`, laid out by `lib/builder/blueprintMap.ts`), the list of stages and the one being changed below (`.bx`). Stages that share a goal curve around it; otherwise they run in rows that wrap. Every move is drawn with its name, a move that stays in its stage sits in a strip under it, and lost leads sit in one bar that lists where they come from: never leave a move out without saying so. Never scroll it sideways. On a phone there is no picture: the list, then the stage.
+- Voice setup (`.vo`, `src/app/onboarding/VoiceOnboarding.tsx`): navy side shows what AI understood, talking or typing on the right. Always say truthfully where the sound goes.

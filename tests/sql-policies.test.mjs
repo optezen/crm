@@ -258,3 +258,16 @@ test('published configs and audit events are immutable, even for service_role', 
   } finally { await db.exec('reset role'); }
   assert.equal((await db.query('select 1 from public.audit_events where organization_id=$1', [org])).rows.length, 0);
 });
+
+test('a blueprint move that stays in its stage can be saved, turned on and run, with its note, history and a fresh time limit', async () => {
+  const org = await create(A, 'Stay Org'), bp = { states: ['a', 'b'], transitions: [{ id: 'stay', name: 'Still thinking', from: 'a', to: 'a', during: { require_note: true }, after: { create_task: { title: 'Ask again', due_in_days: 2 } } }, { id: 'on', name: 'On', from: 'a', to: 'b' }], slas: [{ state: 'a', hours: 4 }] };
+  const id = (await as(A, 'select public.blueprint_save_draft($1,null,$2,$3,$4,$5::jsonb) id', [org, 'Stay', 'leads', 'stage', JSON.stringify(bp)])).rows[0].id; await as(A, 'select public.blueprint_publish($1,$2,true)', [org, id]);
+  const lead = (await as(A, "select public.crm_create_lead($1, 'Thinker', null, null, 'website', null, 'a', null) id", [org])).rows[0].id, run = (who, input) => as(who, 'select public.blueprint_execute_transition($1,$2,$3,$4,$5::jsonb) r', [org, id, lead, 'stay', JSON.stringify(input)]);
+  await rejects(run(A, {}), '22023'); await rejects(run(B, { note: 'x' }));
+  await run(A, { note: 'Wants a week' }); await run(A, { note: 'Another week' });
+  const { rows: [r] } = await db.query(`select (select stage from public.leads where id=$1) stage, (select count(*)::int from public.lead_activities where lead_id=$1 and kind='stage_changed' and meta->>'from'='a' and meta->>'to'='a' and meta->>'transition_name'='Still thinking') history,
+    (select count(*)::int from public.tasks where lead_id=$1) tasks, (select count(*)::int from public.blueprint_sla_timers where record_id=$1 and status='pending') timers`, [lead]);
+  assert.deepEqual(r, { stage: 'a', history: 2, tasks: 2, timers: 1 });
+  await rejects(as(A, 'select public.blueprint_save_draft($1,null,$2,$3,$4,$5::jsonb)', [org, 'Bad', 'leads', 'stage', JSON.stringify({ states: ['a', 'b'], transitions: [{ id: 'x', name: 'X', from: 'a', to: 'c' }] })]), '22023');
+  await rejects(as(A, 'select public.blueprint_validate($1::jsonb)', [JSON.stringify(bp)]), '42501');
+});

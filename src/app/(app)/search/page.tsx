@@ -6,8 +6,8 @@ import { Card } from '../../../components/ui/Card';
 import { Notice } from '../../../components/ui/Notice';
 import { PageHeader } from '../../../components/ui/PageHeader';
 
-const TYPES: [string, string][] = [['', 'Everything'], ['lead', 'Leads'], ['task', 'To-dos'], ['appointment', 'Appointments'], ['invoice', 'Invoices'], ['record', 'Other records']];
-const ICON: Record<SearchItem['type'], string> = { lead: 'Lead', task: 'To-do', appointment: 'Appointment', invoice: 'Invoice', record: 'Record' };
+const TYPES: [string, string][] = [['', 'Everything'], ['lead', 'Leads'], ['task', 'To-dos'], ['appointment', 'Appointments'], ['invoice', 'Bills'], ['record', 'Other records']];
+const ICON: Record<SearchItem['type'], string> = { lead: 'Lead', task: 'To-do', appointment: 'Appointment', invoice: 'Bill', record: 'Record' };
 /** Search across what you are allowed to see. Results show names, numbers, stages and dates, never phone numbers or email addresses, and a hidden contact detail cannot be used to find a record. */
 export default async function Search({ searchParams }: { searchParams: Promise<{ [k: string]: string | string[] | undefined }> }) {
   const s = await getWorkspaceState(); if (s.status !== 'ready') return null; const sp = await searchParams;
@@ -16,9 +16,9 @@ export default async function Search({ searchParams }: { searchParams: Promise<{
   const href = (o: Record<string, string>) => `/search?${new URLSearchParams({ q, ...(type ? { type } : {}), ...o }).toString()}`;
   return <div className="stack">
     <PageHeader title="Search" />
-    <form method="get" role="search" className="toolbar"><label className="sr-only" htmlFor="sq">Search</label><input id="sq" name="q" type="search" className="input" defaultValue={q} placeholder="Name, task or invoice number" autoFocus={!q} />
+    <form method="get" role="search" className="toolbar"><label className="sr-only" htmlFor="sq">Search</label><input id="sq" name="q" type="search" className="input" defaultValue={q} placeholder="Name, to-do or bill number" autoFocus={!q} />
       <label className="sr-only" htmlFor="st">Type</label><select id="st" name="type" className="input" defaultValue={type}>{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button className="btn primary">Search</button></form>
-    {!res && <p className="muted">Enter at least two characters. Results include leads, to-dos, appointments, invoices and records you can see.</p>}
+    {!res && <p className="muted">Enter at least two characters. Results include leads, to-dos, appointments, bills and records you can see.</p>}
     {res && !res.ok && <Notice title="Search could not run">{res.error}</Notice>}
     {res?.ok && <Card title={res.value.items.length === 0 ? '' : `Results${page > 1 ? ` (page ${page})` : ''}`}>
       {res.value.items.length === 0 ? <p className="muted">Nothing found for “{q}”. Check the spelling or try a shorter word.</p>

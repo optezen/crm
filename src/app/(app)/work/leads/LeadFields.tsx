@@ -1,7 +1,7 @@
 import { LEAD_SOURCES, SOURCE_LABEL, type LeadRow, type MemberRow } from '../../../../lib/crm/types';
 import { Field } from '../../../../components/ui/Field';
 
-export function LeadFields({ lead, stages, members, userId, manager }: { lead?: LeadRow; stages?: readonly string[]; members?: MemberRow[]; userId?: string; manager?: boolean }) {
+export function LeadFields({ lead, stage, stages, members, userId, manager }: { lead?: LeadRow; stage?: string; stages?: readonly string[]; members?: MemberRow[]; userId?: string; manager?: boolean }) {
   return <div className="form-grid">
     <Field id="fullName" name="fullName" label="Name" required maxLength={120} defaultValue={lead?.fullName} autoComplete="off" />
     {lead?.contactHidden ? <p className="muted">Phone and email are hidden by your role, so they cannot be edited here. They are kept as they are.</p> : <>
@@ -10,7 +10,7 @@ export function LeadFields({ lead, stages, members, userId, manager }: { lead?: 
     <div className="field"><label htmlFor="source">Source</label>
       <select id="source" name="source" className="input" defaultValue={lead?.source ?? 'phone'}>{LEAD_SOURCES.map(s => <option key={s} value={s}>{SOURCE_LABEL[s]}</option>)}</select></div>
     {stages && <div className="field"><label htmlFor="stage">Stage</label>
-      <select id="stage" name="stage" className="input" defaultValue={stages[0]}>{stages.map(s => <option key={s}>{s}</option>)}</select></div>}
+      <select id="stage" name="stage" className="input" defaultValue={stage && stages.includes(stage) ? stage : stages[0]}>{stages.map(s => <option key={s}>{s}</option>)}</select></div>}
     {members && <div className="field"><label htmlFor="assignedTo">Assigned to</label>
       <select id="assignedTo" name="assignedTo" className="input" defaultValue="">
         <option value="">Unassigned</option>

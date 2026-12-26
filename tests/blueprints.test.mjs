@@ -9,10 +9,18 @@ test('blueprint validator accepts default lead blueprint and rejects invalid one
   assert.equal(
     validateBlueprint({
       states: ['A', 'B'],
-      transitions: [{ id: 'bad', name: 'Loop', from: 'A', to: 'A' }],
+      transitions: [{ id: 'bad', name: 'Nowhere', from: 'A', to: 'C' }],
     }).ok,
     false,
   );
+});
+
+test('a move can keep the lead in the same stage, but "from any stage" never offers the stage it is already in', () => {
+  const def = { states: ['A', 'B'], transitions: [{ id: 'stay', name: 'Still thinking', from: 'A', to: 'A' }, { id: 'any', name: 'To A', common: true, to: 'A' }] };
+  assert.equal(validateBlueprint(def).ok, true);
+  assert.deepEqual(availableTransitions(def, 'A', 'employee', true).map(t => t.id), ['stay']);
+  assert.deepEqual(availableTransitions(def, 'B', 'employee', true).map(t => t.id), ['any']);
+  const r = simulateTransition(def, { currentState: 'A', transitionId: 'stay', role: 'employee', isOwner: true, fields: {} }); assert.equal(r.ok, true); assert.equal(r.nextState, 'A');
 });
 
 test('availableTransitions respects state, role, owner, and common transitions', () => {

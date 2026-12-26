@@ -51,6 +51,8 @@ export async function getActiveBlueprintForModule(
     .eq('organization_id', orgId)
     .eq('module_key', moduleKey)
     .eq('enabled', true)
+    .order('updated_at', { ascending: false })
+    .limit(1)
     .maybeSingle();
   if (!bp || bp.published_version == null) return null;
 

@@ -3,7 +3,10 @@ import { supabaseServer } from '../../../../lib/supabase/server';
 import { NextResponse } from 'next/server';
 import type { BlueprintDefinition, BlueprintTransition } from '../../../../lib/blueprints/types';
 import type { AutomationDefinition } from '../../../../lib/automation/types';
+import type { OperationsConfig } from '../../../../lib/workspace/types';
+import { validateOperations } from '../../../../lib/workspace/schema';
 import { validateAutomation } from '../../../../lib/automation/validate';
+import { extractLocally } from '../../../../lib/onboarding/live-extract';
 
 export const maxDuration = 30;
 
@@ -17,6 +20,10 @@ export interface AiWorkspacePlan {
   businessName: string;
   summary: string;
   pipelineStages: string[];
+  leadSources?: string[];
+  teamNotes?: string[];
+  paymentSummary?: string;
+  operations?: OperationsConfig;
   customModules: {
     key: string;
     label: string;
@@ -106,12 +113,41 @@ function defaultAutomations(businessName: string, connectedStage: string): AiWor
   ];
 }
 
+function buildOperations(hints: { appointments: boolean; billing: boolean; inventory: boolean }): OperationsConfig | undefined {
+  const raw: OperationsConfig = {};
+  if (hints.appointments) {
+    raw.appointments = { enabled: true, timezone: 'Asia/Kolkata', enforce_working_hours: false };
+  }
+  if (hints.billing) {
+    raw.billing = {
+      enabled: true,
+      currency: 'INR',
+      invoice_prefix: 'INV',
+      default_due_days: 7,
+      taxes: [{ key: 'gst', name: 'GST', rate: '18' }],
+    };
+  }
+  if (hints.inventory) {
+    raw.inventory = { enabled: true, allow_negative_stock: false };
+  }
+  if (Object.keys(raw).length === 0) return undefined;
+  const checked = validateOperations(raw);
+  return checked.ok ? checked.value : undefined;
+}
+
 function fallbackPlan(businessName: string, paragraph: string): AiWorkspacePlan {
   const lower = paragraph.toLowerCase();
   const matches = (term: string) => lower.includes(term);
+  const local = extractLocally(paragraph);
+  const resolvedName = businessName || local.businessName || 'My Business';
   const preset = plans.find(plan => plan.terms.some(matches)) ?? plans[plans.length - 1]!;
-  const pipelineStages = callTerms.some(matches) ? callStages : preset.stages;
+  const pipelineStages = callTerms.some(matches)
+    ? callStages
+    : local.stages.length >= 3
+      ? [...local.stages, ...(local.stages.some((s) => s.toLowerCase() === 'lost') ? [] : ['Lost'])]
+      : preset.stages;
   const customModules = preset.modules as AiWorkspacePlan['customModules'];
+  const operations = buildOperations(local.operationsHints);
 
   const transitions: BlueprintTransition[] = [];
   for (let i = 0; i < pipelineStages.length - 1; i++) {
@@ -145,19 +181,23 @@ function fallbackPlan(businessName: string, paragraph: string): AiWorkspacePlan 
     pipelineStages.find((s) => ['connected', 'contacted', 'qualified'].includes(s.toLowerCase())) ?? pipelineStages[1] ?? 'Contacted';
 
   return {
-    businessName,
-    summary: `Complete AI-architected CRM for ${businessName}: ${pipelineStages.length} pipeline stages, ${customModules.length} custom module(s), a live Process Blueprint with SLA alerts, and 3 pre-built automated workflows.`,
+    businessName: resolvedName,
+    summary: `We set up ${pipelineStages.length} stages${customModules.length ? `, ${customModules.length} ${customModules.length === 1 ? 'list' : 'lists'} of your own` : ''} and automatic follow-ups for ${resolvedName}. Check them below and change anything you like.`,
     pipelineStages,
+    leadSources: local.leadSources,
+    teamNotes: local.teamAssignment,
+    paymentSummary: local.billingPayment ?? undefined,
+    operations,
     customModules,
     blueprint: {
       states: pipelineStages,
       transitions,
       slas: [
-        { state: pipelineStages[0], hours: 4, escalate_role: 'manager', message: `New lead untouched for 4 hours at ${businessName}` },
+        { state: pipelineStages[0], hours: 4, escalate_role: 'manager', message: `New lead untouched for 4 hours at ${resolvedName}` },
         { state: connectedStage, hours: 48, escalate_role: 'manager', message: `Lead stuck in ${connectedStage} for 48 hours` },
       ],
     },
-    automations: defaultAutomations(businessName, connectedStage),
+    automations: defaultAutomations(resolvedName, connectedStage),
     recommendedDashboards: [
       { name: 'Sales & Calling Overview', metrics: ['Leads by Stage', 'Leads by Source', 'Open Follow-ups by Rep'] },
       { name: 'Conversion & Revenue', metrics: ['Won vs Lost Funnel', 'Pipeline Stage Velocity'] },
@@ -173,12 +213,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
 
-  const businessName = (body.businessName ?? '').trim().slice(0, 80);
   const paragraph = (body.paragraph ?? '').trim();
+  const localHint = extractLocally(paragraph);
+  const businessName = ((body.businessName ?? '').trim() || localHint.businessName || 'My Business').slice(0, 80);
   const wordCount = paragraph.split(/\s+/).filter(Boolean).length;
 
-  if (!businessName) return NextResponse.json({ error: 'Please enter your business or organization name.' }, { status: 400 });
-  if (wordCount < 10) return NextResponse.json({ error: 'Please write at least 10 words describing your business so AI can design your CRM.' }, { status: 400 });
+  if (wordCount < 5) return NextResponse.json({ error: 'Tell us a little more (at least 5 words) so AI can build your CRM.' }, { status: 400 });
   if (wordCount > 750) return NextResponse.json({ error: 'Please keep your business description within 700 words.' }, { status: 400 });
 
   const geminiKey = process.env.GEMINI_API_KEY;
@@ -190,10 +230,12 @@ export async function POST(request: Request) {
     if (!gate?.allowed || !gate.id) return NextResponse.json({ error: 'AI setup is unavailable. Try again later.' }, { status: 429 });
     let input = 0, output = 0, succeeded = false;
     try {
-      const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
       const systemPrompt =
-        'You are the Optezen CRM Enterprise Architect. Read the business description and design a complete CRM configuration BEFORE they start using it. Return ONLY valid JSON matching this schema: ' +
-        '{"summary": string, "pipelineStages": string[] (5 to 8 stages, first is entry like New or New Inquiry, last is Lost; include Call Attempt 1/2/3 & Connected if they do outbound sales/calling), ' +
+        'You are the Optezen CRM Enterprise Architect. Read the business description (which may be in English, Hindi, or Hinglish) and design a complete CRM configuration BEFORE they start using it. Return ONLY valid JSON matching this schema: ' +
+        '{"businessName": string (extracted or cleaned business name), "summary": string, "pipelineStages": string[] (4 to 8 stages, first is entry like New enquiry, last is Lost; include Call Attempt 1/2/3 & Connected if they do outbound sales/calling), ' +
+        '"leadSources": string[], "teamNotes": string[], "paymentSummary": string, ' +
+        '"operations": {"appointments": boolean, "billing": boolean, "inventory": boolean} (set true for each module the business needs), ' +
         '"customModules": [{"key": string, "label": string, "fields": [{"key": string, "label": string, "kind": "text"|"number"|"date"|"choice"|"phone"|"email"|"currency"|"yes_no", "options"?: string[], "required"?: boolean}]}] (1 to 3 modules), ' +
         '"blueprint": {"states": string[], "transitions": [{"id": string, "name": string, "from"?: string, "to": string, "common"?: boolean, "before"?: {"roles": ("owner"|"admin"|"manager"|"employee")[]}, "during"?: {"mandatory_fields"?: string[], "require_note"?: boolean, "checklist"?: string[], "message"?: string}, "after"?: {"create_task"?: {"title": string, "due_in_days": number}}}], "slas": [{"state": string, "hours": number, "escalate_role": "manager", "message": string}]}, ' +
         '"automations": [{"name": string, "description": string, "definition": {"trigger": {"event": "lead.created"|"lead.assigned"|"blueprint.transitioned"|"task.completed"}, "match"?: {"op": "and"|"or", "conditions": [{"field": "lead.stage"|"lead.source", "op": "eq"|"neq", "value": string}]}, "actions": [{"type": "assign_round_robin", "roles": ["employee","manager"], "only_if_unassigned": true} | {"type": "wait", "minutes": number} | {"type": "create_task", "title": string, "due_in_days": number, "owner": "lead_assignee"} | {"type": "notify", "recipient": "lead_assignee", "title": string, "body": string} | {"type": "request_integration", "channel": "whatsapp"|"email"|"sms", "to": "lead_contact", "message": string}]}}] (2 to 4 real executable workflows including at least one blueprint.transitioned delayed workflow with a wait step), ' +
@@ -206,7 +248,7 @@ export async function POST(request: Request) {
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: `Business Name: ${businessName}\n\nBusiness Description:\n${paragraph}` }] }],
+            contents: [{ role: 'user', parts: [{ text: `Business Name Hint: ${businessName}\n\nBusiness Description:\n${paragraph}` }] }],
             generationConfig: { responseMimeType: 'application/json', temperature: 0.25 },
           }),
         },
@@ -219,6 +261,10 @@ export async function POST(request: Request) {
         const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
         const parsed = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, '').trim());
         const fb = fallbackPlan(businessName, paragraph);
+        const finalName =
+          typeof parsed.businessName === 'string' && parsed.businessName.trim().length >= 2
+            ? parsed.businessName.trim().slice(0, 80)
+            : fb.businessName;
 
         const stages: string[] =
           Array.isArray(parsed.pipelineStages) && parsed.pipelineStages.length >= 2
@@ -283,12 +329,29 @@ export async function POST(request: Request) {
         }
         const connectedStage =
           stages.find((s) => ['connected', 'contacted', 'qualified'].includes(s.toLowerCase())) ?? stages[1] ?? stages[0];
-        const automations = validAutomations.length > 0 ? validAutomations : defaultAutomations(businessName, connectedStage);
+        const automations = validAutomations.length > 0 ? validAutomations : defaultAutomations(finalName, connectedStage);
+
+        const rawOps = parsed.operations as Record<string, unknown> | undefined;
+        const operations = buildOperations({
+          appointments: Boolean(rawOps?.appointments) || localHint.operationsHints.appointments,
+          billing: Boolean(rawOps?.billing) || localHint.operationsHints.billing,
+          inventory: Boolean(rawOps?.inventory) || localHint.operationsHints.inventory,
+        });
 
         const plan: AiWorkspacePlan = {
-          businessName,
+          businessName: finalName,
           summary: String(parsed.summary || fb.summary),
           pipelineStages: stages,
+          leadSources: Array.isArray(parsed.leadSources) && parsed.leadSources.length > 0
+            ? parsed.leadSources.map(String).slice(0, 8)
+            : fb.leadSources,
+          teamNotes: Array.isArray(parsed.teamNotes) && parsed.teamNotes.length > 0
+            ? parsed.teamNotes.map(String).slice(0, 6)
+            : fb.teamNotes,
+          paymentSummary: typeof parsed.paymentSummary === 'string' && parsed.paymentSummary.trim()
+            ? parsed.paymentSummary.trim().slice(0, 120)
+            : fb.paymentSummary,
+          operations,
           customModules,
           blueprint: {
             states: bpStates,

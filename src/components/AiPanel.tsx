@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { applyProposalAction, deleteConversationAction, listConversationsAction, loadConversationAction, type ConversationRow, type ProposalView, type StoredMessage } from '../app/(app)/assistant/actions';
 import { Icon } from './ui/Icon';
+import { ASK_EVENT } from './ux/AskBar';
 import { PlanCard } from './PlanCard';
 import { useVoice, voiceSupported } from './useVoice';
 import { emptyTurn, readTurn, type UiTurn } from '../lib/ai/clientStream';
@@ -57,7 +58,55 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const end = useRef<HTMLDivElement>(null); const box = useRef<HTMLTextAreaElement>(null);
   const [live, setLive] = useState<UiTurn | null>(null); const abortRef = useRef<AbortController | null>(null); const reqRef = useRef<string>('');
   const mic = useVoice(t => { setText(cur => (cur.trim() ? `${cur.trim()} ${t}` : t)); setTimeout(() => box.current?.focus(), 0); });
-  const canVoice = voice && typeof window !== 'undefined' && voiceSupported();
+  const [browserListening, setBrowserListening] = useState(false);
+  const [browserVoiceErr, setBrowserVoiceErr] = useState<string | null>(null);
+  const speechRef = useRef<{ stop(): void } | null>(null);
+  const hasBrowserSpeech = typeof window !== 'undefined' && Boolean(
+    (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ||
+    (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).webkitSpeechRecognition,
+  );
+  const canServerVoice = voice && typeof window !== 'undefined' && voiceSupported();
+  const canVoice = canServerVoice || hasBrowserSpeech;
+
+  function toggleBrowserSpeech() {
+    if (browserListening) {
+      try { speechRef.current?.stop(); } catch { /* ignore */ }
+      speechRef.current = null;
+      setBrowserListening(false);
+      return;
+    }
+    setBrowserVoiceErr(null);
+    const w = window as unknown as {
+      SpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; lang: string; onresult: ((ev: { resultIndex: number; results: { length: number; [i: number]: { isFinal: boolean; [j: number]: { transcript: string } } } }) => void) | null; onerror: ((ev: { error: string }) => void) | null; onend: (() => void) | null; start(): void; stop(): void };
+      webkitSpeechRecognition?: new () => { continuous: boolean; interimResults: boolean; lang: string; onresult: ((ev: { resultIndex: number; results: { length: number; [i: number]: { isFinal: boolean; [j: number]: { transcript: string } } } }) => void) | null; onerror: ((ev: { error: string }) => void) | null; onend: (() => void) | null; start(): void; stop(): void };
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+    const rec = new Ctor();
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.lang = 'en-IN';
+    rec.onresult = (ev) => {
+      let chunk = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        if (ev.results[i]?.isFinal) chunk += ev.results[i]?.[0]?.transcript ?? '';
+      }
+      if (chunk.trim()) {
+        setText(cur => (cur.trim() ? `${cur.trim()} ${chunk.trim()}` : chunk.trim()));
+      }
+    };
+    rec.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        setBrowserVoiceErr('Microphone permission was blocked. Allow it in your browser or type your request.');
+      }
+      setBrowserListening(false);
+    };
+    rec.onend = () => { setBrowserListening(false); speechRef.current = null; };
+    speechRef.current = rec;
+    setBrowserListening(true);
+    try { rec.start(); } catch { setBrowserListening(false); }
+  }
+  useEffect(() => () => { try { speechRef.current?.stop(); } catch { /* ignore */ } }, []);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, busy]);
   useEffect(() => { if (open) { box.current?.focus(); listConversationsAction().then(setHistory); } }, [open]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === '/') { e.preventDefault(); setOpen(o => !o); } if (e.key === 'Escape') setOpen(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
@@ -77,6 +126,9 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
     } catch (e) { setErr((e as Error).name === 'AbortError' ? { code: 'cancelled', message: 'Cancelled. Nothing was changed.' } : { code: 'network', message: 'Could not reach the server. Check your connection and try again.' }); }
     finally { setBusy(false); setLive(null); abortRef.current = null; }
   }
+  // Another part of the screen can hand over a question (see AskBar). The ref keeps the listener on the latest conversation.
+  const sendRef = useRef(send); useEffect(() => { sendRef.current = send; });
+  useEffect(() => { const h = (e: Event) => { setOpen(true); if (available) void sendRef.current((e as CustomEvent<string>).detail); }; addEventListener(ASK_EVENT, h); return () => removeEventListener(ASK_EVENT, h); }, [available]);
   const newChat = () => { setConvId(null); setMsgs([]); setErr(null); setText(''); };
   const openConv = async (id: string) => { setConvId(id); setErr(null); setMsgs((await loadConversationAction(id)) as Msg[]); };
   const patch = (mi: number, p: ProposalView) => setMsgs(m => m.map((x, i) => (i === mi ? { ...x, proposals: x.proposals.map(y => (y.id === p.id ? p : y)) } : x)));
@@ -84,7 +136,7 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
   const examples = admin ? ['Which leads are unassigned?', 'What tasks are overdue?', 'Create a Vehicles module with Registration Number and Status', 'When a website lead arrives, assign it round-robin and create a call task for tomorrow'] : ['Which leads are assigned to me?', 'What are my pending tasks?', 'List my team'];
 
   return <>
-    <button type="button" className="btn quiet" onClick={() => setOpen(true)} title="Assistant (Ctrl + /)" aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}><Icon name="assistant" /><span className="lbl">Assistant</span></button>
+    <button type="button" className="btn ask" onClick={() => setOpen(true)} title="Assistant (Ctrl + /)" aria-keyshortcuts="Control+/ Meta+/" aria-expanded={open}><Icon name="sparkle" /><span className="lbl">Ask AI</span></button>
     {open && <aside className="ai-panel" role="dialog" aria-label="Assistant">
       <header className="ai-head"><h2>Assistant</h2><button type="button" className="btn quiet icon-only" aria-label="Close assistant" onClick={() => setOpen(false)}><Icon name="close" /></button>
         <div className="row" style={{ flexBasis: '100%', flexWrap: 'nowrap' }}><select className="input" aria-label="Conversation history" value={convId ?? ''} onChange={e => (e.target.value ? openConv(e.target.value) : newChat())}><option value="">New conversation</option>{history.map(h => <option key={h.id} value={h.id}>{(h.title ?? 'Conversation').slice(0, 40)}</option>)}</select>
@@ -105,13 +157,15 @@ export function AiPanel({ available, role, voice = false }: { available: boolean
         <label className="sr-only" htmlFor="ai-input">Message</label>
         {mic.state === 'recording' && <div className="row" role="status" style={{ gap: 8 }}>Recording… {mic.seconds}s of {mic.maxSeconds}s
           <button type="button" className="btn primary" onClick={mic.stop}>Stop and transcribe</button><button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
+        {browserListening && <div className="row" role="status" style={{ gap: 8 }}>Listening… speak in English or Hinglish
+          <button type="button" className="btn primary sm" onClick={toggleBrowserSpeech}>Stop</button></div>}
         {(mic.state === 'requesting' || mic.state === 'transcribing') && <div className="row" role="status" style={{ gap: 8 }}>{mic.state === 'requesting' ? 'Waiting for microphone permission…' : 'Transcribing…'}<button type="button" className="btn" onClick={mic.cancel}>Cancel</button></div>}
-        {mic.error && <p className="err" role="alert">{mic.error} <button type="button" className="btn" onClick={mic.clearError}>Dismiss</button></p>}
+        {(mic.error || browserVoiceErr) && <p className="err" role="alert">{mic.error || browserVoiceErr} <button type="button" className="btn" onClick={() => { mic.clearError(); setBrowserVoiceErr(null); }}>Dismiss</button></p>}
         <textarea id="ai-input" ref={box} className="input" rows={2} maxLength={4000} placeholder={available ? 'Ask a question or describe a change' : 'AI is not configured'} disabled={!available || busy} value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text); } }} />
         <div className="row" style={{ gap: 8 }}>
-          {canVoice && <button type="button" className="btn" aria-label="Speak your request" disabled={!available || busy || mic.state !== 'idle'} onClick={mic.start}><Icon name="mic" size={16} />Speak</button>}
+          {canVoice && <button type="button" className="btn" aria-label={browserListening ? 'Listening… Press to stop' : 'Speak your request'} aria-pressed={browserListening || mic.state === 'recording'} disabled={!available || busy || (canServerVoice && mic.state !== 'idle')} onClick={canServerVoice ? mic.start : toggleBrowserSpeech}><Icon name="mic" size={16} />{browserListening ? 'Listening…' : 'Speak'}</button>}
           {busy ? <button type="button" className="btn" onClick={() => abortRef.current?.abort()}>Cancel</button> : <button className="btn primary" disabled={!available || !text.trim() || mic.state !== 'idle'}>Send</button>}</div>
-        {canVoice && <p className="muted small">Recordings go to the transcription provider and are not saved by Optezen.</p>}
+        {canVoice && <p className="muted small">{canServerVoice ? 'Your recording goes to the transcription provider.' : 'Your browser turns speech into text and may send the sound to its maker.'} Optezen does not save it. Check the text before you send it.</p>}
       </form>
     </aside>}
   </>;

@@ -11,3 +11,11 @@ export function StageStepper({ leadId, stages, current }: { leadId: string; stag
     <button type="button" disabled={pending} aria-current={s === current ? 'step' : undefined} className={i < at ? 'past' : i === at ? 'now' : ''} onClick={() => { if (s !== current) start(async () => { const r = await bulkLeadsAction([leadId], { stage: s }); setErr(r?.error ?? null); }); }}>{i < at && <Icon name="tick" size={14} />}{s}</button></li>)}</ol>
     {err && <p className="err" role="alert">{err}</p>}</div>;
 }
+
+/** One press to the stage that comes next. Absent on the last stage. */
+export function NextStage({ leadId, stages, current }: { leadId: string; stages: string[]; current: string }) {
+  const [pending, start] = useTransition(); const [err, setErr] = useState<string | null>(null);
+  const at = stages.indexOf(current), next = at < 0 ? undefined : stages[at + 1]; if (!next) return null;
+  return <><button type="button" className="btn primary" disabled={pending} onClick={() => start(async () => { const r = await bulkLeadsAction([leadId], { stage: next }); setErr(r?.error ?? null); })}>{pending ? 'Moving' : `Move to ${next}`}<Icon name="next" size={15} /></button>
+    {err && <span className="err" role="alert">{err}</span>}</>;
+}

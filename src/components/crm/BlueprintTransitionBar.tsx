@@ -78,15 +78,41 @@ export function BlueprintTransitionBar({
 
   const blocked = activeTr && (activeTr.during?.mandatory_fields ?? []).some(f => !fields[f]?.trim()) || Boolean(activeTr?.during?.require_note && !note.trim()) || (activeTr?.during?.checklist ?? []).some(x => !checked.includes(x));
   return (
-    <section className="bp-bar" aria-label="Stage">
-      <div className="bp-now"><small>{blueprintName}</small><strong>{currentState}</strong>{activeSla && <small>Move on within {activeSla.hours} hours</small>}</div>
-      <div className="bp-moves">{transitions.length === 0 ? <span className="muted">You cannot move this lead from here.</span> : <><span className="muted">What happened?</span>
-        {transitions.map(tr => <button key={tr.id} type="button" className={`btn${tr.common ? '' : ' primary'}`} aria-haspopup="dialog" onClick={() => openTransition(tr)} title={`Moves to ${tr.to}`}>{tr.name}</button>)}</>}</div>
-      {hasPipelineMismatch && <p className="notice" role="status">One step leads to a stage that your pipeline does not have. Fix the pipeline or the blueprint to use it.</p>}
+    <section className="bp-bar" aria-label="Blueprint state and transitions">
+      <div className="bp-row">
+        <span className="bp-lbl">Current state</span>
+        <div className="bp-val">
+          <strong>{currentState}</strong>
+          <span className="badge">{blueprintName}</span>
+          {activeSla && <span className="badge warn">Move within {activeSla.hours} {activeSla.hours === 1 ? 'hour' : 'hours'}</span>}
+        </div>
+      </div>
+      <div className="bp-row">
+        <span className="bp-lbl">Transitions</span>
+        <div className="bp-moves">
+          {transitions.length === 0 ? (
+            <span className="muted">No transitions available from {currentState} for your role.</span>
+          ) : (
+            transitions.map(tr => (
+              <button
+                key={tr.id}
+                type="button"
+                className="btn primary sm"
+                aria-haspopup="dialog"
+                onClick={() => openTransition(tr)}
+                title={tr.to === currentState ? `Stays in ${tr.to}` : `Moves to ${tr.to}`}
+              >
+                {tr.name}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+      {hasPipelineMismatch && <p className="notice" role="status">One transition leads to a stage that your pipeline does not have. Fix the pipeline or the blueprint to use it.</p>}
 
       <Dialog open={!!activeTr} onClose={() => { if (!isPending) setActiveTr(null); }} label={activeTr?.name ?? 'Move'}>{activeTr && <>
         <div className="dlg-head"><h2>{activeTr.name}</h2><button type="button" className="btn quiet icon-only" aria-label="Close" disabled={isPending} onClick={() => setActiveTr(null)}><Icon name="close" /></button></div>
-        <p className="bp-path"><span className="badge">{currentState}</span><Icon name="next" size={15} /><span className="badge accent">{activeTr.to}</span></p>
+        {activeTr.to === currentState ? <p className="bp-path">Stays in <span className="badge accent">{activeTr.to}</span></p> : <p className="bp-path"><span className="badge">{currentState}</span><Icon name="next" size={15} /><span className="badge accent">{activeTr.to}</span></p>}
         {activeTr.during?.message && <p className="muted">{activeTr.during.message}</p>}
         {(activeTr.during?.mandatory_fields ?? []).map(f => { const set = (v: string) => setFields(p => ({ ...p, [f]: v })); return <div key={f} className="field">
           <label htmlFor={`bt-${f}`}>{FIELD_WORDS[f] ?? (f[0] ?? '').toUpperCase() + f.slice(1).replaceAll('_', ' ')}</label>
@@ -97,7 +123,7 @@ export function BlueprintTransitionBar({
         <div className="field"><label htmlFor="bt-note">{activeTr.during?.require_note ? 'Note' : 'Note (optional)'}</label><textarea id="bt-note" className="input" rows={2} value={note} onChange={e => setNote(e.target.value)} /></div>
         {activeTr.after?.create_task && <p className="muted small">This also adds a to-do: {activeTr.after.create_task.title}.</p>}
         {error && <p className="err" role="alert">{error}</p>}
-        <div className="row"><button type="button" className="btn primary" disabled={isPending || blocked} onClick={submitTransition}>{isPending ? 'Saving' : `Move to ${activeTr.to}`}</button><button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button></div>
+        <div className="row"><button type="button" className="btn primary" disabled={isPending || blocked} onClick={submitTransition}>{isPending ? 'Saving' : activeTr.to === currentState ? `Stay in ${activeTr.to}` : `Move to ${activeTr.to}`}</button><button type="button" className="btn" disabled={isPending} onClick={() => setActiveTr(null)}>Cancel</button></div>
       </>}</Dialog>
     </section>
   );

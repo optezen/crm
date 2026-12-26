@@ -55,7 +55,15 @@ export async function emailAccount(auth: Auth, form: FormData, site?: string): P
   const sent = (message: string): AuthResult => ({ ok: true, message: message + ' Open the latest link in this browser and check spam if needed.' });
   if (mode === 'signup') {
     if (password.length < 8) return failure('Use at least 8 characters for your password.');
-    const { data, error } = await auth.signUp({ email, password, options: { emailRedirectTo: url } });
+    const fullName = String(form.get('fullName') ?? '').trim().slice(0, 80);
+    const { data, error } = await auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: url,
+        ...(fullName ? { data: { full_name: fullName } } : {}),
+      },
+    });
     if (error && !['user_already_exists','email_exists'].includes(error.code ?? '')) return authError(error.code);
     if (data?.session) return { ok: true, destination: next, message: '' };
     return sent('Check your inbox to confirm your email. Already registered? Sign in instead.');

@@ -7,7 +7,7 @@ Flow (bytes never pass through the app):
 4. `GET /api/files/:id` → RLS check, then 302 to a 5-minute signed GET (images inline, everything else as attachment).
 5. `DELETE /api/files/:id` → soft delete; the minute cron (maintenance) removes the R2 object after 1 h, and unconfirmed uploads after 1 day.
 
-Limits (migration 0055): 25 MB per file, 2 GB per workspace, 60 uploads per user per hour; images (no SVG), PDF, CSV, TXT, DOCX, XLSX, audio.
+Limits (migration 0057): 25 MB per file, 2 GB per workspace, 60 uploads per user per hour; images (no SVG), PDF, CSV, TXT, DOCX, XLSX, audio.
 
 Setup (when ready, on the Optezen Cloudflare account):
 - Create bucket `optezen-files` (keep it private, no public URL).

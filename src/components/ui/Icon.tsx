@@ -7,6 +7,7 @@ const PATHS = {
   deal: 'M3 8h18v12H3zM9 8V5h6v3M3 13h18',
   check: 'M9 11l2 2 4-4M5 4h14a1 1 0 011 1v14a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1z',
   tick: 'M5 12l5 5L19 7',
+  loop: 'M20 12a8 8 0 11-2.5-5.8M20 3v5h-5',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
@@ -33,6 +34,10 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6L6 18',
+  sparkle: 'M10 4l1.8 5.2L17 11l-5.2 1.8L10 18l-1.8-5.2L3 11l5.200-1.800zM18 15v5M15.500 17.500h5',
+  eye: 'M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z',
+  eyeoff: 'M4 4l16 16M9.900 5.700A10 10 0 0112 5.500c6.400 0 10 6.500 10 6.500a17 17 0 01-3 3.600M6.200 7.600A17 17 0 002 12s3.600 6.500 10 6.500a10 10 0 004-.800M9.900 9.900a3 3 0 004.200 4.200',
+  forward: 'M5 12h14M13 6l6 6-6 6',
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   up: 'M6 14l6-6 6 6',
@@ -53,6 +58,12 @@ const PATHS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  pause: 'M9 5v14M15 5v14',
+  play: 'M7 4l12 8-12 8z',
+  undo: 'M9 5L4 10l5 5M4 10h10a5 5 0 010 10h-3',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M18 10h.01M8 14h8',
+  volume: 'M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19.500 6a8 8 0 010 12',
+  mute: 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5',
 } as const;
 export type IconName = keyof typeof PATHS;
 

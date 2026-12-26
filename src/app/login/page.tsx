@@ -1,5 +1,6 @@
 import { supabaseConfigured } from '../../lib/supabase/server';
 import { SetupNotice } from '../../components/SetupNotice';
+import { AuthFrame } from '../../components/ux/AuthFrame';
 import { LoginForm } from './LoginForm';
 import { safeNext } from '../../lib/ux/nav';
 import type { Mode } from '../../lib/auth/email';
@@ -11,17 +12,14 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   const sp = await searchParams;
   const next = safeNext(sp.next);
   const mode: Mode = typeof sp.mode === 'string' && Object.hasOwn(titles, sp.mode) ? sp.mode as Mode : 'signin';
-  return <main className="auth"><div className="auth-box">
-    <div className="auth-brand"><span className="mark" aria-hidden="true">O</span>Optezen CRM</div>
-    <section className="auth-card">
+  return <AuthFrame>
       <div><h1>{titles[mode]}</h1>
         {sp.expired === '1' && <p role="alert" className="err">This link expired or was opened in a different browser. Request a new link and open it here.</p>}
         {next?.startsWith('/invite/') ? <p className="muted">Use the email address your invitation was sent to.</p>
-          : mode === 'signup' && <p className="muted">Confirm your email, then describe your business to create your dashboard.</p>}
+          : mode === 'signup' && <p className="muted">Create your account, then tell AI about your business to set up your entire CRM.</p>}
       </div>
       {supabaseConfigured() ? <LoginForm key={mode} mode={mode} next={next} /> : <SetupNotice />}
-    </section>
-  </div></main>;
+  </AuthFrame>;
 }
 
 export const dynamic = 'force-dynamic';

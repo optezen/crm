@@ -4,12 +4,13 @@ import { useRouter } from 'next/navigation';
 import { Card } from '../../../../components/ui/Card';
 import { LocalTime } from '../../../../components/ui/LocalTime';
 import { CopyButton } from '../../../../components/ui/CopyButton';
+import { WebsiteKey } from '../../../../components/studio/ConnectWebsite';
 import { PaymentsConnection } from '../../../../components/studio/PaymentsConnection';
 import { activatePaymentsAction, createPaymentsConnectionAction, savePaymentsSecretAction } from './payments-actions';
 import { CRM_TARGETS, PROVIDER_INFO, STATUS_LABEL, TARGET_LABEL, type ConnectionRow, type CrmTarget } from '../../../../lib/integrations/types';
 import { META_PERMISSIONS } from '../../../../lib/integrations/env';
 import type { HubData } from '../../../../lib/integrations/service';
-import { createFormConnectionAction, disconnectAction, loadObservedFieldsAction, rotateSecretAction, saveMappingsAction, saveWhatsAppAction, setAllowQueryKeyAction, setHostedFormAction, selectMetaPageAction, setRateLimitAction, type HubResult } from './actions';
+import { createFormConnectionAction, disconnectAction, loadObservedFieldsAction, rotateSecretAction, saveMappingsAction, saveWhatsAppAction, setAllowQueryKeyAction, setHostedFormAction, selectMetaPageAction, setRateLimitAction, testFormAction, type HubResult } from './actions';
 
 type Msg = { ok: boolean; text: string } | undefined;
 const badge = (s: ConnectionRow['status'] | 'not_connected') => `badge ${s === 'connected' ? '' : s === 'error' || s === 'expired' ? 'late' : 'done'}`;
@@ -24,25 +25,6 @@ const Health = ({ c, counts }: { c: ConnectionRow; counts?: { received: number; 
   {c.lastError && <div className="err">Last problem: {c.lastError}</div>}</div>;
 const Contract = ({ id, extra }: { id: 'google_ads' | 'telephony'; extra: string }) => <Card title={PROVIDER_INFO[id].label} description={PROVIDER_INFO[id].blurb}>
   <div className="stack"><span className="badge done">Not connected</span><p className="muted">{extra} There is nothing to connect yet: no setup is offered here until a real adapter exists. The adapter contract is documented in docs/INTEGRATIONS.md.</p></div></Card>;
-
-function Snippets({ url, secret, urlKeyAllowed }: { url: string; secret?: string; urlKeyAllowed: boolean }) {
-  const k = secret ?? '<YOUR_SECRET>';
-  return <div className="stack" style={{ gap: 8 }}>
-    {urlKeyAllowed && <p role="alert" className="err"><strong>URL credentials are enabled.</strong> The secret can appear in server logs and browser history. Use it only for tools that cannot send headers, keep the URL private and rotate the secret regularly.</p>}
-    <details><summary>WordPress (Contact Form 7, WPForms, Gravity Forms, any theme)</summary><ol><li>Add <code>OPTIZEN_FORM_URL</code> (<code>{url}</code>) and <code>OPTIZEN_FORM_SECRET</code> to <code>wp-config.php</code>; the secret never goes in a page or in browser code.</li><li>Post from the server with <code>wp_remote_post</code>, header <code>Authorization: Bearer {k}</code> and an <code>Idempotency-Key</code> per entry. Ready-to-paste code for each form plugin, with retries, is in docs/WEBSITE_FORMS.md.</li><li>Test with the curl example below, then submit the real form once.</li></ol></details>
-    <details><summary>Elementor Pro</summary><ol><li><strong>Recommended:</strong> a small <code>elementor_pro/forms/new_record</code> hook sends the submission from the server with the header credential (code in docs/WEBSITE_FORMS.md). Name your field ids <code>name</code>, <code>email</code>, <code>phone</code>, <code>message</code> to map automatically.</li><li><strong>Webhook action (no code):</strong> it cannot set headers. Enable “Allow the credential in the URL” below, then use <code>{url}?key={k}</code>. {urlKeyAllowed ? 'Currently ENABLED for this connection.' : 'Currently disabled: URL credentials are refused.'}</li></ol></details>
-    <details><summary>Next.js (server action or route handler)</summary><pre style={{ overflow: 'auto' }}>{`// Server-side only: never put the secret in browser code.
-await fetch("${url}", {
-  method: "POST",
-  headers: { "Authorization": "Bearer ${k}", "Content-Type": "application/json", "Idempotency-Key": submissionId },
-  body: JSON.stringify({ name, email, phone, message, utm_source, utm_campaign, page_url }),
-});`}</pre></details>
-    <details><summary>Any server (curl)</summary><pre style={{ overflow: 'auto' }}>{`curl -X POST "${url}" \\
-  -H "Authorization: Bearer ${k}" -H "Content-Type: application/json" -H "Idempotency-Key: order-1001" \\
-  -d '{"name":"Asha Rao","email":"asha@example.com","phone":"+919845012345","message":"Interested","utm_source":"google"}'`}</pre></details>
-    <p className="muted">Send the same <code>Idempotency-Key</code> when retrying so the lead is never created twice. Responses: 201 created, 200 duplicate, 422 rejected (no phone or email), 401 bad credential, 429 rate limited.</p>
-  </div>;
-}
 
 function Mapping({ c, mapped }: { c: ConnectionRow; mapped: { external_field: string; target: string }[] }) {
   const { run, pending, Msg } = useRun();
@@ -83,42 +65,40 @@ function HostedFormPanel({ c, siteUrl, missing }: { c: ConnectionRow; siteUrl: s
   </div>;
 }
 
-function FormConnection({ c, data, siteUrl, hostedMissing, reveal, onReveal }: { c: ConnectionRow; data: HubData; siteUrl: string; hostedMissing: string[]; reveal?: { secret: string }; onReveal: (s: string) => void }) {
+function FormConnection({ c, data, siteUrl, hostedMissing, reveal, onReveal }: { c: ConnectionRow; data: HubData; siteUrl: string; hostedMissing: string[]; reveal?: string; onReveal: (s: string) => void }) {
   const { run, pending, Msg } = useRun(); const url = `${siteUrl}/api/webhooks/forms/${c.publicId}`; const [limit, setLimit] = useState(String(c.config.rate_limit_per_min ?? 60));
-  const events = data.events.filter(e => e.connectionId === c.id).slice(0, 5), errors = data.errors.filter(e => e.connectionId === c.id).slice(0, 3);
-  return <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
-    <div className="row"><strong>{c.name}</strong><Status s={c.status} /></div>
-    <Health c={c} counts={data.counts[c.id]} />
-    {c.status === 'not_connected' ? <p className="muted">Disconnected. Rotate the secret to enable it again.</p> : <>
-      <HostedFormPanel c={c} siteUrl={siteUrl} missing={hostedMissing} />
-      <div className="field"><label htmlFor={`url-${c.id}`}>Webhook URL</label><div className="row"><input id={`url-${c.id}`} className="input" style={{ flex: 1, minWidth: 0 }} readOnly value={url} onFocus={e => e.currentTarget.select()} /><CopyButton value={url} label="webhook URL" /></div></div>
-      {reveal ? <div className="notice" role="status"><strong>Your secret (shown once)</strong><span className="row"><code style={{ wordBreak: 'break-all' }}>{reveal.secret}</code><CopyButton value={reveal.secret} label="secret" /></span><span className="muted">Store it in your site’s settings now. Optezen keeps only a hash and cannot show it again.</span></div> : <p className="muted">The secret was shown when the connection was created. Lost it? Rotate to get a new one (the old one stops working immediately).</p>}
-      {c.status === 'setup_required' && <p className="muted">Status becomes Connected after the first real submission is received.</p>}
-      <Snippets url={url} secret={reveal?.secret} urlKeyAllowed={c.config.allow_query_key === true} />
-      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={c.config.allow_query_key === true} disabled={pending} onChange={e => run(() => setAllowQueryKeyAction(c.id, e.target.checked))} /> Allow the credential in the URL (less secure; only for plugins that cannot send headers)</label>
+  const events = data.events.filter(e => e.connectionId === c.id).slice(0, 5), errors = data.errors.filter(e => e.connectionId === c.id).slice(0, 3), off = c.status === 'not_connected';
+  const newKey = () => { if (off || confirm('Create a new API key? The current one stops working immediately.')) run(() => rotateSecretAction(c.id), r => onReveal(r.secret)); };
+  const label = off ? 'Off' : c.status === 'connected' ? 'Receiving enquiries' : c.status === 'setup_required' ? 'Waiting for the first enquiry' : STATUS_LABEL[c.status];
+  return <section className="web-site stack" aria-label={c.name}>
+    <div className="row"><h3 className="web-name">{c.name}</h3><span className={badge(c.status)}>{label}</span></div>
+    {off ? <div className="row"><p className="muted">Turned off. Create a new key to use it again.</p><button type="button" className="btn" disabled={pending} onClick={newKey}>Create new key</button></div>
+      : <WebsiteKey url={url} apiKey={reveal} busy={pending} onNewKey={newKey} onTest={key => testFormAction(c.id, key)} />}
+    {events.length > 0 && <details><summary>Recent enquiries</summary><ul>{events.map(e => <li key={e.id}><LocalTime iso={e.receivedAt} />, {e.status}{e.leadId && <>, <a href={`/work/leads/${e.leadId}`}>open lead</a></>}{e.lastError && <span className="err">, {e.lastError}</span>}</li>)}</ul></details>}
+    {errors.length > 0 && <details><summary>Problems ({errors.length})</summary><ul>{errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} />, {e.code}: {e.message}</li>)}</ul></details>}
+    {!off && <details><summary>Advanced settings</summary><div className="stack" style={{ marginTop: 12 }}>
+      <Health c={c} counts={data.counts[c.id]} />
       <Mapping key={JSON.stringify(data.mappings[c.id] ?? [])} c={c} mapped={data.mappings[c.id] ?? []} />
-      <div className="inline"><div className="field"><label htmlFor={`rl-${c.id}`}>Rate limit (submissions per minute)</label><input id={`rl-${c.id}`} className="input" type="number" min={1} max={600} value={limit} onChange={e => setLimit(e.target.value)} /></div>
+      <HostedFormPanel c={c} siteUrl={siteUrl} missing={hostedMissing} />
+      <div className="inline"><div className="field"><label htmlFor={`rl-${c.id}`}>Most enquiries accepted per minute</label><input id={`rl-${c.id}`} className="input" type="number" min={1} max={600} value={limit} onChange={e => setLimit(e.target.value)} /></div>
         <button type="button" className="btn" disabled={pending} onClick={() => run(() => setRateLimitAction(c.id, Number(limit)))}>Save</button></div>
-    </>}
-    {events.length > 0 && <details><summary>Recent submissions</summary><ul>{events.map(e => <li key={e.id}><LocalTime iso={e.receivedAt} />, {e.status}{e.leadId && <>, <a href={`/work/leads/${e.leadId}`}>open lead</a></>}{e.lastError && <span className="err">, {e.lastError}</span>}</li>)}</ul></details>}
-    {errors.length > 0 && <details><summary>Errors ({errors.length})</summary><ul>{errors.map(e => <li key={e.id}><LocalTime iso={e.createdAt} />, {e.code}: {e.message}</li>)}</ul></details>}
-    <div className="row">
-      <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Create a new secret? The current one stops working immediately.')) run(() => rotateSecretAction(c.id), r => onReveal(r.secret)); }}>Rotate secret</button>
-      {c.status !== 'not_connected' && <button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Disconnect this form? New submissions will be refused. Existing leads are kept.')) run(() => disconnectAction(c.id)); }}>Disconnect</button>}</div>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={c.config.allow_query_key === true} disabled={pending} onChange={e => run(() => setAllowQueryKeyAction(c.id, e.target.checked))} /> Allow the key in the web address (less secure)</label>
+      <p className="muted small">Only for tools that cannot send a header, used as <code>{url}?key=YOUR_KEY</code>. The key can then appear in server logs.</p>
+      <div className="row"><button type="button" className="btn" disabled={pending} onClick={newKey}>Create new key</button><button type="button" className="btn" disabled={pending} onClick={() => { if (confirm('Turn off this website? New enquiries will be refused. Existing leads are kept.')) run(() => disconnectAction(c.id)); }}>Turn off</button></div>
+    </div></details>}
     <Msg />
-  </div>;
+  </section>;
 }
 
 function WebsiteForms({ data, siteUrl, hostedMissing }: { data: HubData; siteUrl: string; hostedMissing: string[] }) {
-  const { run, pending, Msg } = useRun(); const [name, setName] = useState('Website contact form'); const [reveal, setReveal] = useState<Record<string, string>>({});
+  const { run, pending, Msg } = useRun(); const [name, setName] = useState('My website'); const [reveal, setReveal] = useState<Record<string, string>>({});
   const forms = data.connections.filter(c => c.provider === 'website_forms');
-  return <Card title="Website Forms" description={PROVIDER_INFO.website_forms.blurb}>
+  return <Card title="Connect your website" description="Every enquiry form on your website goes straight into Leads. Create one API key, add it to the website, done.">
     <div className="stack">
-      <div className="row"><span className={forms.some(f => f.status === 'connected') ? 'badge' : 'badge done'}>{forms.length === 0 ? 'Not connected' : forms.some(f => f.status === 'connected') ? 'Connected' : 'Setup required'}</span><span className="muted">Works with WordPress, Elementor, Next.js and any server. Leads appear in Leads and trigger your automations.</span></div>
-      {forms.map(c => <FormConnection key={c.id} c={c} data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} reveal={reveal[c.id] ? { secret: reveal[c.id]! } : undefined} onReveal={s => setReveal({ ...reveal, [c.id]: s })} />)}
-      <div className="inline" style={{ borderTop: forms.length ? '1px solid var(--line)' : undefined, paddingTop: forms.length ? 12 : 0 }}>
-        <div className="field"><label htmlFor="newform">New form connection</label><input id="newform" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></div>
-        <button type="button" className="btn primary" disabled={pending || !name.trim()} onClick={() => run(() => createFormConnectionAction(name), r => setReveal({ ...reveal, [r.id]: r.secret }))}>Create connection</button></div>
+      {forms.map(c => <FormConnection key={c.id} c={c} data={data} siteUrl={siteUrl} hostedMissing={hostedMissing} reveal={reveal[c.id]} onReveal={s => setReveal(r => ({ ...r, [c.id]: s }))} />)}
+      <form className="imp-link web-new" onSubmit={e => { e.preventDefault(); if (name.trim()) run(() => createFormConnectionAction(name), r => setReveal(x => ({ ...x, [r.id]: r.secret }))); }}>
+        <div className="field"><label htmlFor="newform">{forms.length ? 'Add another website' : 'Website name'}</label><input id="newform" className="input" value={name} maxLength={80} onChange={e => setName(e.target.value)} /></div>
+        <button className={`btn${forms.length ? '' : ' primary'}`} disabled={pending || !name.trim()}>{pending ? 'Creating…' : 'Create API key'}</button></form>
       <Msg />
     </div></Card>;
 }

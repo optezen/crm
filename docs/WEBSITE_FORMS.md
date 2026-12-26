@@ -1,5 +1,7 @@
 # Website Forms: connection guide
 
+> **Quick way:** Connections → *Connect your website* creates one API key and shows ready-to-paste code (WordPress, Next.js, PHP, curl) that covers every form on the site. The code comes from `src/lib/integrations/snippets.ts`. The sections below are the per-plugin details.
+
 Send leads from a website form into Optizen. Works with WordPress (Contact Form 7, WPForms, Gravity Forms, Elementor), Next.js and any server. A lead appears in **Leads**, runs your automations and is scoped to the workspace that owns the connection. Nothing in the request can choose a different workspace.
 
 > Status: the receiving side (authentication, idempotency, mapping, diagnostics) is implemented and covered by offline tests. The WordPress/Elementor snippets below are written from those plugins' documented hooks and are **not tested against live plugin installs**: run the "Test it" step once per site.
@@ -96,7 +98,7 @@ add_action('wpcf7_mail_sent', function ($form) {
 add_action('wpforms_process_complete', function ($fields, $entry, $form_data, $entry_id) {
   $out = [];
   foreach ($fields as $f) { $out[sanitize_title($f['name'])] = $f['value']; }   // "Your Name" -> your-name, mapped automatically
-  optizen_send($out, 'wpforms-' . $form_data['id'] . '-' . $entry_id);
+  optizen_send($out, 'wpforms-' . $form_data['id'] . '-' . wp_generate_uuid4());
 }, 10, 4);
 ```
 

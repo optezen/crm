@@ -56,7 +56,7 @@ test('[real db] appointments: simultaneous bookings of the same slot yield exact
   const d = new Date(Date.now() + 3 * 864e5); while (d.getUTCDay() !== 1) d.setUTCDate(d.getUTCDate() + 1); const mon = d.toISOString().slice(0, 10), at = t => `${mon}T${t}:00+05:30`;
   const book = (u, staff, t) => rpc(u, 'appointment_create', { p_org: org, p_type: type, p_staff: staff, p_contact: null, p_lead: null, p_start: at(t), p_notes: null, p_custom: {} });
   const same = await par(10, i => book([owner, MGR, ADM][i % 3], EMP, '10:00')); genuine(same);
-  assert.equal(same.filter(r => !r.error).length, 1, `exactly one booking won: ${JSON.stringify(same.map(r => r.error?.code))}`); assert.ok(same.filter(r => r.error).every(r => ['23P01', '22023', '23505'].includes(r.error.code)), 'losers get a clean conflict error, not a crash');
+  assert.equal(same.filter(r => !r.error).length, 1, `exactly one booking won: ${JSON.stringify(same.map(r => r.error?.code))}`); assert.ok(same.filter(r => r.error).every(r => ['23P01', '22023', '23505'].includes(r.error.code)), `losers get a clean conflict error, not a crash: ${JSON.stringify(same.map(r => r.error?.code ?? null))}`);
   const lap = await par(8, i => book(owner, EMP, ['11:00', '11:15', '11:29', '11:00'][i % 4])); assert.equal(lap.filter(r => !r.error).length, 1, 'overlapping slots: one winner');
   const staff = await par(3, i => book(owner, [EMP, EMP2, MGR][i], '14:00')); assert.ok(staff.every(r => !r.error), 'different staff never block each other');
   const rows = await q(`select staff_id, count(*)::int n from public.appointments where organization_id=$1 and status <> 'cancelled' group by staff_id`, [org]);

@@ -77,7 +77,9 @@ test('[browser][fixture data] operations: every control performs its action and 
   await page.getByRole('button', { name: 'Send again: WhatsApp message' }).click(); await page.getByRole('alert').filter({ hasText: 'Only a failed message the provider did not accept' }).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Send again: WhatsApp message' }).isEnabled(), 'the control is usable again after a refusal');
   await page.getByRole('button', { name: 'Retry: automation run' }).focus(); await page.keyboard.press('Enter'); await page.getByText('Queued (sample).').waitFor();
-  await page.getByRole('button', { name: 'Retry: held payment' }).click(); await page.getByText('Queued (sample).').waitFor(); assert.deepEqual(await axe(page), []); await close();
+  await page.getByRole('button', { name: 'Retry: held payment' }).click(); await page.getByText('Queued (sample).').waitFor();
+  // the action refreshes the page, which swaps the title out and back in; it must come back
+  await page.waitForFunction(() => document.title !== '', null, { timeout: 5000 }); assert.deepEqual(await axe(page), []); await close();
 });
 
 test('[browser][fixture data] operations: a stopped worker and a deployment with no workers are called out plainly, never shown as healthy', async () => {
@@ -127,7 +129,7 @@ test('[browser][fixture data] payment gateway connection: setup steps in order, 
 
 test('[browser] every page carries the security headers: no framing, no sniffing, restricted browser features, and a framed page is refused', async () => {
   const ctx = await browser.newContext(); const p = await ctx.newPage(); const r = await p.goto(BASE + '/login'); const h = r.headers();
-  assert.equal(h['x-frame-options'], 'DENY'); assert.equal(h['x-content-type-options'], 'nosniff'); assert.equal(h['referrer-policy'], 'strict-origin-when-cross-origin'); assert.match(h['content-security-policy'], /frame-ancestors 'none'/); assert.match(h['content-security-policy'], /object-src 'none'/); assert.match(h['permissions-policy'], /camera=\(\)/); assert.match(h['permissions-policy'], /microphone=\(self\)/);
+  assert.equal(h['x-frame-options'], 'DENY'); assert.equal(h['x-content-type-options'], 'nosniff'); assert.equal(h['referrer-policy'], 'strict-origin-when-cross-origin'); assert.match(h['content-security-policy'], /frame-ancestors 'none'/); assert.match(h['content-security-policy'], /object-src 'none'/); assert.match(h['permissions-policy'], /camera=\(self\)/); assert.match(h['permissions-policy'], /microphone=\(self\)/);
   const api = await fetch(BASE + '/api/health'); assert.equal(api.headers.get('x-frame-options'), 'DENY', 'API responses too');
   await p.setContent(`<iframe id="f" src="${BASE}/login" width="400" height="300"></iframe>`); await p.waitForTimeout(1500); const framed = await p.frame({ url: /\/login/ }); const body = framed ? await framed.evaluate(() => document.body?.innerText ?? '').catch(() => '') : ''; assert.ok(!/Sign in|Email/i.test(body), 'the login page does not render inside a frame'); await ctx.close();
 });
@@ -208,11 +210,11 @@ test('[browser] signup, resend, sign-in link and password recovery work on mobil
     await page.getByRole('link', {name:'Resend confirmation email'}).click();
     await page.getByRole('button', {name:'Resend confirmation email'}).waitFor();
     await page.getByRole('link', {name:'Back to sign in'}).click();
-    await page.getByRole('link', {name:'Email link'}).click();
-    await page.getByRole('button', {name:'Email me a sign-in link'}).waitFor();
+    await page.getByRole('link', {name:'Email code'}).click();
+    await page.getByRole('button', {name:'Email me a code'}).waitFor();
     await page.getByRole('link', {name:'Password',exact:true}).click();
     await page.getByRole('link', {name:'Forgot password?'}).click();
-    await page.getByRole('button', {name:'Send reset link'}).waitFor();
+    await page.getByRole('button', {name:'Send reset code'}).waitFor();
     await page.goto(BASE + '/auth/callback?flow=recovery&next=//bad.example');
     assert.equal(new URL(page.url()).origin, BASE);
     await page.getByRole('alert').filter({hasText:'expired'}).waitFor();

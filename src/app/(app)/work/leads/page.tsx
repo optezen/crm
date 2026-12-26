@@ -50,7 +50,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
   const views: [string, Record<string, string>, boolean][] = [['My leads', { assignee: 'me' }, only('assignee', 'me')], ...(manager ? [['Nobody yet', { assignee: 'unassigned' }, only('assignee', 'unassigned')] as [string, Record<string, string>, boolean]] : []),
     ['Late to-dos', { todo: 'late' }, only('todo', 'late')], ['To-do today', { todo: 'today' }, only('todo', 'today')], ['Never called', { calls: 'never' }, only('calls', 'never')], ['Became a deal', { converted: 'yes' }, only('converted', 'yes')]];
   return <div className="stack">
-    <ModuleBar title="Leads" meta={`${total.toLocaleString('en-IN')} ${filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}`} view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link>{manager && <a className="btn" href={exportHref}>Export</a>}<Link className="btn primary" href="/work/leads/new">New lead</Link></>} />
+    <ModuleBar title="Leads" meta={`${total.toLocaleString('en-IN')} ${filtered ? (total === 1 ? 'match' : 'matches') : total === 1 ? 'record' : 'records'}`} view="list" actions={<><Link className="btn" href="/work/leads/import">Import</Link>{manager && <Link className="btn" href="/builder/connections">Connect website</Link>}{manager && <a className="btn" href={exportHref}>Export</a>}<Link className="btn primary" href="/work/leads/new">New lead</Link></>} />
 
     <SavedViewsBar
       module="leads"

@@ -11,5 +11,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   return handleInvoicePdf({
     organization: async () => { const s = await getWorkspaceState(); return s.status === 'ready' ? { organizationId: s.organizationId } : null; },
     rpc: async (org, inv) => (await supabaseServer()).rpc('invoice_pdf_access', { p_org: org, p_id: inv }),
+    logo: async () => {
+      const s = await getWorkspaceState(); if (s.status !== 'ready' || !s.brand?.logo) return null;
+      const { data } = await (await supabaseServer()).rpc('public_brand_logo', { p_slug: s.brand.slug });
+      return typeof data === 'string' && data ? Buffer.from(data, 'base64') : null;
+    },
   }, id);
 }

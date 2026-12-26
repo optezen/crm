@@ -1,7 +1,9 @@
 import { AiProviderError, type CompleteRequest, type CompleteResponse, type ModelProvider, type StreamEvent } from './provider.ts';
 import { GeminiProvider } from './gemini.ts';
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
+/** Haiku 5.5 thinks by default, and thinking counts toward max_tokens. Our replies are short and thinking blocks are not kept between tool steps, so it is switched off. */
+export const modelOptions = (model: string) => (model.startsWith('claude-haiku-5-5') ? { thinking: { type: 'disabled' as const } } : {});
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; body?: AsyncIterable<Uint8Array> | ReadableStream<Uint8Array> | null }>;
 
 /** Anthropic Messages API adapter (tool use). Written to the documented API; exercised with mocked HTTP in tests. */
@@ -22,7 +24,7 @@ export class AnthropicProvider implements ModelProvider {
     throw new AiProviderError(kind === 'auth' ? 'The AI service rejected the configured API key.' : kind === 'rate_limit' ? 'The AI service is rate limiting requests.' : 'The AI service returned an error.', kind, status);
   }
   private body(req: CompleteRequest, stream: boolean) {
-    return JSON.stringify({ model: this.model, max_tokens: req.maxTokens, system: req.system, messages: req.messages, tools: req.tools.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema })), ...(stream ? { stream: true } : {}),
+    return JSON.stringify({ model: this.model, max_tokens: req.maxTokens, system: req.system, messages: req.messages, tools: req.tools.map(t => ({ name: t.name, description: t.description, input_schema: t.input_schema })), ...modelOptions(this.model), ...(stream ? { stream: true } : {}),
       ...(req.toolChoice ? { tool_choice: { type: 'tool', name: req.toolChoice.name } } : {}) });
   }
   /** Streaming variant (server-sent events). Text deltas go to `onEvent`; tool-use input is assembled silently; thinking blocks are dropped. */

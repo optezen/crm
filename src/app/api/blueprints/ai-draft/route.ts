@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getWorkspaceState } from '../../../../lib/workspace/service';
 import type { BlueprintDefinition, BlueprintTransition } from '../../../../lib/blueprints/types';
+import { DEFAULT_MODEL, modelOptions } from '../../../../lib/ai/anthropic';
 import { validateBlueprint } from '../../../../lib/blueprints/validate';
 
 export const maxDuration = 30;
@@ -250,7 +251,7 @@ export async function POST(req: Request) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (apiKey) {
     try {
-      const model = process.env.OPTIZEN_AI_MODEL || 'claude-3-5-sonnet-latest';
+      const model = process.env.OPTIZEN_AI_MODEL || DEFAULT_MODEL;
       const resp = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: {
@@ -260,15 +261,16 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           model,
-          max_tokens: 2048,
+          max_tokens: 8192,
+          ...modelOptions(model),
           system: systemPrompt,
           messages: [{ role: 'user', content: userMessage }],
         }),
       });
       if (resp.ok) {
         const data = await resp.json();
-        const text = data?.content?.[0]?.text ?? '';
-        const parsed = JSON.parse(text);
+        const text: string = (data?.content ?? []).find((b: { type?: string }) => b.type === 'text')?.text ?? '';
+        const parsed = JSON.parse(text.replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, ''));
         if (parsed?.definition && validateBlueprint(parsed.definition).ok) {
           return NextResponse.json({ name: parsed.name, reply: parsed.reply || 'Updated Blueprint.', definition: parsed.definition, source: 'anthropic' });
         }

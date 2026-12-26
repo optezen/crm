@@ -13,6 +13,7 @@ import { TRIGGERS } from '../src/lib/automation/types.ts';
 import { executeTool, toolsFor } from '../src/lib/ai/tools.ts';
 import { applyOps } from '../src/lib/ai/config-ops.ts';
 import { applyProposal } from '../src/lib/ai/proposals.ts';
+import { billTotal } from '../src/lib/operations/bill-total.ts';
 
 const dir = new URL('../supabase/migrations/', import.meta.url);
 const db = new PGlite({ extensions: { pgcrypto, btree_gist } });
@@ -34,9 +35,12 @@ async function as(user, sql, params = []) {
 const q = async (sql, p) => (await db.query(sql, p)).rows;
 const rows = (u, sql, p) => as(u, sql, p).then(r => r.rows);
 const isJson = v => v !== null && typeof v === 'object';
+// the API layer casts a JSON list to the parameter's own type; the one text[] parameter needs the same here
+const TEXT_LISTS = new Set(['p_tax_keys']);
+const cast = (k, v) => (TEXT_LISTS.has(k) ? '::text[]' : isJson(v) ? '::jsonb' : '');
 const mkRpc = user => async (fn, args = {}) => {
   const keys = Object.keys(args);
-  try { const r = await as(user, `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}${isJson(args[k]) ? '::jsonb' : ''}`).join(', ')}) r`, keys.map(k => (isJson(args[k]) ? JSON.stringify(args[k]) : args[k]))); return { data: r.rows[0].r, error: null }; }
+  try { const r = await as(user, `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}${cast(k, args[k])}`).join(', ')}) r`, keys.map(k => (isJson(args[k]) && !TEXT_LISTS.has(k) ? JSON.stringify(args[k]) : args[k]))); return { data: r.rows[0].r, error: null }; }
   catch (e) { return { data: null, error: { code: e.code, message: e.message } }; }
 };
 const call = (u, fn, args) => mkRpc(u)(fn, args);
@@ -455,4 +459,66 @@ test('AI: authorized read-only tools for operations data, no fabricated data, an
   assert.equal(applyOps(validateConfig(BASE).value, validateConfig(BASE).value, [{ op: 'enable_module', operations_module: 'billing' }]).value.config.operations.billing.invoice_prefix, 'INV', 'safe defaults are applied');
   // an automation about money: AI proposals honour the module requirement and never claim external processing
   const aw = await tool(W, 'propose_automation', { name: 'Paid alert', summary: 'notify when a payment arrives', definition: { trigger: { event: 'payment.received' }, actions: [{ type: 'notify', recipient: 'event_actor', title: 'Payment' }] } }); assert.equal(aw.ok, true, aw.content);
+});
+
+// ---------------------------------------------------------------- simple items, and bills that take stock (0058)
+const item = (u, o, x = {}) => call(u, 'item_save', { p_org: o.org, p_id: x.id ?? null, p_name: x.name ?? 'Soap', p_price: x.price === undefined ? 120 : x.price, p_unit: x.unit ?? null, p_tax_keys: x.tax ?? [], p_track_stock: x.track ?? true, p_opening: x.opening ?? null, p_warn_at: x.warn ?? null, p_sku: x.sku ?? null });
+const view = (u, p) => rows(u, 'select sku, name, unit, price::text, tax_keys, track_stock, on_hand::text, low_stock from public.inventory_on_hand where product_id=$1', [p]).then(r => r[0]);
+const issue = (u, o, d) => call(u, 'invoice_issue', { p_org: o.org, p_id: d });
+
+test('add item: one call makes the item, its code, the first store and the opening stock; editing keeps what the form does not show', async () => {
+  const o = await fresh();
+  const a = await ok(item(MGR, o, { opening: 10, warn: 10, tax: ['gst18'] }));
+  assert.deepEqual(await view(MGR, a), { sku: 'ITEM-0001', name: 'Soap', unit: 'pcs', price: '120.00', tax_keys: ['gst18'], track_stock: true, on_hand: '10.000', low_stock: true });
+  assert.deepEqual((await q('select name from public.inventory_locations where organization_id=$1', [o.org])).map(r => r.name), ['Main store']);
+  assert.equal((await q("select count(*)::int n from public.stock_movements where product_id=$1 and reason='Opening stock'", [a]))[0].n, 1, 'opening stock is on the record');
+  const b = await ok(item(o.owner, o, { name: 'Visit', track: false, opening: 5, warn: 3, price: null })); const vb = await view(MGR, b);
+  assert.equal(vb.sku, 'ITEM-0002'); assert.equal(vb.on_hand, '0.000', 'a service never holds stock'); assert.equal(vb.low_stock, false); assert.equal(vb.price, null);
+  assert.equal((await q('select count(*)::int n from public.inventory_locations where organization_id=$1', [o.org]))[0].n, 1, 'the store is made once');
+  await ok(item(MGR, o, { id: a, name: 'Soap bar', price: 99.5, unit: 'box' })); const va = await view(MGR, a);
+  assert.equal(va.sku, 'ITEM-0001'); assert.equal(va.price, '99.50'); assert.equal(va.unit, 'box'); assert.equal(va.on_hand, '10.000');
+  await bad(item(MGR, o, { id: a, opening: 5 }), '22023', /Stock in/); await bad(item(MGR, o, { price: -1 }), '22023', /price/); await bad(item(MGR, o, { price: 1.234 }), '22023', /price/); await bad(item(MGR, o, { name: ' ' }), '22023'); await bad(item(MGR, o, { sku: 'item-0001x', name: 'Z', tax: ['Bad Key'] }), '22023', /tax/i);
+  await bad(item(MGR, o, { sku: 'ITEM-0001' }), '23505'); await bad(item(EMP, o), '42501');
+  const other = await fresh(); await bad(item(other.owner, o), '42501'); await bad(item(other.owner, other, { id: a }), 'P0002'); assert.equal(await view(other.owner, a), undefined);
+  const off = await fresh({ billing: OPS.billing }); await bad(item(off.owner, off)); assert.equal((await q('select count(*)::int n from public.products where organization_id=$1', [off.org]))[0].n, 0);
+});
+
+test('making a bill takes its items out of stock once; drafts, services and typed lines take nothing', async () => {
+  const o = await fresh(); const a = await ok(item(MGR, o, { opening: 10 })); const s = await ok(item(MGR, o, { name: 'Visit', track: false }));
+  const d = await ok(draft(MGR, o, [line({ product_id: a, quantity: 2 }), line({ product_id: a, quantity: 1.5 }), line({ product_id: s, quantity: 3 }), line()])); assert.equal(await on(a), '10.000', 'a draft holds nothing');
+  await ok(issue(MGR, o, d)); assert.equal(await on(a), '6.500'); const i = await inv(d);
+  const m = await q("select quantity_delta::text d, reference_type t, reference_id r, reason from public.stock_movements where product_id=$1 and kind='consumption'", [a]); assert.equal(m.length, 1); assert.equal(m[0].d, '-3.500'); assert.equal(m[0].t, 'invoice'); assert.equal(m[0].r, d); assert.equal(m[0].reason, `Bill ${i.number}`);
+  assert.equal((await q('select count(*)::int n from public.stock_movements where product_id=$1', [s]))[0].n, 0);
+  await bad(issue(MGR, o, d)); await ok(pay(MGR, o, d, 10)); assert.equal(await on(a), '6.500', 'paying or trying again takes nothing more');
+});
+
+test('a bill for more than is in stock is refused whole: still a draft, nothing taken, no number used', async () => {
+  const o = await fresh(); const a = await ok(item(MGR, o, { opening: 10 })); const b = await ok(item(MGR, o, { name: 'Oil', opening: 1, unit: 'btl' }));
+  const d = await ok(draft(MGR, o, [line({ product_id: a, quantity: 4 }), line({ product_id: b, quantity: 2 })]));
+  await bad(issue(MGR, o, d), '22023', /Not enough stock of "Oil"\. You have 1 btl, this bill needs 2\./);
+  assert.equal((await inv(d)).status, 'draft'); assert.equal((await inv(d)).number, null); assert.equal(await on(a), '10.000'); assert.equal(await on(b), '1.000');
+  const first = await issued(o, [line({ product_id: b, quantity: 1 })]); assert.match((await inv(first)).number, /0*1$/, 'the refused bill used no number'); assert.equal(await on(b), '0.000');
+});
+
+test('bill stock comes from several stores, soonest-expiring batch first, never an expired one; with inventory off nothing is taken', async () => {
+  const o = await fresh(); const v = await invSetup(o);
+  await q("update public.inventory_locations set created_at=created_at-interval '1 minute' where id=$1", [v.L1]); // both can be made in the same millisecond
+  await ok(recv(MGR, o, v.Q, v.L1, 3)); await ok(recv(MGR, o, v.Q, v.L2, 4)); await issued(o, [line({ product_id: v.Q, quantity: 5 })]);
+  const at = l => q('select coalesce(sum(quantity),0)::text q from public.stock_levels where product_id=$1 and location_id=$2', [v.Q, l]).then(r => r[0].q); assert.equal(await at(v.L1), '0.000'); assert.equal(await at(v.L2), '2.000');
+  await ok(recv(MGR, o, v.P, v.L1, 5, { lot: 'LATE', expiry: days(90) })); await ok(recv(MGR, o, v.P, v.L1, 5, { lot: 'SOON', expiry: days(5) })); await issued(o, [line({ product_id: v.P, quantity: 6 })]);
+  const lots = Object.fromEntries((await q('select b.lot_code l, s.quantity::text q from public.stock_levels s join public.stock_batches b on b.id=s.batch_id where s.product_id=$1', [v.P])).map(r => [r.l, r.q])); assert.equal(lots.SOON, '0.000'); assert.equal(lots.LATE, '4.000');
+  await q("update public.stock_batches set expiry_date=current_date-1 where product_id=$1 and lot_code='LATE'", [v.P]);
+  await bad(issue(MGR, o, await ok(draft(MGR, o, [line({ product_id: v.P, quantity: 1 })]))), '22023', /You have 0/);
+  const d = await ok(draft(MGR, o, [line({ product_id: v.Q, quantity: 50 })])); await setOps(o, { ...OPS, inventory: { ...OPS.inventory, enabled: false } }); await ok(issue(MGR, o, d)); assert.equal((await inv(d)).status, 'issued');
+});
+
+test('the total shown while typing a bill equals what the database saves, to the paisa', async () => {
+  const o = await fresh(); const taxes = OPS.billing.taxes; let n = 7; const r = m => (n = (n * 1103515245 + 12345) % 2147483648) % m;
+  for (let k = 0; k < 40; k++) {
+    const lines = Array.from({ length: 1 + r(4) }, () => { const t = ['', 'percent', 'amount'][r(3)]; return { description: 'x', quantity: `${1 + r(20)}.${String(r(1000)).padStart(3, '0')}`, unit_price: `${1 + r(900)}.${String(r(10000)).padStart(4, '0')}`, discount_type: t, discount_value: t === 'percent' ? `${r(100)}.${r(10)}5` : t ? `0.${r(1000)}` : '', tax_keys: [[], ['gst18'], ['gst5'], ['gst18', 'gst5']][r(4)] }; });
+    const d = await ok(draft(MGR, o, lines.map(({ discount_type, discount_value, ...l }) => discount_type ? { ...l, discount_type, discount_value } : l)));
+    const [s] = await q('select subtotal::text subtotal, discount_total::text discount, tax_total::text tax, total::text total from public.invoices where id=$1', [d]); assert.deepEqual(billTotal(lines, taxes), s);
+  }
+  const one = { description: 'x', quantity: '1', unit_price: '10', discount_type: '', discount_value: '', tax_keys: [] };
+  for (const x of [{ quantity: '' }, { quantity: '0' }, { unit_price: '' }, { unit_price: 'abc' }, { discount_type: 'percent', discount_value: '101' }, { discount_type: 'amount', discount_value: '11' }, { tax_keys: ['gone'] }]) assert.equal(billTotal([{ ...one, ...x }], taxes), null);
 });

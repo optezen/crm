@@ -4,9 +4,11 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const hostRef = h => /^db\.([a-z0-9]{10,30})\.supabase\.(co|in)$/.exec(h)?.[1] ?? null;
 export function describeTarget(urlString) {
-  const u = new URL(urlString); const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname); const ref = hostRef(u.hostname) ?? /^postgres\.([a-z0-9]{10,30})$/.exec(decodeURIComponent(u.username))?.[1] ?? null;
+  const u = new URL(urlString); const local = ['localhost', '127.0.0.1', '::1'].includes(u.hostname); const ref = hostRef(u.hostname) ?? /^(?:cli_login_)?postgres\.([a-z0-9]{10,30})$/.exec(decodeURIComponent(u.username))?.[1] ?? null;
   return { local, ref, host: u.hostname, database: u.pathname.slice(1) || 'postgres' };
 }
+/** The Supabase CLI's temporary login role (no database password needed) must act as postgres, so that postgres owns what is created. Other logins are left alone. */
+export async function actAsOwner(client, urlString) { if (decodeURIComponent(new URL(urlString).username).startsWith('cli_login_postgres')) await client.query('set role postgres'); }
 /** The production-labelled project's ref, from SUPABASE_PRODUCTION_REF or (read locally, never printed) the URL in .env.local / .env.production. */
 export function productionRef(env = process.env) {
   if (env.SUPABASE_PRODUCTION_REF) return env.SUPABASE_PRODUCTION_REF;

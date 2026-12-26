@@ -412,6 +412,9 @@ test('Anthropic adapter (mocked HTTP): request shape, parsing, error classificat
   const to = await new AnthropicProvider('k', 'm', async () => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }).complete({ system: '', messages: [], tools: [], maxTokens: 1 }).catch(x => x); assert.equal(to.kind, 'timeout');
   assert.equal((await new AnthropicProvider('k', 'm', reply(200, 'bad')).complete({ system: '', messages: [], tools: [], maxTokens: 1 }).catch(x => x)).kind, 'parse');
   assert.equal((await new AnthropicProvider('k', 'm', reply(200, { nope: 1 })).complete({ system: '', messages: [], tools: [], maxTokens: 1 }).catch(x => x)).kind, 'invalid_output');
+  assert.equal(sent.thinking, undefined);
+  let haiku; const h = providerFor({ ANTHROPIC_API_KEY: 'k' }, async (_u, init) => { haiku = JSON.parse(init.body); return { ok: true, status: 200, json: async () => ({ content: [], stop_reason: 'end_turn' }) }; });
+  await h.complete({ system: '', messages: [], tools: [], maxTokens: 9 }); assert.deepEqual([haiku.model, haiku.thinking, 'temperature' in haiku], ['claude-haiku-5-5', { type: 'disabled' }, false]);
   assert.equal(providerFor({}), null); assert.equal(aiAvailable({}), false); assert.equal(providerFor({ ANTHROPIC_API_KEY: 'k' }).id, 'anthropic'); assert.equal(providerFor({ ANTHROPIC_API_KEY: 'k', OPTIZEN_AI_MODEL: 'm2' }).model, 'm2');
   assert.equal(providerFor({ ANTHROPIC_API_KEY: 'k', OPTIZEN_AI_PROVIDER: 'other' }), null, 'unknown providers are never silently replaced');
   assert.match(systemPrompt({ businessName: 'B', role: 'employee', today: '2026-01-01' }), /cannot change anything directly/);

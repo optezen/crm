@@ -19,7 +19,7 @@ Migration: `supabase/migrations/0009_ai_assistant.sql`. Code: `src/lib/ai/`, rou
 
 ## Configuration
 
-`ANTHROPIC_API_KEY` (server only), optional `OPTIZEN_AI_MODEL` (default `claude-sonnet-5-5`) and `OPTIZEN_AI_PROVIDER`. Without a key the panel says AI is not configured and nothing is sent anywhere. The route needs a function timeout of at least 60 s (`maxDuration = 60`; Vercel Hobby limits are lower).
+`ANTHROPIC_API_KEY` (server only), optional `OPTIZEN_AI_MODEL` (default `claude-haiku-5-5`) and `OPTIZEN_AI_PROVIDER`. Without a key the panel says AI is not configured and nothing is sent anywhere. The route needs a function timeout of at least 60 s (`maxDuration = 60`; Vercel Hobby limits are lower).
 
 ## Limitations
 

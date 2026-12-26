@@ -1,3 +1,4 @@
+import type { Brand } from './brand.ts';
 export type Role = 'owner' | 'admin' | 'manager' | 'employee';
 export const BUILDER_ROLES: readonly Role[] = ['owner', 'admin'];
 
@@ -52,7 +53,7 @@ export type WorkspaceConfig = {
   operations?: OperationsConfig;
 };
 
-export type Membership = { organizationId: string; role: Role };
+export type Membership = { organizationId: string; role: Role; name?: string; brand?: Brand };
 
 /** An optional starting point from config/presets.json. Presets never restrict what a workspace can become. */
 export type Preset = { key: string; name: string; summary: string; keywords: string[]; modules: string[]; records: { label: string; fields: string[] }[]; pipeline: string[] };
@@ -67,4 +68,4 @@ export type WorkspaceState =
   | { status: 'unauthenticated' }
   | { status: 'no-organization'; userId: string }
   | { status: 'error'; message: string }
-  | { status: 'ready'; userId: string; organizationId: string; role: Role; config: WorkspaceConfig };
+  | { status: 'ready'; userId: string; organizationId: string; role: Role; config: WorkspaceConfig; brand?: Brand };

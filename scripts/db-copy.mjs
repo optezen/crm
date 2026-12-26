@@ -4,7 +4,7 @@
 // The target must already have the migrations (scripts/db-apply.mjs) and no organizations. Everything is written in ONE transaction and compared row by row (checksums) before it commits:
 // any difference rolls the whole copy back. Signed-in sessions are not copied, so people sign in once more; passwords keep working. Storage objects and stored secrets are outside this script.
 import pg from 'pg';
-import { describeTarget, loadEnvFile } from './lib/target.mjs';
+import { describeTarget, loadEnvFile, actAsOwner } from './lib/target.mjs';
 
 const arg = n => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : undefined; }; const apply = process.argv.includes('--apply');
 const stop = (m, code = 2) => { console.error(`REFUSED: ${m}`); process.exit(code); };
@@ -17,7 +17,7 @@ const conf = (name, ref) => {
 };
 const S = conf('SOURCE_DATABASE_URL', arg('--source-ref')); const T = conf('TARGET_DATABASE_URL', arg('--target-ref'));
 if (S.local ? S.url === T.url : S.ref === T.ref) stop('Source and target are the same database.');
-const open = async t => { const c = new pg.Client({ connectionString: t.url, ssl: t.local ? false : { rejectUnauthorized: false } }); await c.connect(); return c; };
+const open = async t => { const c = new pg.Client({ connectionString: t.url, ssl: t.local ? false : { rejectUnauthorized: false } }); await c.connect(); await actAsOwner(c, t.url); return c; };
 const id = s => `"${s.replaceAll('"', '""')}"`;
 const LEDGER = 'optizen_schema_migrations'; const AUTH = ['users', 'identities']; const BATCH = 500;
 
@@ -48,7 +48,7 @@ try {
   if (problems.length) { problems.forEach(p => console.error(`  PROBLEM ${p}`)); throw new Error('Nothing was copied. Resolve the problems above first.'); }
   if (apply) {
     await dst.query('set local session_replication_role = replica'); // rows arrive as they are: no triggers, no duplicate events, any table order
-    const pub = plan.filter(r => r.s === 'public'); await dst.query(`truncate ${pub.map(r => `${id(r.s)}.${id(r.t)}`).join(', ')}`); // rows seeded by migrations; the source has its own
+    const pub = plan.filter(r => r.s === 'public'); await dst.query(`truncate ${b.filter(r => r.s === 'public').map(r => `${id(r.s)}.${id(r.t)}`).join(', ')}`); // rows seeded by migrations; the source has its own. Includes tables only the target has: they may reference these
     for (const r of plan) {
       if (!r.n) continue; const list = r.cols.map(id).join(', '), name = `${id(r.s)}.${id(r.t)}`;
       await src.query(`declare cur no scroll cursor for select row_to_json(x)::text j from (select ${list} from ${name}) x`);

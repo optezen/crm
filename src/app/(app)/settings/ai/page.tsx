@@ -27,7 +27,7 @@ export default async function AiSettings() {
     <Card title="Providers">
       <dl className="kv">
         <dt>Assistant model</dt><dd>{chat ? <>{chat.id}, {chat.model}</> : <span className="err">Not set up. Add ANTHROPIC_API_KEY or GEMINI_API_KEY on the server.</span>}</dd>
-        <dt>Voice input</dt><dd>{speech ? <>{speech.id}, {speech.model}</> : <span className="muted">Not set up. Add OPENAI_API_KEY or OPTIZEN_SPEECH_API_KEY on the server.</span>}</dd>
+        <dt>Voice input</dt><dd>{speech ? <>{speech.id}, {speech.model}</> : <span className="muted">Not set up. Add GEMINI_API_KEY or OPENAI_API_KEY on the server.</span>}</dd>
         <dt>Default model</dt><dd>{DEFAULT_MODEL}</dd>
       </dl>
     </Card>

@@ -13,6 +13,8 @@ import { onboardNumber } from '../../../../lib/integrations/signup-server';
 import { validSignup, type Signup } from '../../../../lib/integrations/signup';
 import { missingFor, signupConfig } from '../../../../lib/integrations/env';
 import { observedFields } from '../../../../lib/integrations/service';
+import { handleFormSubmission } from '../../../../lib/integrations/forms';
+import { anonClient } from '../../../../lib/integrations/anon';
 
 type Db = Awaited<ReturnType<typeof supabaseServer>>;
 export type HubResult<T = Record<string, never>> = ({ ok: true; message: string } & T) | { ok: false; error: string };
@@ -33,12 +35,24 @@ export async function createFormConnectionAction(name: string): Promise<HubResul
   const r = await c.db.rpc('integration_create_connection', { p_org: c.org, p_provider: 'website_forms', p_name: name, p_config: {} });
   if (r.error) return { ok: false, error: msg(r.error) };
   const v = r.data as { id: string; public_id: string; secret: string };
-  return done('Connection created. Copy the secret now: it is shown only once.', { id: v.id, secret: v.secret, webhookUrl: `${await siteUrl()}/api/webhooks/forms/${v.public_id}` });
+  return done('API key created.', { id: v.id, secret: v.secret, webhookUrl: `${await siteUrl()}/api/webhooks/forms/${v.public_id}` });
 }
 export async function rotateSecretAction(id: string): Promise<HubResult<{ secret: string }>> {
   const c = await ctx(); if ('error' in c) return { ok: false, error: c.error }; if (!UUID.test(id)) return { ok: false, error: 'Connection not found.' };
   const r = await c.db.rpc('integration_rotate_secret', { p_org: c.org, p_conn: id });
-  return r.error ? { ok: false, error: msg(r.error) } : done('New secret created. The old one stopped working. Copy this one now: it is shown only once.', { secret: (r.data as { secret: string }).secret });
+  return r.error ? { ok: false, error: msg(r.error) } : done('New API key created. The old one stopped working.', { secret: (r.data as { secret: string }).secret });
+}
+/** Sends one real enquiry through the same code the public address runs, using the key the person just created. */
+export async function testFormAction(id: string, key: string): Promise<HubResult<{ leadId?: string }>> {
+  const c = await ctx(); if ('error' in c) return { ok: false, error: c.error }; if (!UUID.test(id) || typeof key !== 'string' || !key || key.length > 300) return { ok: false, error: 'Create a new key and try again.' };
+  const conn = await c.db.from('integration_connections').select('public_id').eq('id', id).eq('organization_id', c.org).eq('provider', 'website_forms').maybeSingle();
+  if (!conn.data) return { ok: false, error: 'Connection not found.' };
+  const stamp = Date.now();
+  const req = new Request('https://optezen.invalid/form', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'idempotency-key': `test-${stamp}` }, body: JSON.stringify({ name: 'Test enquiry', email: `test-${stamp}@example.com`, message: 'Test from the Connect your website page. You can delete this lead.' }) });
+  const db = anonClient(), res = await handleFormSubmission(req, conn.data.public_id as string, args => db.rpc('integration_ingest_form', args));
+  const body = await res.json() as { ok: boolean; lead_id?: string; error?: string };
+  revalidatePath('/work/leads');
+  return body.ok ? done('It works. The test enquiry is in Leads.', { leadId: body.lead_id }) : { ok: false, error: res.status === 401 ? 'This key no longer works. Create a new one.' : body.error ?? 'The test did not arrive. Try again.' };
 }
 export async function disconnectAction(id: string): Promise<HubResult> {
   const c = await ctx(); if ('error' in c) return { ok: false, error: c.error }; if (!UUID.test(id)) return { ok: false, error: 'Connection not found.' };

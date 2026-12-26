@@ -32,7 +32,7 @@ test('[e2e] sign-in state: a real session reaches Work, no session is sent to /l
 });
 
 test('[e2e] lead creation and follow-up through the UI are stored for the right workspace', opt, async () => {
-  const { ctx, p } = await page('owner'); await p.goto(APP_URL + '/work/leads/new'); await p.getByLabel('Name').fill('E2E Lead'); await p.getByLabel('Phone').fill('+919845000777');
+  const { ctx, p } = await page('owner'); await p.goto(APP_URL + '/work/leads/new'); await p.getByLabel('First name').fill('E2E Lead'); await p.getByLabel('Phone').fill('+919845000777');
   await p.getByRole('button', { name: /create|save|add/i }).first().click(); await p.waitForURL(/\/work\/leads\/[0-9a-f-]{36}/); const leadId = p.url().split('/').pop();
   await p.getByText('Add a follow-up').click(); await p.getByLabel('Task').fill('Call back'); await p.getByRole('button', { name: 'Add follow-up' }).click(); await p.getByText('Follow-up added.').waitFor();
   await p.getByLabel(/^Outcome/).first().fill('Spoke to them'); await p.getByRole('button', { name: 'Complete' }).first().click(); await p.getByText('Task completed.').waitFor();

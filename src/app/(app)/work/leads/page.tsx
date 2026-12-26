@@ -61,7 +61,7 @@ export default async function Leads({ searchParams }: { searchParams: SP }) {
         empty={<div className="empty-state"><strong>{filtered ? 'No leads match these filters' : 'No leads yet'}</strong><p>{filtered ? 'Change the search or clear the filters.' : 'Add your first lead, or import a spreadsheet.'}</p>{filtered ? <Link className="btn" href="/work/leads">Clear filters</Link> : <Link className="btn primary" href="/work/leads/new">Create lead</Link>}</div>}
         sort={{ by: params.sort ?? 'created', dir: params.dir ?? 'desc', href: { name: sortHref('name'), due: sortHref('due'), created: sortHref('created'), updated: sortHref('updated') } }} stages={[...ctx.stages]} manager={manager} owners={members.map(m => ({ id: m.userId, label: label(m) }))}
         rows={rows.map(r => ({ id: r.id, name: r.fullName, summary: r.summary, phone: r.phone, email: r.email, hidden: r.contactHidden, stage: r.stage, source: SOURCE_LABEL[r.source], owner: who(r.assignedTo), ago: ago(r.updatedAt), tasks: r.openTasks, due: chip(r.nextDue),
-          tags: r.tags, calls: r.callAttempts, lastCall: r.lastCalledAt ? stamp(r.lastCalledAt) : null, campaign: r.utm?.campaign, ad: r.utm?.content, created: short(localDay(new Date(r.createdAt), ctx.timeZone)) }))} />
+          tags: r.tags, calls: r.callAttempts, lastCall: r.lastCalledAt ? stamp(r.lastCalledAt) : null, campaign: r.utm?.campaign, ad: r.utm?.content, created: short(localDay(new Date(r.createdAt), ctx.timeZone)), company: r.company, rating: r.rating, mobile: r.mobile, industry: r.industry, city: r.city }))} />
     </LeadFilterBar>
   </div>;
 }

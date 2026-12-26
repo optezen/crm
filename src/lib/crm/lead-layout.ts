@@ -40,6 +40,20 @@ export const LEAD_FIELD_KEYS = [
   'landing_page',
   'contact',
   'summary',
+  'company',
+  'title',
+  'mobile',
+  'secondary_email',
+  'source',
+  'website',
+  'industry',
+  'rating',
+  'employees_count',
+  'annual_revenue',
+  'email_opt_out',
+  'address',
+  'added_by',
+  'changed_by',
 ] as const;
 
 export type LeadFieldKey = (typeof LEAD_FIELD_KEYS)[number];
@@ -55,7 +69,21 @@ export const LEAD_FIELD_LABELS: Record<LeadFieldKey, string> = {
   ad: 'Ad',
   landing_page: 'Landing page',
   contact: 'Contact',
-  summary: 'What they need',
+  summary: 'Description',
+  company: 'Company',
+  title: 'Job title',
+  mobile: 'Mobile',
+  secondary_email: 'Second email',
+  source: 'Lead source',
+  website: 'Website',
+  industry: 'Industry',
+  rating: 'Rating',
+  employees_count: 'No. of employees',
+  annual_revenue: 'Annual revenue',
+  email_opt_out: 'Email opt out',
+  address: 'Address',
+  added_by: 'Added by',
+  changed_by: 'Last changed by',
 };
 
 export type LeadLayoutMode = 'classic' | 'balanced' | 'single';

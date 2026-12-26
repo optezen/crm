@@ -9,7 +9,7 @@ import { saveTrail } from '../../lib/crm/record-trail';
 import { DEFAULT_LEAD_COLUMNS, LEAD_OPTIONAL_COLUMNS, parseLeadColumnPreferences } from '../../lib/crm/lead-columns';
 
 export type LeadRowView = { id: string; name: string; summary: string | null; phone: string | null; email: string | null; hidden: boolean; stage: string; source: string; owner: string; ago: string; tasks: number; due: { text: string; tone: string } | null;
-  tags?: string[]; calls?: number; lastCall?: string | null; campaign?: string | null; ad?: string | null; created?: string };
+  tags?: string[]; calls?: number; lastCall?: string | null; campaign?: string | null; ad?: string | null; created?: string; company?: string | null; rating?: string | null; mobile?: string | null; industry?: string | null; city?: string | null };
 const wa = (p: string) => `https://wa.me/${p.replace(/\D/g, '')}`;
 const none = null;
 /** One optional column's cell. */
@@ -21,6 +21,9 @@ function cell(r: LeadRowView, k: string): ReactNode {
     case 'calls': return r.calls ?? 0; case 'lastCall': return r.lastCall ?? none;
     case 'campaign': return r.campaign || none; case 'ad': return r.ad || none;
     case 'created': return r.created ?? none; case 'updated': return r.ago;
+    case 'company': return r.company || none; case 'industry': return r.industry || none; case 'city': return r.city || none;
+    case 'rating': return r.rating ? <span className="badge">{r.rating}</span> : none;
+    case 'mobile': return r.hidden ? <span className="muted">Hidden</span> : r.mobile ? <a href={`tel:${r.mobile}`}>{r.mobile}</a> : none;
     default: return null;
   }
 }

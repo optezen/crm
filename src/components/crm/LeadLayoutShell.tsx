@@ -18,8 +18,13 @@ import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 
 export interface LeadAboutFieldItem {
-  key: LeadFieldKey;
+  /** A standard field, or `own:<key>` for one of the business's own. */
+  key: LeadFieldKey | `own:${string}`;
   node: ReactNode;
+  /** Heading it is listed under. Without one it is in the first group. */
+  group?: string;
+  /** Nothing filled in: left out until someone asks for the empty fields. */
+  empty?: boolean;
 }
 
 export function LeadLayoutShell({
@@ -119,16 +124,30 @@ export function LeadLayoutShell({
     });
   }
 
-  const visibleAboutFields = aboutFields.filter((f) => !layout.hiddenFields.includes(f.key));
+  const visibleAboutFields = aboutFields.filter((f) => !(layout.hiddenFields as string[]).includes(f.key));
+  const [showEmpty, setShowEmpty] = useState(false);
+  const emptyCount = visibleAboutFields.filter((f) => f.empty).length;
+  const listed = visibleAboutFields.filter((f) => showEmpty || !f.empty);
+  const groups = [...new Set(listed.map((f) => f.group))];
 
   const renderSection = (key: LeadSectionKey) => {
     if (key === 'about') {
       return (
         <div key="about" id="details" className="ld-about"><Card title="Details">
-          {visibleAboutFields.length > 0 ? (
-            <dl className="ld-facts">{visibleAboutFields.map((f) => f.node)}</dl>
+          {listed.length > 0 ? (
+            groups.map((g) => (
+              <div key={g ?? ''}>
+                {g && <h3>{g}</h3>}
+                <dl className="ld-facts">{listed.filter((f) => f.group === g).map((f) => f.node)}</dl>
+              </div>
+            ))
           ) : (
             <p className="muted">All fields are hidden. Press Customize layout to show them.</p>
+          )}
+          {emptyCount > 0 && (
+            <button type="button" className="btn quiet sm ld-empty" aria-pressed={showEmpty} onClick={() => setShowEmpty((v) => !v)}>
+              {showEmpty ? 'Hide empty fields' : `Show ${emptyCount} empty ${emptyCount === 1 ? 'field' : 'fields'}`}
+            </button>
           )}
           {aboutEditor}
         </Card></div>

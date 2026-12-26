@@ -7,8 +7,12 @@ import { LeadLayoutShell } from '../../../components/crm/LeadLayoutShell';
 import { Card } from '../../../components/ui/Card';
 import { Icon } from '../../../components/ui/Icon';
 import { TaskDone } from '../../../components/ux/TaskDone';
+import { LeadFields } from '../../(app)/work/leads/LeadFields';
+import { LEAD_FIELD_SETS } from '../../../lib/crm/lead-details';
+import type { LeadRow } from '../../../lib/crm/types';
 import { DEFAULT_LEAD_LAYOUT } from '../../../lib/crm/lead-layout';
 // Sample data only: the lead page with its real layout, stage arrows and history. The id is the second lead of the sample lead list, so stepping through that list can be tried here.
+const sample = { fullName: 'Asha Patel', phone: '+10000000001', email: 'asha.patel@example.test', source: 'website', company: 'Patel Interiors', rating: 'Warm', city: 'Pune', summary: 'Asked for a price for two rooms.' } as LeadRow;
 const at = '2030-01-01T09:00:00Z', stages = ['New', 'Contacted', 'Qualified', 'Quote sent', 'Won'];
 const fact = (label: string, value: string, wide?: boolean) => <div key={label} className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div>;
 const task = (id: string, title: string, due: string, tone: string) => <li key={id}><span className={`due-chip ${tone}`}>{due}</span><span className="grow"><strong>{title}</strong><small className="muted">You</small></span><TaskDone taskId={id} title={title} compact /></li>;
@@ -17,10 +21,10 @@ const open = (rows: React.ReactNode, badge: string) => <section id="open-activit
 export default function Page() {
   const first = task('t1', 'Call about the quote', 'Late, 1 Jan 2030', 'late'), second = task('t2', 'Send the price list', '4 Jan 2030', 'later');
   return <Frame><LeadView id="a2" name="Asha Patel" sub="Website, looked after by you, added 1 Jan 2030" tags={['VIP']} prevId="l0" nextId="l2" stage={<StageStepper leadId="a2" stages={stages} current="Qualified" />}
-    actions={<><a className="btn" href="tel:+10000000001"><Icon name="phone" size={17} />Call</a><a className="btn" href="https://wa.me/10000000001"><Icon name="message" size={17} />WhatsApp</a><a className="btn" href="mailto:asha@example.test"><Icon name="mail" size={17} />Email</a><ConvertLeadButton leadId="a2" leadName="Asha Patel" /><LeadActions leadId="a2" history={false} canEdit canBook canLog /><NextStage leadId="a2" stages={stages} current="Qualified" /></>}>
+    actions={<><a className="btn" href="tel:+10000000001"><Icon name="phone" size={17} />Call</a><a className="btn" href="https://wa.me/10000000001"><Icon name="message" size={17} />WhatsApp</a><a className="btn" href="mailto:asha@example.test"><Icon name="mail" size={17} />Email</a><ConvertLeadButton leadId="a2" leadName="Asha Patel" /><LeadActions leadId="a2" history={false} canEdit canBook canLog canDelete name="Asha Patel" phone="+10000000001" /><NextStage leadId="a2" stages={stages} current="Qualified" /></>}>
     <LeadLayoutShell tabs={<LeadTabs id="a2" history={false} />} initialLayout={DEFAULT_LEAD_LAYOUT} besideNext={open(second, '1 more')}
-      aboutFields={[{ key: 'stage', node: fact('Lead status', 'Qualified') }, { key: 'phone', node: fact('Phone', '+10000000001') }, { key: 'email', node: fact('Email', 'asha.patel@example.test') }, { key: 'owner', node: fact('Owner', 'You') }, { key: 'last_call', node: fact('Last call', '1 Jan 2030') }, { key: 'campaign', node: fact('Campaign', 'New year offer') }, { key: 'summary', node: fact('What they need', 'Asked for a price for two rooms.', true) }]}
-      aboutEditor={<details className="ld-more"><summary>Edit details</summary><p>The form for changing the details.</p></details>}
+      aboutFields={[{ key: 'stage', node: fact('Lead status', 'Qualified') }, { key: 'phone', node: fact('Phone', '+10000000001') }, { key: 'email', node: fact('Email', 'asha.patel@example.test') }, { key: 'owner', node: fact('Owner', 'You') }, { key: 'last_call', node: fact('Last call', '1 Jan 2030') }, { key: 'campaign', node: fact('Campaign', 'New year offer') }, { key: 'company', node: fact('Company', 'Patel Interiors') }, { key: 'rating', node: fact('Rating', 'Warm') }, { key: 'website', empty: true, node: fact('Website', 'Not added') }, { key: 'industry', empty: true, node: fact('Industry', 'Not added') }, { key: 'own:paid', node: fact('Amount paid', '₹1,200.00') }, { key: 'address', group: 'Address information', node: fact('City', 'Pune') }, { key: 'summary', group: 'Description information', node: fact('Description', 'Asked for a price for two rooms.', true) }]}
+      aboutEditor={<details id="details" className="ld-more"><summary>Edit details</summary><LeadFields lead={sample} own={LEAD_FIELD_SETS[0]!.fields} values={{ amount_paid: 1200 }} /></details>}
       sections={{
         related: <nav className="card ld-related" aria-label="Related list"><h2>Related list</h2><ul className="plain">{link('#notes', 'Notes', 2)}{link('#open-activities', 'Open activities', 2)}{link('#closed-activities', 'Closed activities', 1)}</ul></nav>,
         next_action: <section className="card ld-next" aria-label="Next action"><h2>Next action</h2><ul className="ld-tasks">{first}</ul></section>,

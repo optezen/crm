@@ -2,7 +2,8 @@
 // functions with a CrmContext. Reads go through RLS-protected views/tables; every write is a database RPC that
 // re-checks membership, role and input, and writes the activity row + domain event in the same transaction.
 import { MANAGER_ROLES, PAGE_SIZE, type ActivityRow, type CrmContext, type LeadInput, type LeadListParams, type LeadRow, type MemberRow, type NewLeadInput, type Result, type TaskInput, type TaskRow } from './types.ts';
-import { dayBoundary, isUuid, localDay, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
+import { dayBoundary, isUuid, localDay, normalizePhone, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
+import { parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, type OwnField, type OwnValues } from './lead-details.ts';
 import type { Role } from '../workspace/types.ts';
 
 type Err = { code?: string; message: string } | null;
@@ -15,9 +16,11 @@ function dbError(e: NonNullable<Err>): { ok: false; error: string } {
 }
 const NOT_FOUND = 'Not found.';
 
-type LeadDb = { id: string; stage: string; source: LeadRow['source']; summary: string | null; assigned_to: string | null; created_at: string; updated_at: string; contact_id: string; full_name: string; phone: string | null; email: string | null; open_tasks: number; contact_hidden?: boolean; tags?: string[] | null; call_attempts?: number | null; last_called_at?: string | null; next_due?: string | null; converted?: boolean | null; utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null; utm_content?: string | null };
+type LeadDb = { id: string; stage: string; source: LeadRow['source']; summary: string | null; assigned_to: string | null; created_at: string; updated_at: string; contact_id: string; full_name: string; phone: string | null; email: string | null; open_tasks: number; contact_hidden?: boolean; tags?: string[] | null; call_attempts?: number | null; last_called_at?: string | null; next_due?: string | null; converted?: boolean | null; utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null; utm_content?: string | null; company?: string | null; title?: string | null; mobile?: string | null; secondary_email?: string | null; website?: string | null; industry?: string | null; employees_count?: number | null; annual_revenue?: number | string | null; rating?: string | null; email_opt_out?: boolean | null; street?: string | null; city?: string | null; state?: string | null; zip_code?: string | null; country?: string | null; created_by?: string | null; updated_by?: string | null };
 const toLead = (r: LeadDb): LeadRow => ({ id: r.id, stage: r.stage, source: r.source, summary: r.summary, assignedTo: r.assigned_to, createdAt: r.created_at, updatedAt: r.updated_at, contactId: r.contact_id, fullName: r.full_name, phone: r.phone, email: r.email, contactHidden: !!r.contact_hidden, openTasks: r.open_tasks,
-  tags: r.tags ?? [], callAttempts: r.call_attempts ?? 0, lastCalledAt: r.last_called_at ?? null, nextDue: 'next_due' in r ? r.next_due ?? null : undefined, converted: !!r.converted, utm: { source: r.utm_source ?? null, medium: r.utm_medium ?? null, campaign: r.utm_campaign ?? null, content: r.utm_content ?? null } });
+  tags: r.tags ?? [], callAttempts: r.call_attempts ?? 0, lastCalledAt: r.last_called_at ?? null, nextDue: 'next_due' in r ? r.next_due ?? null : undefined, converted: !!r.converted, utm: { source: r.utm_source ?? null, medium: r.utm_medium ?? null, campaign: r.utm_campaign ?? null, content: r.utm_content ?? null },
+  company: r.company ?? null, title: r.title ?? null, mobile: r.mobile ?? null, secondaryEmail: r.secondary_email ?? null, website: r.website ?? null, industry: r.industry ?? null, employeesCount: r.employees_count ?? null, annualRevenue: r.annual_revenue == null ? null : String(r.annual_revenue), rating: r.rating ?? null, emailOptOut: !!r.email_opt_out,
+  street: r.street ?? null, city: r.city ?? null, state: r.state ?? null, zipCode: r.zip_code ?? null, country: r.country ?? null, createdBy: r.created_by ?? null, updatedBy: r.updated_by ?? null });
 
 export const isManager = (role: Role) => MANAGER_ROLES.includes(role);
 
@@ -125,6 +128,52 @@ export async function updateLead(ctx: CrmContext, leadId: string, raw: Record<st
   const v = validateLead(raw); if (!v.ok) return v;
   const i: LeadInput = v.value;
   return call(ctx, 'crm_update_lead', { p_lead: leadId, p_full_name: i.fullName, p_phone: i.phone, p_email: i.email, p_source: i.source, p_summary: i.summary });
+}
+/** The business's own lead fields. None yet, or a database without migration 0061, is an empty list. */
+export async function listOwnFields(ctx: Pick<CrmContext, 'db' | 'organizationId'>): Promise<OwnField[]> {
+  const { data } = await ctx.db.from('lead_form_fields').select('fields').eq('organization_id', ctx.organizationId).maybeSingle();
+  return parseOwnFields(data?.fields);
+}
+/** What was filled in for those fields, by lead. */
+export async function ownValues(ctx: CrmContext, leadIds: string[]): Promise<Map<string, OwnValues>> {
+  if (!leadIds.length) return new Map();
+  const { data } = await ctx.db.from('leads').select('id, custom').eq('organization_id', ctx.organizationId).in('id', leadIds);
+  return new Map((data ?? []).map(r => [r.id as string, (r.custom ?? {}) as OwnValues]));
+}
+/** Saves the whole lead form in one step: everything, or nothing. Without an id it creates the lead. */
+export async function saveLead(ctx: CrmContext, leadId: string | null, raw: Record<string, unknown>): Promise<Result<{ id: string }>> {
+  if (leadId !== null && !isUuid(leadId)) return fail(NOT_FOUND);
+  const core = leadId === null ? validateNewLead(raw, ctx.stages) : validateLead(raw); if (!core.ok) return core;
+  const details = validateLeadDetails(raw); if (!details.ok) return details;
+  const own = readOwnValues(raw, await listOwnFields(ctx)); if (!own.ok) return own;
+  const extra = leadId === null ? validateNewLeadExtras(raw) : null; if (extra && !extra.ok) return extra;
+  const { data, error } = await ctx.db.rpc('crm_save_lead', { p_org: ctx.organizationId, p_lead: leadId, p_core: core.value, p_details: details.value, p_custom: own.value, p_follow_up: extra?.value.followUp ?? null, p_utm: extra?.value.utm ?? null });
+  if (!error) return { ok: true, value: { id: data as string } };
+  if (error.code !== 'PGRST202') return dbError(error);
+  // A database without migration 0061 can still save the basics. Anything more is refused, never quietly dropped.
+  if (extra?.value.followUp || extra?.value.utm || Object.values(details.value).some(Boolean)) return fail('The new lead details need the latest database update (0061). Ask your administrator to apply it, or fill in only the name, phone, email, source, stage and description.');
+  if (leadId === null) return createLead(ctx, raw);
+  const r = await updateLead(ctx, leadId, raw); return r.ok ? { ok: true, value: { id: leadId } } : r;
+}
+export async function cloneLead(ctx: CrmContext, leadId: string): Promise<Result<{ id: string }>> {
+  if (!isUuid(leadId)) return fail(NOT_FOUND);
+  const { data, error } = await ctx.db.rpc('crm_clone_lead', { p_org: ctx.organizationId, p_lead: leadId });
+  return error ? dbError(error) : { ok: true, value: { id: data as string } };
+}
+export async function deleteLead(ctx: CrmContext, leadId: string): Promise<Result<null>> {
+  return isUuid(leadId) ? call(ctx, 'crm_delete_lead', { p_lead: leadId }) : fail(NOT_FOUND);
+}
+const CALL_OUTCOMES = ['answered', 'no_answer', 'voicemail', 'busy', 'wrong_number', 'meeting_booked'];
+export async function logLeadCall(ctx: CrmContext, leadId: string, raw: Record<string, unknown>): Promise<Result<null>> {
+  if (!isUuid(leadId)) return fail(NOT_FOUND);
+  // the database keeps calls for people who are not leads too, so whether this lead is visible is checked here
+  const { data: seen } = await ctx.db.from('crm_lead_list').select('id').eq('organization_id', ctx.organizationId).eq('id', leadId).maybeSingle(); if (!seen) return fail(NOT_FOUND);
+  const phone = normalizePhone(raw.phone), minutes = Number(raw.minutes || 0), notes = typeof raw.notes === 'string' ? raw.notes.trim() : '';
+  if (!/^\+?[0-9]{7,15}$/.test(phone)) return fail('Enter the phone number (7 to 15 digits, optional leading +).');
+  if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440) return fail('Enter how many minutes the call took.');
+  if (notes.length > 1000) return fail('Call notes must be at most 1000 characters.');
+  if (!CALL_OUTCOMES.includes(String(raw.outcome)) || !['outbound', 'inbound'].includes(String(raw.direction))) return fail('Choose how the call went.');
+  return call(ctx, 'call_log_create', { p_phone: phone, p_direction: raw.direction, p_outcome: raw.outcome, p_duration_sec: Math.round(minutes * 60), p_notes: notes || null, p_lead_id: leadId });
 }
 export async function setStage(ctx: CrmContext, leadId: string, stage: unknown): Promise<Result<null>> {
   if (!isUuid(leadId)) return fail(NOT_FOUND);

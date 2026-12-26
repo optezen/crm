@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCrmContext, leadsModuleActive } from '../../../../../lib/crm/context';
-import { getLead, isManager, listMembers } from '../../../../../lib/crm/service';
+import { getLead, isManager, listMembers, listOwnFields, ownValues } from '../../../../../lib/crm/service';
 import { SOURCE_LABEL, type ActivityRow, type MemberRow } from '../../../../../lib/crm/types';
+import { shownFields, type LeadFormSection, type OwnField, type OwnValues } from '../../../../../lib/crm/lead-details';
 import { callLine } from '../../../../../lib/crm/calls';
-import { localDay } from '../../../../../lib/crm/validate';
+import { isUuid, localDay } from '../../../../../lib/crm/validate';
 import { TaskDone } from '../../../../../components/ux/TaskDone';
 import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { LocalTime } from '../../../../../components/ui/LocalTime';
@@ -34,15 +35,17 @@ const fmtDate = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en
 export default async function LeadDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
   const { id } = await params; const history = (await searchParams).tab === 'history';
   const ctx = await getCrmContext(); if (!ctx || !(await leadsModuleActive())) notFound();
-  const [res, mem, activeBp, conversion, origin, callsRes, neighborsRes, layoutRes] = await Promise.all([
+  const [res, mem, activeBp, conversion, origin, callsRes, neighborsRes, layoutRes, own, ownRes] = await Promise.all([
     getLead(ctx, id),
     listMembers(ctx),
     getActiveBlueprintForModule(ctx.organizationId, 'leads'),
     ctx.db.from('deals').select('id, title, stage, amount, currency').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('created_at').limit(1).maybeSingle(),
-    ctx.db.from('lead_attribution').select('page_url').eq('organization_id', ctx.organizationId).eq('lead_id', id).maybeSingle(),
+    ctx.db.from('lead_attribution').select('page_url, utm').eq('organization_id', ctx.organizationId).eq('lead_id', id).maybeSingle(),
     ctx.db.from('crm_calls').select('id, direction, outcome, duration_sec, notes, called_at').eq('organization_id', ctx.organizationId).eq('lead_id', id).order('called_at', { ascending: false }).limit(20),
     ctx.db.from('crm_lead_list').select('id').eq('organization_id', ctx.organizationId).order('created_at', { ascending: false }).limit(100),
     ctx.db.from('user_page_layouts').select('layout').eq('organization_id', ctx.organizationId).eq('user_id', ctx.userId).eq('page_key', 'lead_detail').maybeSingle(),
+    listOwnFields(ctx),
+    isUuid(id) ? ownValues(ctx, [id]) : new Map<string, OwnValues>(),
   ]);
   const initialLayout = normalizeLeadLayout(layoutRes.data?.layout);
   if (!res.ok) notFound();
@@ -55,6 +58,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
   const members: MemberRow[] = mem.ok ? mem.value : [];
   const manager = isManager(ctx.role);
   const name = (uid: string | null) => uid === null ? 'Unassigned' : uid === ctx.userId ? 'you' : members.find(m => m.userId === uid)?.email.split('@')[0]!.replace(/^./, c => c.toUpperCase()) ?? 'a former member';
+  const values = ownRes.get(id) ?? {}, currency = ctx.currency ?? 'INR';
   const today = localDay(new Date(), ctx.timeZone);
   const describe = (a: ActivityRow) => {
     const m = a.meta as Record<string, string | string[] | null>;
@@ -102,7 +106,6 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
   const src = origin.data; const campaign = lead.utm?.campaign, ad = lead.utm?.content;
   const page = src?.page_url && /^https?:\/\//i.test(src.page_url) ? src.page_url : null;
   const event = (a: ActivityRow): LeadEvent => ({ id: a.id, kind: a.kind, text: describe(a), who: a.actorId ? You(a.actorId) : 'System', at: a.createdAt });
-  const fact = (label: string, value: ReactNode) => <div><dt>{label}</dt><dd>{value}</dd></div>;
   const stage = <>
     {conversion.error && <p className="err" role="status">Could not check whether this lead is already converted. Refresh before converting it.</p>}
     {isConverted ? (
@@ -123,24 +126,31 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
     )}</>;
+  const utm = (src?.utm ?? {}) as Record<string, string>, hiddenText = 'Hidden by your role';
+  /** One line of the details. Without a value it is only listed when someone asks for the empty fields. */
+  const line = (key: LeadAboutFieldItem['key'], label: string, value: ReactNode, group?: string, wide?: boolean): LeadAboutFieldItem => { const empty = value === null || value === undefined || value === ''; return { key, group, empty, node: <div key={`${key}-${label}`} className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{empty ? <span className="muted">Not added</span> : value}</dd></div> }; };
+  const site = lead.website && /^(https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}([/?#].*)?$/i.test(lead.website) ? (/^https?:/i.test(lead.website) ? lead.website : `https://${lead.website}`) : null;
+  const mail = (v?: string | null) => lead.contactHidden ? hiddenText : v ? <a href={`mailto:${v}`}>{v}</a> : null, tel = (v?: string | null) => lead.contactHidden ? hiddenText : v ? <a href={`tel:${v}`}>{v}</a> : null;
+  const answer = (f: OwnField): ReactNode => { const v = values[f.key]; return v === undefined ? null : v === true ? 'Yes' : v === false ? 'No' : f.kind === 'currency' ? money(Number(v), f.currency ?? currency) : f.kind === 'date' ? fmtDate(String(v)) : f.kind === 'datetime' ? `${fmtDate(String(v).slice(0, 10))}, ${String(v).slice(11)}` : String(v); };
+  const mine = (section: LeadFormSection, group?: string) => shownFields(own, section).map(f => line(`own:${f.key}`, f.label, answer(f), group, f.kind === 'long_text'));
   const aboutFields: LeadAboutFieldItem[] = [
-    { key: 'stage', node: <div key="stage"><dt>Lead status</dt><dd>{lead.stage}</dd></div> },
-    { key: 'phone', node: <div key="phone"><dt>Phone</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added'}</dd></div> },
-    { key: 'email', node: <div key="email"><dt>Email</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.email ?? 'Not added'}</dd></div> },
-    { key: 'owner', node: <div key="owner"><dt>Owner</dt><dd>{You(lead.assignedTo)}{canClaim && <ActionForm action={assignAction} submit="Assign to me" className="inline"><input type="hidden" name="leadId" value={lead.id} /><input type="hidden" name="assigneeId" value={ctx.userId} /></ActionForm>}</dd></div> },
-    ...(conversion.data ? [{ key: 'deal' as const, node: <div key="deal"><dt>Deal</dt><dd>{money(Number(conversion.data.amount) || 0, String(conversion.data.currency))}</dd></div> }] : []),
-    { key: 'last_call', node: <div key="last_call"><dt>Last call</dt><dd>{lead.lastCalledAt ? <LocalTime iso={lead.lastCalledAt} /> : 'Not called yet'}</dd></div> },
-    ...(campaign ? [{ key: 'campaign' as const, node: <div key="campaign"><dt>Campaign</dt><dd>{campaign}</dd></div> }] : []),
-    ...(ad ? [{ key: 'ad' as const, node: <div key="ad"><dt>Ad</dt><dd>{ad}</dd></div> }] : []),
-    ...(page ? [{ key: 'landing_page' as const, node: <div key="landing_page"><dt>Landing page</dt><dd><a href={page} target="_blank" rel="noopener noreferrer">{page.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a></dd></div> }] : []),
-    { key: 'contact', node: <div key="contact"><dt>Contact</dt><dd><Link href={`/work/contacts/${lead.contactId}`}>Open contact</Link></dd></div> },
-    { key: 'summary', node: <div key="summary" className="wide"><dt>What they need</dt><dd>{lead.summary ?? 'Not added'}</dd></div> },
+    line('stage', 'Lead status', lead.stage), line('owner', 'Owner', <>{You(lead.assignedTo)}{canClaim && <ActionForm action={assignAction} submit="Assign to me" className="inline"><input type="hidden" name="leadId" value={lead.id} /><input type="hidden" name="assigneeId" value={ctx.userId} /></ActionForm>}</>),
+    line('phone', 'Phone', tel(lead.phone) ?? 'Not added'), line('email', 'Email', mail(lead.email) ?? 'Not added'), line('mobile', 'Mobile', tel(lead.mobile)), line('secondary_email', 'Second email', mail(lead.secondaryEmail)),
+    line('company', 'Company', lead.company), line('title', 'Job title', lead.title), line('source', 'Lead source', SOURCE_LABEL[lead.source]), line('website', 'Website', site ? <a href={site} target="_blank" rel="noopener noreferrer">{lead.website}</a> : lead.website),
+    line('industry', 'Industry', lead.industry), line('rating', 'Rating', lead.rating), line('employees_count', 'No. of employees', lead.employeesCount?.toLocaleString('en-IN')), line('annual_revenue', 'Annual revenue', lead.annualRevenue == null ? null : money(Number(lead.annualRevenue), currency)),
+    line('email_opt_out', 'Email opt out', lead.emailOptOut ? 'Yes' : null), ...(conversion.data ? [line('deal', 'Deal', money(Number(conversion.data.amount) || 0, String(conversion.data.currency)))] : []),
+    line('last_call', 'Last call', lead.lastCalledAt ? <LocalTime iso={lead.lastCalledAt} /> : 'Not called yet'), line('contact', 'Contact', <Link href={`/work/contacts/${lead.contactId}`}>Open contact</Link>),
+    ...(lead.createdBy ? [line('added_by', 'Added by', You(lead.createdBy))] : []), ...(lead.updatedBy ? [line('changed_by', 'Last changed by', You(lead.updatedBy))] : []), ...mine('lead'),
+    ...([['Street', lead.street], ['City', lead.city], ['State', lead.state], ['Zip code', lead.zipCode], ['Country', lead.country]] as const).map(([l, v]) => line('address', l, v, 'Address information')), ...mine('address', 'Address information'),
+    line('summary', 'Description', lead.summary ?? 'Not added', 'Description information', true), ...mine('description', 'Description information'),
+    ...(campaign ? [line('campaign', 'Campaign', campaign, 'Tracking')] : []), ...(ad ? [line('ad', 'Ad', ad, 'Tracking')] : []), ...([['Ad set', utm.utm_adset], ['Source', utm.utm_source], ['Medium', utm.utm_medium]] as const).flatMap(([l, v]) => v ? [line('campaign', l, String(v).slice(0, 200), 'Tracking')] : []),
+    ...(page ? [line('landing_page', 'Landing page', <a href={page} target="_blank" rel="noopener noreferrer">{page.replace(/^https?:\/\//i, '').split(/[?#]/)[0]}</a>, 'Tracking')] : []), ...mine('tracking', 'Tracking'),
   ];
 
   const aboutEditor = canEdit ? <details className="ld-more"><summary>Edit details</summary><div className="stack">
     <ActionForm action={updateLeadAction} submit="Save details">
       <input type="hidden" name="leadId" value={lead.id} />
-      <LeadFields lead={lead} />
+      <LeadFields lead={lead} own={own} values={values} currency={currency} />
     </ActionForm>
     <div className="form-grid">
       {manager && <ActionForm action={assignAction} submit="Change owner">
@@ -233,7 +243,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
       {conversion.error ? null : conversion.data
         ? <Link className="btn primary" href={`/work/deals/${conversion.data.id}`}>View deal</Link>
         : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
-      <LeadActions leadId={lead.id} history={history} canEdit={canEdit} canBook={!isConverted} canLog={!isConverted} />
+      <LeadActions leadId={lead.id} history={history} canEdit={canEdit} canBook={!isConverted} canLog={!isConverted} canDelete={manager} name={lead.fullName} phone={phone ?? lead.mobile ?? null} />
       {!isConverted && !conversion.error && !activeBp && <NextStage leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />}
     </>}>
     {history ? <><LeadTabs id={lead.id} history /><Card title="Timeline"><LeadTimeline items={activities.map(event)} /></Card></>

@@ -33,6 +33,7 @@ export default async function BuilderHome() {
     {group('Your business', <>{item('star', 'Name, logo and web address', live.businessName, '', '/builder/business')}</>)}
     {group('What you keep track of', <>
       {item('table', 'Lists and fields', custom.length === 0 ? 'Add your own lists and fields' : custom.map(m => m.label).join(', '), liveV ? `Version ${liveV.revision}` : '', '/builder')}
+      {item('lead', 'Lead fields', 'Your own questions on the lead form', '', '/builder/lead-fields')}
       {item('form', 'Forms', 'What people fill in', '', '/builder/forms')}
       {item('pipeline', 'Stages', live.pipeline.stages.join(', '), plural(live.pipeline.stages.length, 'stage'), '/builder/pipeline')}</>)}
     {group('Jobs done for you', <>

@@ -20,11 +20,26 @@ async function run(f: FormData, ok: string, fn: (c: NonNullable<Awaited<ReturnTy
 
 export async function createLeadAction(_: FormState, f: FormData): Promise<FormState> {
   const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
-  const r = await crm.createLead(c, body(f)); if (!r.ok) return { error: r.error };
+  const raw = body(f); if (!('fullName' in raw)) raw.fullName = `${str(f, 'firstName')} ${str(f, 'lastName')}`;
+  const r = await crm.saveLead(c, null, raw); if (!r.ok) return { error: r.error };
+  revalidatePath('/work', 'layout');
+  if (str(f, 'then') === 'new') return { ok: `${String(raw.fullName).trim()} was saved. Add the next lead.` };
+  redirect(`/work/leads/${r.value.id}`);
+}
+export async function cloneLeadAction(leadId: string): Promise<FormState> {
+  const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
+  const r = await crm.cloneLead(c, leadId); if (!r.ok) return { error: r.error };
   revalidatePath('/work', 'layout');
   redirect(`/work/leads/${r.value.id}`);
 }
-export const updateLeadAction = async (_: FormState, f: FormData) => run(f, 'Saved.', c => crm.updateLead(c, str(f, 'leadId'), body(f)));
+export async function deleteLeadAction(leadId: string): Promise<FormState> {
+  const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
+  const r = await crm.deleteLead(c, leadId); if (!r.ok) return { error: r.error };
+  revalidatePath('/work', 'layout');
+  redirect('/work/leads');
+}
+export const logCallAction = async (_: FormState, f: FormData) => run(f, 'Call saved.', c => crm.logLeadCall(c, str(f, 'leadId'), body(f)));
+export const updateLeadAction = async (_: FormState, f: FormData) => run(f, 'Saved.', c => crm.saveLead(c, str(f, 'leadId'), body(f)));
 export const setStageAction = async (_: FormState, f: FormData) => run(f, 'Stage updated.', c => crm.setStage(c, str(f, 'leadId'), f.get('stage')));
 export const assignAction = async (_: FormState, f: FormData) => run(f, 'Assignment updated.', c => crm.assignLead(c, str(f, 'leadId'), str(f, 'assigneeId') || null));
 export const addNoteAction = async (_: FormState, f: FormData) => run(f, 'Note added.', c => crm.addNote(c, str(f, 'leadId'), f.get('note')));

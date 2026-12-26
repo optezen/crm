@@ -658,7 +658,7 @@ button.action{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}bu
 .web-dev{margin:12px 0;padding:14px 16px;border-radius:var(--radius-sm);background:var(--sunken)}.web-dev small{display:block}.web-where{margin:10px 0}
 .web-code{position:relative;margin-bottom:14px}.web-code pre{margin:0;max-height:260px;overflow:auto;padding:16px;padding-right:96px;border-radius:var(--radius-sm);background:var(--sunken);font:13px/1.55 var(--mono)}.web-code>.btn{position:absolute;top:10px;right:10px;z-index:1}
 /* lead form sections */
-.lf{display:grid;gap:26px}.lf-sec{border:0;margin:0;padding:0;min-width:0}.lf-sec>legend{padding:0 0 10px;margin-bottom:14px;width:100%;border-bottom:1px solid var(--line);font-size:17px;font-weight:700}
+
 @media (max-width:600px){.imp-link,.web-lost,.web-dev{flex-direction:column;align-items:stretch}.imp-map>li{grid-template-columns:minmax(0,1fr)}.web-site{padding:14px}.web-code pre{padding:60px 14px 14px}}
 /* lead page: the related list as a short row on a phone */
 @media (max-width:1180px){.ld-related h2{display:none}.ld-related ul{display:flex;gap:6px;overflow-x:auto}.ld-related li{flex:none}.ld-related a{gap:8px;min-height:44px}}
@@ -756,3 +756,14 @@ button.action{width:100%;border:0;font:inherit;text-align:left;cursor:pointer}bu
 @media(max-width:1180px){.ld-body.ld-slim{grid-template-columns:minmax(0,1fr)}.ld-top{flex-wrap:wrap}.ld-do{order:1;flex:1 0 100%;justify-content:flex-start}.ld-msg{text-align:left}}
 @media(max-width:1180px){.ld-slim .ld-related{padding:6px 8px}.ld-slim .ld-related ul{margin:0}}
 @media(max-width:600px){.ll-bar>.btn>span:not(.icon){display:none}.ld-do>.btn{flex:1 1 auto}.ld-do>.btn.primary{flex-basis:100%}.ld-top .av{display:none}}
+/* lead form: the name of each field beside it, two columns, with Save always in view */
+.main:has(>.zf-page){max-width:none}.zf-page{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.zf-head{position:sticky;top:var(--top);z-index:5;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:10px 0;background:var(--bg)}.zf-head h1{font-size:21px}.zf-do{display:flex;gap:8px;margin-left:auto}.zf-head>p{flex-basis:100%;margin:0}
+.zf{container-type:inline-size;display:grid;gap:26px;grid-template-columns:minmax(0,1fr)}.zf-sec{border:0;margin:0;padding:0;min-width:0}.zf-sec>legend{padding:0 0 14px;font-size:16px;font-weight:700}
+.zf-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px 48px}.zf-row{display:grid;gap:5px;min-width:0;grid-template-columns:minmax(0,1fr)}.zf-row>label{font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}.zf-row>div{min-width:0}.zf-row .input{width:100%}.zf-row textarea.input{min-height:var(--ctl);resize:vertical}.zf-row.must .input{border-left:3px solid var(--red)}
+@container (min-width:560px){.zf-row{grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:16px;align-items:start}.zf-row>label{text-align:right;padding-top:9px}.zf-row:has([type=checkbox])>div{padding-top:8px}}
+@container (min-width:900px){.zf-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zf-grid>.wide{grid-column:1/-1}}
+@media(max-width:860px){.zf-head{position:static}.zf-do{margin-left:0;width:100%}.zf-do>*{flex:1}.zf-row [type=checkbox]{width:24px;height:24px}}
+.ld-about h3{margin:18px 0 8px;font-size:14.5px}.ld-empty{margin-top:10px}.btn.danger{background:var(--red-soft);border-color:var(--red-line);color:var(--red)}.menu-pop .danger{color:var(--red)}
+/* a business's own lead fields */
+.lfe{margin:10px 0 14px}.lfe>li{border-top:1px solid var(--line);padding:4px 0}.lfe>li[data-off] strong{color:var(--muted);font-weight:500}.lfe .row{flex-wrap:nowrap}.lfe-name{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;min-height:var(--ctl);border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.lfe-do{display:flex;flex:none}.lfe-open{padding:8px 0 16px}.lfe-open .chk{display:flex;align-items:center;gap:9px}.lfe-save{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:12px;padding:12px 0;background:var(--bg)}.lfe-save p{margin:0}
+input[type=file]{max-width:100%}

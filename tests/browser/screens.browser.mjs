@@ -8,7 +8,7 @@ let browser; before(async () => { browser = await chromium.launch(process.env.CH
 const open = async (path, viewport = { width: 1440, height: 900 }) => { const ctx = await browser.newContext({ viewport }); const page = await ctx.newPage(); await page.goto(`${BASE}/ux-fixtures/${path}`); await page.waitForLoadState('networkidle').catch(() => {}); return { page, close: () => ctx.close() }; };
 const axe = async page => { await page.addScriptTag({ path: AXE }); const r = await page.evaluate(() => globalThis.axe.run(document, { resultTypes: ['violations'] })); return r.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 4).join(', ')}`); };
 
-for (const path of ['manager', 'board', 'lead', 'lead/blueprint', 'assistant', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
+for (const path of ['manager', 'board', 'lead', 'lead/blueprint', 'lead-fields', 'assistant', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
   const { page, close } = await open(path); assert.equal(await page.locator('h1').count(), 1); assert.deepEqual(await axe(page), [], 'light');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.waitForTimeout(250); assert.deepEqual(await axe(page), [], 'dark');
   for (const width of [900, 390]) { await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `fits ${width}px`); }
@@ -80,4 +80,27 @@ test('[browser][fixture data] Ask AI: speaking fills the box for you to check, a
   const { page, close } = await open('assistant'); await page.evaluate(() => { globalThis.SpeechRecognition = class { start() { globalThis.rec = this; } stop() { this.onend?.(); } }; });
   await page.getByRole('button', { name: 'Ask AI' }).click(); const p = page.getByRole('dialog', { name: 'Assistant' }); assert.match(await p.innerText(), /may send the sound to its maker/); await p.getByRole('button', { name: 'Speak your request' }).click();
   await page.evaluate(() => { const r = [{ transcript: 'Show late to-dos' }]; r.isFinal = true; globalThis.rec.onresult({ resultIndex: 0, results: [r] }); }); await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog] textarea, [role=dialog] input')].some(e => e.value === 'Show late to-dos'), null, { timeout: 3000 }); assert.equal(await p.getByLabel('Message').inputValue(), 'Show late to-dos'); assert.deepEqual(await axe(page), []); await close();
+});
+test('[browser][fixture data] create lead: every section and the business\'s own fields, saving keeps or clears the form, readable on every width', async () => {
+  const { page, close } = await open('new'); const form = page.locator('.zf-page');
+  assert.deepEqual(await form.locator('legend').allInnerTexts(), ['Lead information', 'Address information', 'Description information', 'Tracking']);
+  for (const n of ['First name', 'Mobile', 'Walk-in date', 'Annual revenue (INR)', 'Clinicia invoice ID', 'Zip code', 'UTM ad set', 'Still thinking description']) assert.ok(await form.getByLabel(n).first().isVisible(), n);
+  await form.getByLabel('First name').fill('Asha'); await form.getByLabel('Amount paid (INR)').fill('1200'); await form.getByLabel('Call 1 done').selectOption('Yes'); await page.getByRole('button', { name: 'Save', exact: true }).click(); await form.getByText('Saved.').waitFor();
+  await form.getByLabel('First name').fill('Asha'); await form.getByLabel('Amount paid (INR)').fill('1200'); await page.getByRole('button', { name: 'Save and new' }).click(); await form.getByText('Asha was saved').waitFor();
+  assert.deepEqual([await form.getByLabel('First name').inputValue(), await form.getByLabel('Amount paid (INR)').inputValue(), await page.evaluate(() => document.activeElement.name)], ['', '', 'firstName']);
+  await page.evaluate(() => scrollTo(0, document.querySelector('[name=utmMedium]').getBoundingClientRect().top + scrollY - 500)); await page.waitForTimeout(150); assert.ok(await page.getByRole('button', { name: 'Save and new' }).evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), 'Save stays in view');
+  for (const width of [1440, 1024, 768, 390, 340]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `no sideways scroll at ${width}`); } await close();
+});
+test('[browser][fixture data] lead fields: add the ready-made set, add and remove a field, hide a saved one, and save', async () => {
+  const { page, close } = await open('lead-fields'); await page.getByRole('button', { name: 'Add clinic fields' }).click(); assert.equal(await page.getByRole('button', { name: 'Add clinic fields' }).count(), 0); assert.ok(await page.getByText(/dropdowns have no choices yet/).isVisible());
+  await page.getByRole('button', { name: 'Add field to Tracking' }).click(); await page.getByRole('button', { name: 'Save fields' }).click(); await page.getByText('Every field needs a name').waitFor();
+  await page.getByLabel('Name', { exact: true }).fill('Referrer'); await page.getByRole('button', { name: 'Hide Budget' }).click(); await page.getByRole('button', { name: 'Save fields' }).click(); await page.getByText('Saved.').waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Hide Referrer' }).isVisible()); assert.ok(await page.getByRole('button', { name: 'Show Budget' }).isVisible()); assert.equal(await page.getByRole('button', { name: /^Remove/ }).count(), 0); await close();
+});
+test('[browser][fixture data] lead page: empty details stay out of the way, and Actions can edit, log a call and ask before deleting', async () => {
+  const { page, close } = await open('lead'); const about = page.locator('.ld-about'), menu = page.locator('.ld-do summary', { hasText: 'Actions' });
+  assert.ok(await about.getByText('Patel Interiors').isVisible()); assert.equal(await about.locator('dt', { hasText: 'Industry' }).count(), 0); await about.getByRole('button', { name: 'Show 2 empty fields' }).click(); assert.equal(await about.locator('dt', { hasText: 'Industry' }).count(), 1);
+  await menu.click(); await page.getByRole('button', { name: 'Edit details' }).click(); assert.equal(await page.evaluate(() => document.activeElement.id), 'lf-fullName'); assert.equal(await page.locator('#lf-f_amount_paid').inputValue(), '1200');
+  await menu.click(); await page.getByRole('button', { name: 'Log a call' }).click(); assert.equal(await page.locator('#lc-phone').inputValue(), '+10000000001'); assert.deepEqual(await axe(page), []); await page.keyboard.press('Escape');
+  await menu.click(); await page.getByRole('button', { name: 'Delete lead' }).click(); assert.ok(await page.getByRole('heading', { name: 'Delete Asha Patel?' }).isVisible()); await page.getByRole('button', { name: 'Keep it' }).click(); await close();
 });

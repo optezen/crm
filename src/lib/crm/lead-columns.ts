@@ -10,6 +10,11 @@ export const LEAD_OPTIONAL_COLUMNS = [
   ['created', 'Added'],
   ['notes', 'Notes'],
   ['updated', 'Last changed'],
+  ['company', 'Company'],
+  ['rating', 'Rating'],
+  ['mobile', 'Mobile'],
+  ['industry', 'Industry'],
+  ['city', 'City'],
 ] as const;
 
 export const DEFAULT_LEAD_COLUMNS = ['email', 'source', 'owner', 'tags', 'created'] as const;

@@ -37,7 +37,7 @@ before(async () => {
 
 test('all migrations apply in order', async () => {
   const r = await db.query(`select count(*)::int n from pg_tables where schemaname='public'`);
-  assert.equal(r.rows[0].n, 91); // Includes business logos and the current accounts/deals, scheduling, automation, AI, operations and reporting schema.
+  assert.equal(r.rows[0].n, 92); // Includes lead form fields, business logos and the current accounts/deals, scheduling, automation, AI, operations and reporting schema.
 });
 
 test('lead stages cannot leave the published pipeline through direct updates', async () => {

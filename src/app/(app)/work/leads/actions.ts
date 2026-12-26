@@ -26,6 +26,11 @@ export async function createLeadAction(_: FormState, f: FormData): Promise<FormS
   if (str(f, 'then') === 'new') return { ok: `${String(raw.fullName).trim()} was saved. Add the next lead.` };
   redirect(`/work/leads/${r.value.id}`);
 }
+/** One value from the lead page. The owner goes through assigning, which has its own rules. */
+export async function saveLeadFieldAction(leadId: string, name: string, value: string): Promise<FormState> {
+  if (typeof name !== 'string' || typeof value !== 'string') return { error: 'That could not be saved.' };
+  return run(new FormData(), 'Saved.', c => name === 'assignedTo' ? crm.assignLead(c, leadId, value || null) : crm.saveLeadField(c, leadId, name, value));
+}
 export async function cloneLeadAction(leadId: string): Promise<FormState> {
   const c = await getCrmContext(); if (!c) return { error: 'Your session has ended. Please sign in again.' };
   const r = await crm.cloneLead(c, leadId); if (!r.ok) return { error: r.error };

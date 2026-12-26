@@ -22,7 +22,7 @@ test('normalizeLeadLayout preserves valid custom ordering, mode, hidden sections
   });
   assert.equal(custom.mode, 'balanced');
   assert.deepEqual(custom.left.slice(0, 2), ['about', 'open_activities']);
-  assert.deepEqual(custom.main.slice(0, 2), ['notes', 'closed_activities']);
+  assert.deepEqual(custom.main.slice(0, 3), ['summary_card', 'notes', 'closed_activities']); // the newer summary goes on top
   assert.deepEqual(custom.hidden, ['ai', 'consent', 'timeline']); // left out of the input, so it goes where it starts
   assert.deepEqual(custom.hiddenFields, ['campaign', 'ad']);
 
@@ -47,7 +47,7 @@ test('normalizeLeadLayout deduplicates repeated sections and ignores unknown key
 
 test('a saved layout is kept as it was, and the timeline starts hidden only for people who never arranged the page', () => {
   const saved = { mode: 'classic', left: ['related', 'about', 'calls', 'consent', 'ai'], main: ['next_action', 'notes', 'open_activities', 'timeline', 'closed_activities'], hidden: [], hiddenFields: [] };
-  assert.deepEqual(normalizeLeadLayout(saved), saved);
+  assert.deepEqual(normalizeLeadLayout(saved), { ...saved, main: ['summary_card', ...saved.main, 'appointments', 'deals'] }); // sections that came later are added around it
   assert.deepEqual(DEFAULT_LEAD_LAYOUT.hidden, ['timeline']);
   assert.deepEqual(normalizeLeadLayout({ left: ['about'] }).hidden, ['timeline']);
 });

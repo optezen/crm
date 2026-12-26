@@ -5,6 +5,12 @@ import { Icon, type IconName } from '../ui/Icon';
 import { LocalTime } from '../ui/LocalTime';
 import { RecordPager } from './RecordPager';
 
+export type LeadLink = { key: string; label: string; count: number; strong?: boolean };
+/** What is linked to this lead. On the Timeline tab the links go back to the Overview, where the sections are. */
+export function LeadRelated({ links, base = '' }: { links: LeadLink[]; base?: string }) {
+  return <nav className="card ld-related" aria-label="Related list"><h2>Related list</h2><ul className="plain">{links.map(l => <li key={l.key}><Link href={`${base}#${l.key}`}><span>{l.label}</span><span className={`badge${l.strong && l.count ? ' accent' : ''}`}>{l.count}</span></Link></li>)}</ul></nav>;
+}
+
 export type LeadEvent = { id: string; kind: string; text: string; who: string; at: string };
 const ICONS: Record<string, IconName> = { created: 'plus', updated: 'pencil', stage_changed: 'next', assigned: 'team', task_created: 'check', task_completed: 'tick', note: 'message' };
 

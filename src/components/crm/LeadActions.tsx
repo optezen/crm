@@ -19,7 +19,7 @@ export function LeadActions({ leadId, history, canEdit, canBook, canLog, canDele
     if (history) return router.push(`/work/leads/${leadId}#${section}`); // the boxes are on the Overview tab
     const box = document.getElementById(id);
     if (!box) return setMsg({ ok: true, text: `${what} is hidden on your page. Turn it back on in Customize layout.` });
-    box.closest('details')?.setAttribute('open', '');
+    for (let d = box.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true;
     box.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     box.focus({ preventScroll: true });
   };
@@ -31,9 +31,8 @@ export function LeadActions({ leadId, history, canEdit, canBook, canLog, canDele
   const copy = () => { setMsg(null); start(async () => { const r = await cloneLeadAction(leadId); if (r?.error) setMsg({ ok: false, text: r.error }); }); };
   const remove = () => { setMsg(null); start(async () => { const r = await deleteLeadAction(leadId); setDialog(null); if (r?.error) setMsg({ ok: false, text: r.error }); }); };
   if (!canEdit && !canLog) return null;
-  return <><Menu summary={busy ? 'Saving…' : <>Actions<Icon name="down" size={14} /></>}>
+  return <>{canEdit && <button type="button" className="btn" onClick={() => go('lf-fullName', 'details', 'The details form')}>Edit</button>}<Menu summary={busy ? 'Saving…' : <>Actions<Icon name="down" size={14} /></>}>
     {canEdit && <>
-      <button type="button" data-close onClick={() => go('lf-fullName', 'details', 'The details form')}><Icon name="pencil" />Edit details</button>
       <button type="button" data-close onClick={() => go('note', 'notes', 'The note box')}><Icon name="form" />Add note</button>
       <button type="button" data-close onClick={() => go('title', 'open-activities', 'The task box')}><Icon name="check" />Add task</button>
       {canBook && <button type="button" data-close aria-haspopup="dialog" onClick={() => setBooking(true)}><Icon name="calendar" />Book consultation</button>}

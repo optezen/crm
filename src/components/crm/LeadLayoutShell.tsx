@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import {
   DEFAULT_LEAD_LAYOUT,
   LEAD_FIELD_KEYS,
@@ -13,7 +13,6 @@ import {
   type LeadSectionKey,
 } from '../../lib/crm/lead-layout';
 import { saveLeadLayoutAction } from '../../app/(app)/work/leads/layout-actions';
-import { Card } from '../ui/Card';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 
@@ -23,7 +22,7 @@ export interface LeadAboutFieldItem {
   node: ReactNode;
   /** Heading it is listed under. Without one it is in the first group. */
   group?: string;
-  /** Nothing filled in: left out until someone asks for the empty fields. */
+  /** Nothing filled in: shown as a dash, and left out when someone hides the empty fields. */
   empty?: boolean;
 }
 
@@ -32,6 +31,8 @@ export function LeadLayoutShell({
   sections,
   aboutFields,
   aboutEditor,
+  groupActions,
+  updated,
   tabs,
   besideNext,
 }: {
@@ -42,6 +43,10 @@ export function LeadLayoutShell({
   sections: Partial<Record<LeadSectionKey, ReactNode>>;
   aboutFields: LeadAboutFieldItem[];
   aboutEditor?: ReactNode;
+  /** A link beside the heading of a group of details. */
+  groupActions?: Record<string, ReactNode>;
+  /** When the lead last changed. */
+  updated?: ReactNode;
 }) {
   const [layout, setLayout] = useState<LeadPageLayout>(() => normalizeLeadLayout(initialLayout));
   const [draft, setDraft] = useState<LeadPageLayout>(() => normalizeLeadLayout(initialLayout));
@@ -125,7 +130,10 @@ export function LeadLayoutShell({
   }
 
   const visibleAboutFields = aboutFields.filter((f) => !(layout.hiddenFields as string[]).includes(f.key));
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(true);
+  // each person's choice is remembered on their own device
+  useEffect(() => { if (localStorage.getItem('lead-empty') === 'hide') setShowEmpty(false); }, []);
+  const toggleEmpty = () => { const next = !showEmpty; setShowEmpty(next); localStorage.setItem('lead-empty', next ? 'show' : 'hide'); };
   const emptyCount = visibleAboutFields.filter((f) => f.empty).length;
   const listed = visibleAboutFields.filter((f) => showEmpty || !f.empty);
   const groups = [...new Set(listed.map((f) => f.group))];
@@ -133,11 +141,11 @@ export function LeadLayoutShell({
   const renderSection = (key: LeadSectionKey) => {
     if (key === 'about') {
       return (
-        <div key="about" id="details" className="ld-about"><Card title="Details">
+        <details key="about" id="details" className="card ld-about" open><summary><h2>Details</h2><Icon name="down" size={16} /></summary>
           {listed.length > 0 ? (
             groups.map((g) => (
               <div key={g ?? ''}>
-                {g && <h3>{g}</h3>}
+                <div className="row between"><h3>{g ?? 'Lead information'}</h3>{g && groupActions?.[g]}</div>
                 <dl className="ld-facts">{listed.filter((f) => f.group === g).map((f) => f.node)}</dl>
               </div>
             ))
@@ -145,12 +153,12 @@ export function LeadLayoutShell({
             <p className="muted">All fields are hidden. Press Customize layout to show them.</p>
           )}
           {emptyCount > 0 && (
-            <button type="button" className="btn quiet sm ld-empty" aria-pressed={showEmpty} onClick={() => setShowEmpty((v) => !v)}>
+            <button type="button" className="btn quiet sm ld-empty" onClick={toggleEmpty}>
               {showEmpty ? 'Hide empty fields' : `Show ${emptyCount} empty ${emptyCount === 1 ? 'field' : 'fields'}`}
             </button>
           )}
           {aboutEditor}
-        </Card></div>
+        </details>
       );
     }
     const nextShown = Boolean(sections.next_action) && !layout.hidden.includes('next_action');
@@ -233,6 +241,7 @@ export function LeadLayoutShell({
         <span className="muted small" role="status">
           {savedNotice ? 'Layout saved.' : hiddenCount > 0 ? `${hiddenCount} ${hiddenCount === 1 ? 'section' : 'sections'} hidden` : ''}
         </span>
+        {updated && <span className="muted small ll-upd">Last update: {updated}</span>}
         <button type="button" className="btn quiet sm" aria-label="Customize layout" title="Customize layout" onClick={openEditor}>
           <Icon name="settings" size={15} />
           <span>Customize layout</span>

@@ -8,7 +8,7 @@ let browser; before(async () => { browser = await chromium.launch(process.env.CH
 const open = async (path, viewport = { width: 1440, height: 900 }) => { const ctx = await browser.newContext({ viewport }); const page = await ctx.newPage(); await page.goto(`${BASE}/ux-fixtures/${path}`); await page.waitForLoadState('networkidle').catch(() => {}); return { page, close: () => ctx.close() }; };
 const axe = async page => { await page.addScriptTag({ path: AXE }); const r = await page.evaluate(() => globalThis.axe.run(document, { resultTypes: ['violations'] })); return r.violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).slice(0, 4).join(', ')}`); };
 
-for (const path of ['manager', 'board', 'lead', 'lead/blueprint', 'lead-fields', 'assistant', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
+for (const path of ['manager', 'board', 'lead', 'lead/blueprint', 'lead/history', 'lead-fields', 'assistant', 'bills', 'bills?reading=1', 'bills?draft=1', 'stock']) test(`[browser][fixture data] ${path}: one main heading, accessible in light and dark, nothing slides sideways on a phone or tablet`, async () => {
   const { page, close } = await open(path); assert.equal(await page.locator('h1').count(), 1); assert.deepEqual(await axe(page), [], 'light');
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await page.waitForTimeout(250); assert.deepEqual(await axe(page), [], 'dark');
   for (const width of [900, 390]) { await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `fits ${width}px`); }
@@ -97,10 +97,27 @@ test('[browser][fixture data] lead fields: add the ready-made set, add and remov
   await page.getByLabel('Name', { exact: true }).fill('Referrer'); await page.getByRole('button', { name: 'Hide Budget' }).click(); await page.getByRole('button', { name: 'Save fields' }).click(); await page.getByText('Saved.').waitFor();
   assert.ok(await page.getByRole('button', { name: 'Hide Referrer' }).isVisible()); assert.ok(await page.getByRole('button', { name: 'Show Budget' }).isVisible()); assert.equal(await page.getByRole('button', { name: /^Remove/ }).count(), 0); await close();
 });
-test('[browser][fixture data] lead page: empty details stay out of the way, and Actions can edit, log a call and ask before deleting', async () => {
+test('[browser][fixture data] lead page: empty details can be hidden and stay hidden, details fold away, and the buttons can edit, log a call and ask before deleting', async () => {
   const { page, close } = await open('lead'); const about = page.locator('.ld-about'), menu = page.locator('.ld-do summary', { hasText: 'Actions' });
-  assert.ok(await about.getByText('Patel Interiors').isVisible()); assert.equal(await about.locator('dt', { hasText: 'Industry' }).count(), 0); await about.getByRole('button', { name: 'Show 2 empty fields' }).click(); assert.equal(await about.locator('dt', { hasText: 'Industry' }).count(), 1);
-  await menu.click(); await page.getByRole('button', { name: 'Edit details' }).click(); assert.equal(await page.evaluate(() => document.activeElement.id), 'lf-fullName'); assert.equal(await page.locator('#lf-f_amount_paid').inputValue(), '1200');
+  assert.ok(await about.getByText('Patel Interiors').isVisible()); const industry = about.locator('dt', { hasText: 'Industry' });
+  assert.equal(await industry.count(), 1); await about.getByRole('button', { name: 'Hide empty fields' }).click(); assert.equal(await industry.count(), 0); await page.reload(); await about.getByRole('button', { name: 'Show 2 empty fields' }).waitFor(); assert.equal(await industry.count(), 0);
+  await about.locator(':scope > summary').click(); assert.ok(!(await about.getByText('Patel Interiors').isVisible()));
+  await page.getByRole('button', { name: 'Edit', exact: true }).click(); assert.equal(await page.evaluate(() => document.activeElement.id), 'lf-fullName', 'Edit unfolds the details'); assert.equal(await page.locator('#lf-f_amount_paid').inputValue(), '1200');
   await menu.click(); await page.getByRole('button', { name: 'Log a call' }).click(); assert.equal(await page.locator('#lc-phone').inputValue(), '+10000000001'); assert.deepEqual(await axe(page), []); await page.keyboard.press('Escape');
   await menu.click(); await page.getByRole('button', { name: 'Delete lead' }).click(); assert.ok(await page.getByRole('heading', { name: 'Delete Asha Patel?' }).isVisible()); await page.getByRole('button', { name: 'Keep it' }).click(); await close();
+});
+test('[browser][fixture data] lead page: a pencil changes one value in place, Escape puts it back, and an error keeps what was typed', async () => {
+  const { page, close } = await open('lead'); const about = page.locator('.ld-about'), pen = about.getByRole('button', { name: 'Change Company' });
+  await pen.click(); const box = about.getByRole('textbox', { name: 'Company', exact: true }).first(); assert.equal(await box.inputValue(), 'Patel Interiors'); await page.keyboard.press('Escape'); await pen.waitFor(); await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Change Company');
+  await pen.click(); await box.fill('New name'); await about.getByRole('button', { name: 'Save Company' }).click(); await about.getByRole('alert').first().waitFor(); assert.equal(await box.inputValue(), 'New name'); assert.deepEqual(await axe(page), []); await about.getByRole('button', { name: 'Cancel' }).click();
+  await about.getByRole('button', { name: 'Change Rating' }).click(); assert.equal(await about.getByRole('combobox', { name: 'Rating', exact: true }).first().inputValue(), 'Warm'); await close();
+});
+test('[browser][fixture data] lead timeline: grouped by day, filtered by kind, and Interactions keeps calls and appointments', async () => {
+  const { page, close } = await open('lead/history'); const rows = page.locator('.lh-day li'); assert.deepEqual(await page.locator('.lh-day h3').allInnerTexts(), ['1 Jan 2030', '31 Dec 2029']); assert.equal(await rows.count(), 5);
+  await page.getByLabel('Show only').selectOption('Notes'); assert.equal(await rows.count(), 1); await page.getByRole('button', { name: 'Interactions' }).click(); assert.equal(await rows.count(), 2);
+  assert.equal(await page.getByRole('link', { name: /^Notes/ }).getAttribute('href'), '/work/leads/a2#notes'); await close();
+});
+test('[browser][fixture data] lead page: the tabs and the related list stay in view while the page scrolls', async () => {
+  const { page, close } = await open('lead', { width: 1440, height: 700 }); await page.evaluate(() => scrollTo(0, 600)); await page.waitForTimeout(100); assert.ok(await page.evaluate(() => scrollY) > 300);
+  for (const sel of ['.ll-bar', '.ld-related']) { const y = (await page.locator(sel).boundingBox()).y; assert.ok(y > 40 && y < 200, `${sel} at ${y}`); } await close();
 });

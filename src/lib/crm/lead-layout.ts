@@ -2,6 +2,7 @@
 
 export const LEAD_SECTION_KEYS = [
   'related',
+  'summary_card',
   'about',
   'ai',
   'calls',
@@ -11,6 +12,8 @@ export const LEAD_SECTION_KEYS = [
   'closed_activities',
   'notes',
   'timeline',
+  'appointments',
+  'deals',
 ] as const;
 
 export type LeadSectionKey = (typeof LEAD_SECTION_KEYS)[number];
@@ -26,6 +29,9 @@ export const LEAD_SECTION_LABELS: Record<LeadSectionKey, string> = {
   closed_activities: 'Closed activities',
   notes: 'Notes',
   timeline: 'Recent timeline',
+  summary_card: 'At a glance',
+  appointments: 'Appointments',
+  deals: 'Deals',
 };
 
 export const LEAD_FIELD_KEYS = [
@@ -54,6 +60,8 @@ export const LEAD_FIELD_KEYS = [
   'address',
   'added_by',
   'changed_by',
+  'name',
+  'tracking',
 ] as const;
 
 export type LeadFieldKey = (typeof LEAD_FIELD_KEYS)[number];
@@ -84,6 +92,8 @@ export const LEAD_FIELD_LABELS: Record<LeadFieldKey, string> = {
   address: 'Address',
   added_by: 'Added by',
   changed_by: 'Last changed by',
+  name: 'Lead name',
+  tracking: 'Other tracking',
 };
 
 export type LeadLayoutMode = 'classic' | 'balanced' | 'single';
@@ -99,7 +109,7 @@ export interface LeadPageLayout {
 export const DEFAULT_LEAD_LAYOUT: LeadPageLayout = {
   mode: 'classic',
   left: ['related'],
-  main: ['about', 'next_action', 'ai', 'notes', 'open_activities', 'closed_activities', 'calls', 'consent'],
+  main: ['summary_card', 'next_action', 'about', 'notes', 'open_activities', 'closed_activities', 'appointments', 'deals', 'calls', 'ai', 'consent'],
   hidden: ['timeline'], // it has its own tab
   hiddenFields: [],
 };
@@ -148,7 +158,8 @@ export function normalizeLeadLayout(raw: unknown): LeadPageLayout {
   for (const k of DEFAULT_LEAD_LAYOUT.main) {
     if (!seen.has(k)) {
       seen.add(k);
-      main.push(k);
+      // the summary only makes sense above the rest
+      if (k === 'summary_card') main.unshift(k); else main.push(k);
     }
   }
 

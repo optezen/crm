@@ -3,7 +3,7 @@
 // re-checks membership, role and input, and writes the activity row + domain event in the same transaction.
 import { MANAGER_ROLES, PAGE_SIZE, type ActivityRow, type CrmContext, type LeadInput, type LeadListParams, type LeadRow, type MemberRow, type NewLeadInput, type Result, type TaskInput, type TaskRow } from './types.ts';
 import { dayBoundary, isUuid, localDay, normalizePhone, pageRange, validateLead, validateNewLead, validateNote, validateOutcome, validateTask } from './validate.ts';
-import { parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, type OwnField, type OwnValues } from './lead-details.ts';
+import { parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, ownFieldName, type OwnField, type OwnValues } from './lead-details.ts';
 import type { Role } from '../workspace/types.ts';
 
 type Err = { code?: string; message: string } | null;
@@ -154,6 +154,28 @@ export async function saveLead(ctx: CrmContext, leadId: string | null, raw: Reco
   if (extra?.value.followUp || extra?.value.utm || Object.values(details.value).some(Boolean)) return fail('The new lead details need the latest database update (0061). Ask your administrator to apply it, or fill in only the name, phone, email, source, stage and description.');
   if (leadId === null) return createLead(ctx, raw);
   const r = await updateLead(ctx, leadId, raw); return r.ok ? { ok: true, value: { id: leadId } } : r;
+}
+/** Changes one thing on a lead: a standard field by its form name, or one of the business's own as `f_<key>`. Everything else stays as it is. */
+export async function saveLeadField(ctx: CrmContext, leadId: string, name: string, value: string): Promise<Result<null>> {
+  if (!isUuid(leadId)) return fail(NOT_FOUND);
+  const { data: now, error: gone } = await ctx.db.from('crm_lead_list').select('full_name, phone, email, source, summary, contact_hidden').eq('organization_id', ctx.organizationId).eq('id', leadId).maybeSingle();
+  if (gone) return dbError(gone); if (!now) return fail(NOT_FOUND);
+  if (now.contact_hidden && ['phone', 'email', 'mobile', 'secondaryEmail'].includes(name)) return fail('Contact details are hidden by your role, so they cannot be changed.');
+  const raw: Record<string, unknown> = { fullName: now.full_name, phone: now.phone, email: now.email, source: now.source, summary: now.summary }, isCore = Object.hasOwn(raw, name);
+  let details: Record<string, unknown> = {}, custom: Record<string, unknown> | null = null;
+  if (isCore) raw[name] = value;
+  else if (name.startsWith('f_')) {
+    const field = (await listOwnFields(ctx)).find(f => !f.archived && ownFieldName(f.key) === name); if (!field) return fail('That field is no longer on the lead form. Refresh the page.');
+    const v = readOwnValues({ ownFieldsPresent: '1', [name]: value }, [field]); if (!v.ok) return v; custom = v.value;
+  } else {
+    const v = validateLeadDetails(name === 'emailOptOut' ? { emailOptOutPresent: '1', emailOptOut: value } : { [name]: value }); if (!v.ok) return v;
+    if (!Object.keys(v.value).length) return fail('That field cannot be changed here.'); details = v.value;
+  }
+  const core = validateLead(raw); if (!core.ok) return core;
+  const { error } = await ctx.db.rpc('crm_save_lead', { p_org: ctx.organizationId, p_lead: leadId, p_core: core.value, p_details: details, p_custom: custom, p_follow_up: null, p_utm: null });
+  if (!error) return { ok: true, value: null };
+  if (error.code !== 'PGRST202') return dbError(error);
+  return isCore ? updateLead(ctx, leadId, raw) : fail('This needs the latest database update (0061).');
 }
 export async function cloneLead(ctx: CrmContext, leadId: string): Promise<Result<{ id: string }>> {
   if (!isUuid(leadId)) return fail(NOT_FOUND);

@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
+import { saveLeadField } from '../src/lib/crm/service.ts';
 import { fieldSetFor, LEAD_FIELD_SETS, missingFields, parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, validateOwnFields } from '../src/lib/crm/lead-details.ts';
 
 test('standard details: tidied, checked, and only what the form sent is touched', () => {
@@ -97,4 +98,13 @@ test('[pglite] a role that may add leads but not change them can fill in the who
   const [{ id: role }] = await as(OWN, "select public.role_save($1,null,'Adds only','employee',$2::jsonb,'{}'::jsonb,false) id", [ORG, J({ leads: { edit: false } })]); await as(OWN, 'select public.member_assign_role($1,$2,$3)', [ORG, EMP2, role]);
   const lead = await save(EMP2, null, { fullName: 'Eve', phone: '+919800000005', assignedTo: EMP2 }, { company: 'Acme', mobile: '+919800000055' }, { paid: 3 }); assert.deepEqual([(await row(OWN, lead)).company, (await row(OWN, lead)).mobile, (await own(lead)).paid], ['Acme', '+919800000055', 3]);
   await no(save(EMP2, lead, { fullName: 'Eve', phone: '+919800000005', source: 'other' }, { company: 'Other' }), '42501');
+});
+test('changing one value sends only that value and leaves the rest of the lead as it was', async () => {
+  const LEAD = id('77'); const make = (hidden = false) => { const sent = []; const rows = { crm_lead_list: { full_name: 'Asha', phone: '+919800000001', email: null, source: 'phone', summary: 'Hi', contact_hidden: hidden }, lead_form_fields: { fields: [{ ...F[0], required: true }, ...F.slice(1)] } };
+    const from = t => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: rows[t], error: null }) }; return q; };
+    return { sent, ctx: { db: { from, rpc: async (fn, a) => { sent.push([fn, a.p_core, a.p_details, a.p_custom]); return { data: LEAD, error: null }; } }, organizationId: ORG, userId: OWN, role: 'owner', stages: ['New'] } }; };
+  const core = { fullName: 'Asha', phone: '+919800000001', email: null, source: 'phone', summary: 'Hi' };
+  for (const [name, value, want] of [['company', ' Acme ', [core, { company: 'Acme' }, null]], ['summary', 'New', [{ ...core, summary: 'New' }, {}, null]], ['emailOptOut', '', [core, { emailOptOut: false }, null]], ['f_goal', 'Skin', [core, {}, { goal: 'Skin' }]], ['f_plus', '', [core, {}, { plus: null }]]]) { const { sent, ctx } = make(); assert.deepEqual(await saveLeadField(ctx, LEAD, name, value), { ok: true, value: null }, name); assert.deepEqual(sent, [['crm_save_lead', ...want]], name); }
+  for (const [name, value] of [['fullName', ''], ['mobile', '12'], ['f_paid', ''], ['f_old', 'x'], ['stage', 'Won'], ['constructor', 'x']]) { const { sent, ctx } = make(); assert.equal((await saveLeadField(ctx, LEAD, name, value)).ok, false, name); assert.equal(sent.length, 0, name); }
+  const h = make(true); assert.equal((await saveLeadField(h.ctx, LEAD, 'phone', '+919800000002')).ok, false); assert.equal(h.sent.length, 0);
 });

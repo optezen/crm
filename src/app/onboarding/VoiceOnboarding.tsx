@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import type { AiWorkspacePlan } from '../api/onboarding/ai-architect/route';
+import { fieldSetFor } from '../../lib/crm/lead-details';
 import { applyAiPlanToCurrentOrgAction, launchAiWorkspaceAction } from './launch-ai-action';
 import { describeAutomation } from '../../lib/automation/validate';
 import {
@@ -102,6 +103,7 @@ export function VoiceOnboarding({
     warnings: string[];
   } | null>(null);
   const [launching, startLaunch] = useTransition();
+  const [skipFields, setSkipFields] = useState(false);
 
   // Refs for Web Speech API + Web Audio waveform
   const langRef = useRef<'en-IN' | 'hi-IN'>('en-IN'); // the running recogniser restarts itself, so it must read the latest choice
@@ -452,6 +454,9 @@ export function VoiceOnboarding({
     setPlan({ ...plan, pipelineStages: plan.pipelineStages.filter((s) => s !== stage) });
   }
 
+  /** Ready-made lead fields that fit this business. Only for a new one: an existing business adds them in Settings. */
+  const fieldSet = plan && !previewOrgName ? fieldSetFor(`${plan.businessName} ${fullText}`) : undefined;
+
   function handleLaunchCrm() {
     if (!plan) return;
     setError(null);
@@ -467,7 +472,7 @@ export function VoiceOnboarding({
         if (!res.ok) setError(res.error);
         else setApplyResult(res);
       } else {
-        const res = await launchAiWorkspaceAction({ plan: filteredPlan, paragraph: fullText });
+        const res = await launchAiWorkspaceAction({ plan: filteredPlan, paragraph: fullText, leadFieldSet: fieldSet && !skipFields ? fieldSet.key : undefined });
         if (res && !res.ok) setError(res.error);
       }
     });
@@ -648,6 +653,10 @@ export function VoiceOnboarding({
 
             {plan.customModules.length > 0 && <section className="card"><h2>Your own lists ({plan.customModules.length})</h2>
               <ul className="vo-list">{plan.customModules.map((m) => <li key={m.key}><span><strong>{m.label}</strong><small>{m.fields.map((f) => f.label).join(', ')}</small></span></li>)}</ul></section>}
+
+            {fieldSet && <section className="card"><h2>Your lead form</h2>
+              <ul className="vo-list"><li><label><input type="checkbox" checked={!skipFields} onChange={(e) => setSkipFields(!e.target.checked)} />
+                <span><strong>{fieldSet.title}</strong><small>{fieldSet.fields.length} extra fields: {fieldSet.summary}. You can change them later.</small></span></label></li></ul></section>}
 
             {plan.automations.length > 0 && <section className="card"><h2>Automatic follow-ups ({plan.automations.length})</h2>
               <ul className="vo-list">{plan.automations.map((wf, idx) => <li key={idx}><label>

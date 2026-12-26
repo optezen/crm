@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { btree_gist } from '@electric-sql/pglite/contrib/btree_gist';
-import { LEAD_FIELD_SETS, missingFields, parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, validateOwnFields } from '../src/lib/crm/lead-details.ts';
+import { fieldSetFor, LEAD_FIELD_SETS, missingFields, parseOwnFields, readOwnValues, validateLeadDetails, validateNewLeadExtras, validateOwnFields } from '../src/lib/crm/lead-details.ts';
 
 test('standard details: tidied, checked, and only what the form sent is touched', () => {
   assert.deepEqual(validateLeadDetails({ company: '  Acme ', mobile: '+91 (98765) 11-222', secondaryEmail: ' Alt@Acme.COM ', employeesCount: '1,250', annualRevenue: '15,00,000.50', rating: 'Hot', emailOptOutPresent: '1', emailOptOut: 'on', city: '' }).value,
@@ -31,6 +31,11 @@ test('own fields: new ones get a key, names are unique, and the clinic set is va
   assert.deepEqual(parseOwnFields('x'), []); assert.equal(parseOwnFields([{ key: 'a' }, F[0]]).length, 1);
 });
 
+test('a new business gets the ready-made fields only when its own words fit', () => {
+  for (const yes of ['I run a skin clinic in Pune', 'Smile Dental', 'main doctor hoon', 'मेरा क्लिनिक है', 'Two CLINICS, one hospital']) assert.equal(fieldSetFor(yes)?.key, 'clinic', yes);
+  for (const no of ['', 'We buy scrap metal', 'Hair salon with skin care', 'Legal consultation for companies', 'Accidental damage repairs']) assert.equal(fieldSetFor(no), undefined, no);
+});
+
 const dir = new URL('../supabase/migrations/', import.meta.url), db = new PGlite({ extensions: { pgcrypto, btree_gist } });
 const id = n => `00000000-0000-0000-0000-0000000000${n}`, [OWN, OTHER, MGR, EMP, EMP2] = ['a1', 'b2', 'c3', 'd4', 'e5'].map(id);
 async function as(user, sql, params = []) { await db.exec(`set role ${user ? 'authenticated' : 'anon'}; select set_config('request.jwt.claim.sub', '${user ?? ''}', false)`); try { return (await db.query(sql, params)).rows; } finally { await db.exec('reset role'); } }
@@ -52,8 +57,9 @@ before(async () => {
 });
 
 test('[pglite] the ready-made clinic set saves, and only owners and admins of that business can change fields', async () => {
+  await setFields(OTHER, CLINIC_LEAD_FIELDS, ORG2); await setFields(OTHER, [], ORG2); // as sign-up sends them
   await setFields(OWN, validateOwnFields(CLINIC_LEAD_FIELDS).value); assert.equal((await as(EMP, 'select fields from public.lead_form_fields'))[0].fields.length, CLINIC_LEAD_FIELDS.length);
-  await no(setFields(MGR, F), '42501'); await no(setFields(OTHER, F), '42501'); assert.equal((await as(OTHER, 'select * from public.lead_form_fields')).length, 0);
+  await no(setFields(MGR, F), '42501'); await no(setFields(OTHER, F), '42501'); assert.equal((await as(OTHER, 'select * from public.lead_form_fields where organization_id=$1', [ORG])).length, 0);
   await no(as(OWN, "update public.lead_form_fields set fields='[]'"), '42501'); await no(as(null, 'select * from public.lead_form_fields'), '42501');
   await no(setFields(OWN, [{ ...F[0], kind: 'phone' }]), '22023'); await no(setFields(OWN, [F[0], { ...F[1], label: 'paid' }]), '22023'); await no(setFields(OWN, [{ ...F[0], extra: 1 }]), '22023'); await no(setFields(OWN, [{ ...F[3], options: [], required: true }]), '22023');
   await setFields(OWN, F);

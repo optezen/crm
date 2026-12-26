@@ -47,6 +47,11 @@ test('[browser] voice: typing builds a plan that can be changed, and nothing is 
   const stock = page.getByRole('button', { name: /^Stock/ }); assert.equal(await stock.getAttribute('aria-pressed'), 'false'); await stock.click(); assert.equal(await stock.getAttribute('aria-pressed'), 'true'); assert.ok(await page.getByRole('button', { name: 'Looks good, launch my CRM' }).isDisabled());
   await looks(page, 'checking the plan'); await close();
 });
+test('[browser] voice: a business whose words fit is offered the ready-made lead fields, already ticked and easy to leave out; others are not', async () => {
+  const plan = async text => { const o = await open(); await o.page.getByRole('button', { name: 'Type instead' }).click(); await o.page.getByLabel('Describe your business').fill(text); await o.page.getByRole('button', { name: 'Done, build my CRM' }).click(); await o.page.getByRole('heading', { name: 'Your CRM is ready to check.' }).waitFor(); return o; };
+  const a = await plan('I run a skin clinic in Pune with two doctors.'), box = a.page.getByRole('checkbox', { name: /Clinic lead fields/ }); assert.ok(await box.isChecked()); await box.uncheck(); assert.ok(!(await box.isChecked())); await looks(a.page, 'lead fields offered'); await a.close();
+  const b = await plan('We sell furniture to homes and offices in Pune.'); assert.equal(await b.page.getByRole('checkbox', { name: /lead fields/ }).count(), 0); await b.close();
+});
 test('[browser] voice: the page has no emoji and tells the truth about the recording', async () => {
   const { page, close } = await open(); const text = await page.locator('body').innerText(); assert.doesNotMatch(text, /\p{Extended_Pictographic}/u); assert.match(text, /Chrome uses Google/); await close();
 });

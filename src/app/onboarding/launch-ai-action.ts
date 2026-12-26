@@ -8,6 +8,7 @@ import { getWorkspaceState, ORG_COOKIE } from '../../lib/workspace/service';
 import { validateConfig } from '../../lib/workspace/schema';
 import { starterDashboard } from '../../lib/workspace/first-dashboard';
 import { validateAutomation } from '../../lib/automation/validate';
+import { LEAD_FIELD_SETS } from '../../lib/crm/lead-details';
 import type { AiWorkspacePlan } from '../api/onboarding/ai-architect/route';
 
 async function provisionBlueprintAndWorkflows(
@@ -82,6 +83,8 @@ async function provisionBlueprintAndWorkflows(
 export async function launchAiWorkspaceAction(input: {
   plan: AiWorkspacePlan;
   paragraph: string;
+  /** Key of a ready-made set of lead fields the person left ticked. */
+  leadFieldSet?: string;
 }): Promise<{ ok: false; error: string }> {
   if (!supabaseConfigured()) return { ok: false, error: 'Supabase is not configured.' };
   const sb = await supabaseServer();
@@ -151,13 +154,16 @@ export async function launchAiWorkspaceAction(input: {
     },
   };
 
-  await Promise.all([
+  const fieldSet = LEAD_FIELD_SETS.find((s) => s.key === input.leadFieldSet);
+  const [, , fields] = await Promise.all([
     provisionBlueprintAndWorkflows(sb, id, syncedPlan, true),
     sb.rpc('dashboard_save', { p_org: id, ...starterDashboard(config) }),
+    fieldSet ? sb.rpc('lead_fields_save', { p_org: id, p_fields: fieldSet.fields }) : null,
   ]);
 
   revalidatePath('/work');
-  redirect('/work');
+  // the business exists by now, so a set that could not be added is reported rather than stopping the launch
+  redirect(fieldSet && fields?.error ? '/work?setup_incomplete=lead-fields' : '/work');
 }
 
 /**

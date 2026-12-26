@@ -94,7 +94,9 @@ export function validateOwnFields(raw: unknown): Result<OwnField[]> {
 }
 
 /** Ready-made sets a business can add with one press, kept as data in config/lead-field-sets.json. Dropdowns without choices are filled in by the business. */
-export type LeadFieldSet = { key: string; question: string; summary: string; button: string; fields: OwnField[] };
+export type LeadFieldSet = { key: string; /** Its name when a new business is set up, and the word beginnings that suggest it. */ title: string; words: string[]; question: string; summary: string; button: string; fields: OwnField[] };
 export const LEAD_FIELD_SETS = rawSets as LeadFieldSet[];
+/** The ready-made set that fits how a new business describes itself, if any. A hint from its own words: the person sees it and can leave it out. */
+export const fieldSetFor = (text: string) => { const said = text.toLowerCase().split(/[^\p{L}\p{M}]+/u); return LEAD_FIELD_SETS.find(s => said.some(w => s.words.some(x => w.startsWith(x)))); };
 /** The fields of a set that are not there yet, compared by key and by name. */
 export const missingFields = (set: LeadFieldSet, have: readonly OwnField[]) => set.fields.filter(c => !have.some(f => f.key === c.key || f.label.toLowerCase() === c.label.toLowerCase()));

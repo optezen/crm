@@ -1,5 +1,5 @@
 [
-  {"key":"clinic","question":"Run a clinic?","summary":"walk-in and payment dates, calls done, package, consultation and more","button":"Add clinic fields","fields":[
+  {"key":"clinic","title":"Clinic lead fields","words":["clinic","polyclinic","hospital","doctor","dentist","dental","dermatolog","physiotherap","nutritionist","dietician","dietitian","ayurved","क्लिनिक","अस्पताल","हॉस्पिटल","डॉक्टर"],"question":"Run a clinic?","summary":"walk-in and payment dates, calls done, package, consultation and more","button":"Add clinic fields","fields":[
     {"key":"walk_in_date","label":"Walk-in date","kind":"date","section":"lead"},
     {"key":"payment_date","label":"Payment date","kind":"date","section":"lead"},
     {"key":"amount_paid","label":"Amount paid","kind":"currency","section":"lead"},

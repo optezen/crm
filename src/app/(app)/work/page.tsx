@@ -35,5 +35,6 @@ export default async function Work({ searchParams }: { searchParams: Promise<{ w
   const ops = OPS_MODULES.filter(m => opsEnabled(s.config, m.key) && opsAccess(s.role, m.key));
   return <>
     {(await searchParams).setup_incomplete === 'dashboard' && <Notice title="Your workspace is ready, but the dashboard could not be saved."><a href="/dashboards/new">Create a dashboard</a></Notice>}
+    {(await searchParams).setup_incomplete === 'lead-fields' && <Notice title="Your workspace is ready, but the extra lead fields could not be added."><a href="/builder/lead-fields">Add them in Lead fields</a></Notice>}
     <HomeView ask={aiAvailable()} sources={sources} d={d} work={work} everyone={everyone} userId={s.userId} names={names} me={names[s.userId]} manager={manager} builder={builder} leadsOn={leadsOn} tz={tz} apptOn={ops.some(m => m.key === 'appointments')} custom={custom} stages={s.config.pipeline.stages} counts={counts?.ok ? counts.value : null} /></>;
 }

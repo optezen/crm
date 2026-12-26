@@ -17,14 +17,14 @@ export type LeadSectionKey = (typeof LEAD_SECTION_KEYS)[number];
 
 export const LEAD_SECTION_LABELS: Record<LeadSectionKey, string> = {
   related: 'Related list',
-  about: 'About',
+  about: 'Details',
   ai: 'AI next step',
   calls: 'Calls',
   consent: 'WhatsApp permission',
   next_action: 'Next action',
   open_activities: 'Open activities',
   closed_activities: 'Closed activities',
-  notes: 'Add a note',
+  notes: 'Notes',
   timeline: 'Recent timeline',
 };
 
@@ -70,9 +70,9 @@ export interface LeadPageLayout {
 
 export const DEFAULT_LEAD_LAYOUT: LeadPageLayout = {
   mode: 'classic',
-  left: ['related', 'about', 'calls', 'consent', 'ai'],
-  main: ['next_action', 'notes', 'open_activities', 'timeline', 'closed_activities'],
-  hidden: [],
+  left: ['related'],
+  main: ['about', 'next_action', 'ai', 'notes', 'open_activities', 'closed_activities', 'calls', 'consent'],
+  hidden: ['timeline'], // it has its own tab
   hiddenFields: [],
 };
 
@@ -121,6 +121,13 @@ export function normalizeLeadLayout(raw: unknown): LeadPageLayout {
     if (!seen.has(k)) {
       seen.add(k);
       main.push(k);
+    }
+  }
+
+  for (const k of DEFAULT_LEAD_LAYOUT.hidden) {
+    if (!seen.has(k)) {
+      seen.add(k);
+      hidden.push(k);
     }
   }
 

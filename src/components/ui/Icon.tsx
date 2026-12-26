@@ -41,6 +41,7 @@ const PATHS = {
   forward: 'M5 12h14M13 6l6 6-6 6',
   back: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
+  arrowleft: 'M19 12H5M11 6l-6 6 6 6',
   up: 'M6 14l6-6 6 6',
   down: 'M6 10l6 6 6-6',
   filter: 'M4 5h16l-6 8v5l-4 2v-7z',

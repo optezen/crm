@@ -33,6 +33,21 @@ test('[browser][fixture data] stock: low and finished items are counted apart an
 test('[browser][fixture data] lead: the stage you are on is marked and the next one is a single press away', async () => {
   const { page, close } = await open('lead'); assert.ok(await page.getByRole('button', { name: 'Move to Quote sent' }).isVisible()); assert.match(await page.locator('.stepper [aria-current]').innerText(), /Qualified/); await close();
 });
+test('[browser][fixture data] lead page: Actions reaches the note and task boxes, the next to-do shows once, and nothing spills on any width', async () => {
+  const { page, close } = await open('lead'); const menu = page.locator('.ld-do summary', { hasText: 'Actions' });
+  await menu.click(); await page.getByRole('button', { name: 'Add note', exact: true }).click(); assert.equal(await page.evaluate(() => document.activeElement.id), 'note'); assert.equal(await page.locator('.ld-do details[open]').count(), 0, 'the menu closes');
+  await menu.click(); await page.getByRole('button', { name: 'Add task', exact: true }).click(); assert.equal(await page.evaluate(() => document.activeElement.id), 'title');
+  assert.equal(await page.getByText('Call about the quote').count(), 1); assert.ok(await page.getByText('Send the price list').isVisible());
+  await menu.click(); assert.ok(await page.getByRole('button', { name: 'Book consultation' }).isVisible()); assert.deepEqual(await axe(page), []); await page.keyboard.press('Escape');
+  for (const width of [1440, 1181, 1024, 768, 390, 340]) { await page.setViewportSize({ width, height: 900 }); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0, `no sideways scroll at ${width}`); }
+  await page.setViewportSize({ width: 1440, height: 900 }); assert.deepEqual(await axe(page), []); await close();
+});
+test('[browser][fixture data] lead page: the arrows and the back button follow the list you came from', async () => {
+  const { page, close } = await open('lead'); const href = name => page.getByRole('link', { name }).getAttribute('href');
+  assert.deepEqual([await href('Back to leads'), await href('Previous lead'), await href('Next lead')], ['/work/leads', '/work/leads/l0', '/work/leads/l2']);
+  await page.goto(`${BASE}/ux-fixtures/leads?stage=New`); await page.waitForFunction(() => sessionStorage.getItem('lead-trail')); await page.goto(`${BASE}/ux-fixtures/lead`); await page.waitForFunction(() => document.querySelector('.ld-back').getAttribute('href') !== '/work/leads');
+  assert.deepEqual([await href('Back to leads'), await href('Previous lead'), await href('Next lead')], ['/ux-fixtures/leads?stage=New', '/work/leads/a1', '/work/leads/a3']); await close();
+});
 test('[browser][fixture data] scan: an exact code finds its item, an unclear name asks which one, and nothing can be recorded on a guess', async () => {
   const { page, close } = await open('stock'); await page.getByRole('button', { name: 'Scan', exact: true }).click(); const box = page.getByRole('dialog', { name: 'Scan stock barcode or SKU' }), save = box.getByRole('button', { name: 'Record stock out' });
   await box.getByLabel('Barcode, SKU or item name').fill('sku'); assert.match(await box.innerText(), /2 items match\. Which one\?/); assert.ok(await save.isDisabled()); assert.deepEqual(await axe(page), []);
@@ -44,8 +59,8 @@ test('[browser][fixture data] scan: allowing the camera after closing the window
 });
 test('[browser][fixture data] lead page: sections can be moved and hidden with named buttons, and the window is accessible on a phone', async () => {
   const { page, close } = await open('lead/blueprint', { width: 390, height: 844 }); await page.getByRole('button', { name: 'Still thinking' }).click(); assert.match(await page.getByRole('dialog', { name: 'Still thinking' }).innerText(), /Stays in\s+New[\s\S]*Stay in New/); await page.getByRole('button', { name: 'Close' }).click(); await page.getByRole('button', { name: 'Customize layout' }).click(); const box = page.getByRole('dialog', { name: 'Customize lead page' });
-  assert.deepEqual(await axe(page), []); assert.ok(await box.evaluate(e => e.scrollWidth <= e.clientWidth), 'fits a phone'); const spills = () => box.locator('.ll-item').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().right > e.closest('.ll-col').getBoundingClientRect().right).length); assert.equal(await spills(), 0); await page.setViewportSize({ width: 1440, height: 900 }); assert.equal(await spills(), 0, 'buttons stay inside their boxes'); await page.setViewportSize({ width: 390, height: 844 }); await box.getByRole('button', { name: 'Hide Add a note' }).click(); assert.ok(await box.getByRole('button', { name: 'Show Add a note' }).isVisible());
-  await box.getByRole('button', { name: 'Move About to the main column' }).click(); assert.ok(await box.getByRole('button', { name: 'Move About to the left column' }).isVisible()); await close();
+  assert.deepEqual(await axe(page), []); assert.ok(await box.evaluate(e => e.scrollWidth <= e.clientWidth), 'fits a phone'); const spills = () => box.locator('.ll-item').evaluateAll(l => l.filter(e => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().right > e.closest('.ll-col').getBoundingClientRect().right).length); assert.equal(await spills(), 0); await page.setViewportSize({ width: 1440, height: 900 }); assert.equal(await spills(), 0, 'buttons stay inside their boxes'); await page.setViewportSize({ width: 390, height: 844 }); await box.getByRole('button', { name: 'Hide Notes' }).click(); assert.ok(await box.getByRole('button', { name: 'Show Notes' }).isVisible());
+  await box.getByRole('button', { name: 'Move Details to the left column' }).click(); assert.ok(await box.getByRole('button', { name: 'Move Details to the main column' }).isVisible()); await close();
 });
 test('[browser][fixture data] Ask AI: speaking fills the box for you to check, and it says where the sound goes', async () => {
   const { page, close } = await open('assistant'); await page.evaluate(() => { globalThis.SpeechRecognition = class { start() { globalThis.rec = this; } stop() { this.onend?.(); } }; });

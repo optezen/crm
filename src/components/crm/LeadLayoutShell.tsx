@@ -27,8 +27,13 @@ export function LeadLayoutShell({
   sections,
   aboutFields,
   aboutEditor,
+  tabs,
+  besideNext,
 }: {
   initialLayout: LeadPageLayout;
+  tabs?: ReactNode;
+  /** Open activities without the next one, used while the Next action section already shows it. */
+  besideNext?: ReactNode;
   sections: Partial<Record<LeadSectionKey, ReactNode>>;
   aboutFields: LeadAboutFieldItem[];
   aboutEditor?: ReactNode;
@@ -119,17 +124,18 @@ export function LeadLayoutShell({
   const renderSection = (key: LeadSectionKey) => {
     if (key === 'about') {
       return (
-        <Card key="about" title="About">
+        <div key="about" id="details" className="ld-about"><Card title="Details">
           {visibleAboutFields.length > 0 ? (
             <dl className="ld-facts">{visibleAboutFields.map((f) => f.node)}</dl>
           ) : (
             <p className="muted">All fields are hidden. Press Customize layout to show them.</p>
           )}
           {aboutEditor}
-        </Card>
+        </Card></div>
       );
     }
-    const node = sections[key];
+    const nextShown = Boolean(sections.next_action) && !layout.hidden.includes('next_action');
+    const node = key === 'open_activities' && nextShown && besideNext ? besideNext : sections[key];
     if (!node) return null;
     return <div key={key}>{node}</div>;
   };
@@ -196,25 +202,31 @@ export function LeadLayoutShell({
   const leftNodes = layout.left.map(renderSection).filter(Boolean);
   const mainNodes = layout.main.map(renderSection).filter(Boolean);
 
+  // sections that start hidden are not news
+  const hiddenCount = layout.hidden.filter((k) => !DEFAULT_LEAD_LAYOUT.hidden.includes(k)).length;
+  // a side column with nothing but the related list only needs room for its links
+  const slim = layout.mode === 'classic' && layout.left.every((k) => k === 'related');
+
   return (
     <div className="stack">
-      <div className="row between ll-bar">
-        <span className="muted small">
-          {savedNotice ? 'Layout saved.' : layout.hidden.length > 0 ? `${layout.hidden.length} ${layout.hidden.length === 1 ? 'section' : 'sections'} hidden` : ''}
+      <div className="ll-bar">
+        {tabs}
+        <span className="muted small" role="status">
+          {savedNotice ? 'Layout saved.' : hiddenCount > 0 ? `${hiddenCount} ${hiddenCount === 1 ? 'section' : 'sections'} hidden` : ''}
         </span>
-        <button type="button" className="btn sm" onClick={openEditor}>
+        <button type="button" className="btn quiet sm" aria-label="Customize layout" title="Customize layout" onClick={openEditor}>
           <Icon name="settings" size={15} />
-          Customize layout
+          <span>Customize layout</span>
         </button>
       </div>
 
-      {layout.mode === 'single' ? (
+      {layout.mode === 'single' || leftNodes.length === 0 ? (
         <div className="stack">
           {leftNodes}
           {mainNodes}
         </div>
       ) : (
-        <div className={`ld-body${layout.mode === 'balanced' ? ' ld-balanced' : ''}`}>
+        <div className={`ld-body${layout.mode === 'balanced' ? ' ld-balanced' : slim ? ' ld-slim' : ''}`}>
           <div className="stack">{leftNodes}</div>
           <div className="stack">{mainNodes}</div>
         </div>
@@ -268,7 +280,7 @@ export function LeadLayoutShell({
         )}
 
         <div className="ll-section">
-          <span className="lbl-top">Visible fields in About card</span>
+          <span className="lbl-top">Visible fields in Details</span>
           <div className="ll-fields">
             {LEAD_FIELD_KEYS.map((fk) => {
               const checked = !draft.hiddenFields.includes(fk);

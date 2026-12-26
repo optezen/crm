@@ -26,7 +26,7 @@ test('macro server action accepts only a lead id and a known macro name', () => 
 });
 
 test('the UI sends only the lead id and selected built-in macro name', () => {
-  const ui = readFileSync('src/components/crm/LeadMacrosBar.tsx', 'utf8');
+  const ui = readFileSync('src/components/crm/LeadActions.tsx', 'utf8');
   assert.match(ui, /LEAD_MACROS\.map/);
   assert.match(ui, /macroName: m\.name/);
   assert.doesNotMatch(ui, /note: m\.note|taskTitle: m\.taskTitle|taskDueDays: m\.taskDueDays/);

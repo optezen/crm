@@ -1,19 +1,34 @@
 import { Frame } from '../fixture';
-import { LeadTimeline, LeadView } from '../../../components/crm/LeadView';
+import { LeadNotes, LeadTabs, LeadTimeline, LeadView } from '../../../components/crm/LeadView';
 import { NextStage, StageStepper } from '../../../components/crm/StageStepper';
-import { LeadQuick } from '../../../components/crm/LeadQuick';
+import { LeadActions } from '../../../components/crm/LeadActions';
+import { ConvertLeadButton } from '../../../components/crm/ConvertLeadButton';
+import { LeadLayoutShell } from '../../../components/crm/LeadLayoutShell';
 import { Card } from '../../../components/ui/Card';
 import { Icon } from '../../../components/ui/Icon';
 import { TaskDone } from '../../../components/ux/TaskDone';
-// Sample data only: the lead page with its real layout, stage arrows and history.
+import { DEFAULT_LEAD_LAYOUT } from '../../../lib/crm/lead-layout';
+// Sample data only: the lead page with its real layout, stage arrows and history. The id is the second lead of the sample lead list, so stepping through that list can be tried here.
 const at = '2030-01-01T09:00:00Z', stages = ['New', 'Contacted', 'Qualified', 'Quote sent', 'Won'];
+const fact = (label: string, value: string, wide?: boolean) => <div key={label} className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div>;
+const task = (id: string, title: string, due: string, tone: string) => <li key={id}><span className={`due-chip ${tone}`}>{due}</span><span className="grow"><strong>{title}</strong><small className="muted">You</small></span><TaskDone taskId={id} title={title} compact /></li>;
+const link = (href: string, label: string, n: number) => <li><a href={href}><span>{label}</span><span className="badge">{n}</span></a></li>;
+const open = (rows: React.ReactNode, badge: string) => <section id="open-activities" className="card"><h2 className="row">Open activities <span className="badge accent">{badge}</span></h2><ul className="ld-tasks">{rows}</ul><details className="ld-more"><summary>Add task</summary><div className="field"><label htmlFor="title">What needs doing?</label><input id="title" className="input" /></div></details></section>;
 export default function Page() {
-  return <Frame><LeadView id="l1" name="Asha Patel" sub="Website, looked after by you" tags={['VIP']} prevId="l0" nextId="l2" history={false} stage={<><StageStepper leadId="l1" stages={stages} current="Qualified" /><LeadQuick leadId="l1" email="asha@example.test" canBook /></>}
-    actions={<><a className="btn" href="tel:+10000000001"><Icon name="phone" size={17} />Call</a><a className="btn" href="mailto:asha@example.test"><Icon name="mail" size={17} />Email</a><NextStage leadId="l1" stages={stages} current="Qualified" /></>}
-    about={<dl className="ld-facts"><div><dt>Phone</dt><dd>+10000000001</dd></div><div><dt>Email</dt><dd>asha.patel@example.test</dd></div><div><dt>Owner</dt><dd>You</dd></div><div className="wide"><dt>What they need</dt><dd>Asked for a price for two rooms.</dd></div></dl>}
-    aside={<section className="card ld-ai"><h2><Icon name="sparkle" size={16} />Not sure what to do next?</h2><p className="muted">Ask AI to read this lead and suggest a next step.</p><button type="button" className="btn">Ask AI</button></section>}>
-    <section className="card ld-note"><h2>Add a note</h2><textarea id="note" className="input" rows={2} aria-label="Note" placeholder="Add a note" /></section>
-    <Card title="Next to-do"><ul className="ld-tasks"><li><span className="due-chip late">Late, 1 Jan 2030</span><span className="grow"><strong>Call about the quote</strong><small className="muted">You</small></span><TaskDone taskId="t1" title="Call about the quote" compact /></li></ul></Card>
-    <Card title="What has happened"><LeadTimeline items={[{ id: '1', kind: 'note', text: 'Called them, answered, 4 min. Wants the price by Friday.', who: 'You', at }, { id: '2', kind: 'stage_changed', text: 'Stage changed from Contacted to Qualified', who: 'You', at }, { id: '3', kind: 'task_completed', text: 'To-do finished: First call. Outcome: Completed', who: 'You', at }, { id: '4', kind: 'created', text: 'Lead created (New, Website)', who: 'System', at }]} /></Card>
+  const first = task('t1', 'Call about the quote', 'Late, 1 Jan 2030', 'late'), second = task('t2', 'Send the price list', '4 Jan 2030', 'later');
+  return <Frame><LeadView id="a2" name="Asha Patel" sub="Website, looked after by you, added 1 Jan 2030" tags={['VIP']} prevId="l0" nextId="l2" stage={<StageStepper leadId="a2" stages={stages} current="Qualified" />}
+    actions={<><a className="btn" href="tel:+10000000001"><Icon name="phone" size={17} />Call</a><a className="btn" href="https://wa.me/10000000001"><Icon name="message" size={17} />WhatsApp</a><a className="btn" href="mailto:asha@example.test"><Icon name="mail" size={17} />Email</a><ConvertLeadButton leadId="a2" leadName="Asha Patel" /><LeadActions leadId="a2" history={false} canEdit canBook canLog /><NextStage leadId="a2" stages={stages} current="Qualified" /></>}>
+    <LeadLayoutShell tabs={<LeadTabs id="a2" history={false} />} initialLayout={DEFAULT_LEAD_LAYOUT} besideNext={open(second, '1 more')}
+      aboutFields={[{ key: 'stage', node: fact('Lead status', 'Qualified') }, { key: 'phone', node: fact('Phone', '+10000000001') }, { key: 'email', node: fact('Email', 'asha.patel@example.test') }, { key: 'owner', node: fact('Owner', 'You') }, { key: 'last_call', node: fact('Last call', '1 Jan 2030') }, { key: 'campaign', node: fact('Campaign', 'New year offer') }, { key: 'summary', node: fact('What they need', 'Asked for a price for two rooms.', true) }]}
+      aboutEditor={<details className="ld-more"><summary>Edit details</summary><p>The form for changing the details.</p></details>}
+      sections={{
+        related: <nav className="card ld-related" aria-label="Related list"><h2>Related list</h2><ul className="plain">{link('#notes', 'Notes', 2)}{link('#open-activities', 'Open activities', 2)}{link('#closed-activities', 'Closed activities', 1)}</ul></nav>,
+        next_action: <section className="card ld-next" aria-label="Next action"><h2>Next action</h2><ul className="ld-tasks">{first}</ul></section>,
+        ai: <section className="card ld-ai"><h2><Icon name="sparkle" size={16} />Not sure what to do next?</h2><p className="muted">Ask AI to read this lead and suggest a next step.</p><button type="button" className="btn">Ask AI</button></section>,
+        notes: <section id="notes" className="card ld-note"><h2 className="row">Notes <span className="badge">2</span></h2><textarea id="note" className="input" rows={2} aria-label="Note" placeholder="Add a note" /><LeadNotes items={[{ id: 'n1', kind: 'note', text: 'Called them, answered, 4 min. Wants the price by Friday.', who: 'You', at }, { id: 'n2', kind: 'note', text: 'Prefers a call in the evening.', who: 'You', at }]} /></section>,
+        open_activities: open(<>{first}{second}</>, '2'),
+        closed_activities: <section id="closed-activities" className="card"><h2 className="row">Closed activities <span className="badge">1</span></h2><ul className="ld-closed"><li><span className="closed-ic call"><Icon name="phone" size={14} /></span><div className="grow"><strong>Called them, answered, 4 min</strong><p className="muted small">Wants the price by Friday.</p></div></li></ul></section>,
+        timeline: <Card title="Recent timeline"><LeadTimeline items={[{ id: '2', kind: 'stage_changed', text: 'Stage changed from Contacted to Qualified', who: 'You', at }, { id: '4', kind: 'created', text: 'Lead created (New, Website)', who: 'System', at }]} /></Card>,
+      }} />
   </LeadView></Frame>;
 }

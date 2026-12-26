@@ -10,8 +10,7 @@ import { TaskDone } from '../../../../../components/ux/TaskDone';
 import { ActionForm } from '../../../../../components/ui/ActionForm';
 import { LocalTime } from '../../../../../components/ui/LocalTime';
 import { Icon } from '../../../../../components/ui/Icon';
-import { LeadTimeline, LeadView, type LeadEvent } from '../../../../../components/crm/LeadView';
-import { LeadQuick } from '../../../../../components/crm/LeadQuick';
+import { LeadNotes, LeadTabs, LeadTimeline, LeadView, type LeadEvent } from '../../../../../components/crm/LeadView';
 import { LeadLayoutShell, type LeadAboutFieldItem } from '../../../../../components/crm/LeadLayoutShell';
 import { normalizeLeadLayout } from '../../../../../lib/crm/lead-layout';
 import { AskButton } from '../../../../../components/ux/AskBar';
@@ -21,7 +20,7 @@ import { Card } from '../../../../../components/ui/Card';
 import { Field } from '../../../../../components/ui/Field';
 import { NextStage, StageStepper } from '../../../../../components/crm/StageStepper';
 import { BlueprintTransitionBar } from '../../../../../components/crm/BlueprintTransitionBar';
-import { LeadMacrosBar } from '../../../../../components/crm/LeadMacrosBar';
+import { LeadActions } from '../../../../../components/crm/LeadActions';
 import { ConvertLeadButton } from '../../../../../components/crm/ConvertLeadButton';
 import { getActiveBlueprintForModule } from '../../../../../lib/blueprints/service';
 import type { BlueprintRole } from '../../../../../lib/blueprints/types';
@@ -93,7 +92,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
       at: c.called_at,
     })),
   ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
-  const notesCount = activities.filter(a => a.kind === 'note').length;
+  const notes = activities.filter(a => a.kind === 'note'), notesCount = notes.length;
   const phone = lead.contactHidden ? null : lead.phone, email = lead.contactHidden ? null : lead.email;
   const canEdit = manager || lead.assignedTo === null || lead.assignedTo === ctx.userId;
   const next = open[0];
@@ -123,8 +122,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
       />
     ) : (
       <StageStepper leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />
-    )}
-    {canEdit && <LeadQuick leadId={lead.id} email={email} canBook={!isConverted} />}</>;
+    )}</>;
   const aboutFields: LeadAboutFieldItem[] = [
     { key: 'stage', node: <div key="stage"><dt>Lead status</dt><dd>{lead.stage}</dd></div> },
     { key: 'phone', node: <div key="phone"><dt>Phone</dt><dd>{lead.contactHidden ? 'Hidden by your role' : lead.phone ?? 'Not added'}</dd></div> },
@@ -156,13 +154,31 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
     </div>
   </div></details> : undefined;
 
+  /** The next action has its own box, so beside it this list leaves that one out. */
+  const openActivities = (list: typeof open, besideNext: boolean) => <section id="open-activities" className="card">
+      <div className="row between" style={{ marginBottom: 12 }}>
+        <h2 className="row">Open activities {besideNext ? list.length > 0 && <span className="badge accent">{list.length} more</span> : <span className={`badge${list.length ? ' accent' : ''}`}>{list.length}</span>}</h2>
+      </div>
+      {list.length > 0 ? <ul className="ld-tasks">{list.map(task)}</ul> : <p className="muted">{besideNext ? 'Nothing else is open. The next action is in its own box.' : 'No open activities.'}</p>}
+      <details className="ld-more"><summary>Add task</summary>
+        <ActionForm action={createTaskAction} submit="Add task" resetOnSuccess>
+          <input type="hidden" name="leadId" value={lead.id} />
+          <div className="form-grid">
+            <Field id="title" name="title" label="What needs doing?" required maxLength={200} />
+            <Field id="dueDate" name="dueDate" label="Due date" type="date" required defaultValue={today} />
+            <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
+          </div>
+        </ActionForm>
+      </details>
+    </section>;
+
   const sections = {
     related: <nav className="card ld-related" aria-label="Related list">
       <h2>Related list</h2>
       <ul className="plain">
+        <li><a href="#notes"><span>Notes</span><span className="badge">{notesCount}</span></a></li>
         <li><a href="#open-activities"><span>Open activities</span><span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></a></li>
         <li><a href="#closed-activities"><span>Closed activities</span><span className="badge">{closedItems.length}</span></a></li>
-        <li><a href="#notes"><span>Notes</span><span className="badge">{notesCount}</span></a></li>
         {calls.length > 0 && <li><a href="#calls"><span>Calls</span><span className="badge">{calls.length}</span></a></li>}
       </ul>
     </nav>,
@@ -176,22 +192,7 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         {(manager || next.ownerId === ctx.userId) && <TaskDone taskId={next.id} title={next.title} compact />}
       </div>
     </section> : undefined,
-    open_activities: <section id="open-activities" className="card">
-      <div className="row between" style={{ marginBottom: 12 }}>
-        <h2 className="row">Open activities <span className={`badge${open.length ? ' accent' : ''}`}>{open.length}</span></h2>
-      </div>
-      {open.length > 0 ? <ul className="ld-tasks">{open.map(task)}</ul> : <p className="muted">No open activities.</p>}
-      <details className="ld-more"><summary>Add task</summary>
-        <ActionForm action={createTaskAction} submit="Add task" resetOnSuccess>
-          <input type="hidden" name="leadId" value={lead.id} />
-          <div className="form-grid">
-            <Field id="title" name="title" label="What needs doing?" required maxLength={200} />
-            <Field id="dueDate" name="dueDate" label="Due date" type="date" required defaultValue={today} />
-            <div className="field"><label htmlFor="ownerId">Owner</label><select id="ownerId" name="ownerId" className="input" defaultValue={ctx.userId}>{members.filter(m => manager || m.userId === ctx.userId).map(m => <option key={m.userId} value={m.userId}>{m.userId === ctx.userId ? `Me (${m.email})` : m.email}</option>)}</select></div>
-          </div>
-        </ActionForm>
-      </details>
-    </section>,
+    open_activities: openActivities(open, false),
     closed_activities: <section id="closed-activities" className="card">
       <div className="row between" style={{ marginBottom: 12 }}>
         <h2 className="row">Closed activities <span className="badge">{closedItems.length}</span></h2>
@@ -213,35 +214,29 @@ export default async function LeadDetail({ params, searchParams }: { params: Pro
         <p className="muted">No closed activities yet.</p>
       )}
     </section>,
-    notes: <section id="notes" className="card ld-note"><h2>Add a note</h2>
+    notes: <section id="notes" className="card ld-note"><h2 className="row">Notes <span className="badge">{notesCount}</span></h2>
       <ActionForm action={addNoteAction} submit="Save note" resetOnSuccess>
         <input type="hidden" name="leadId" value={lead.id} />
         <textarea id="note" name="note" className="input" required maxLength={4000} rows={2} aria-label="Note" placeholder="Add a note" />
       </ActionForm>
+      <LeadNotes items={notes.slice(0, 5).map(event)} more={notesCount > 5 && <Link href={`/work/leads/${lead.id}?tab=history`}>See all {notesCount} notes</Link>} />
     </section>,
     timeline: <Card title="Recent timeline" action={activities.length > 8 ? <Link href={`/work/leads/${lead.id}?tab=history`}>See all</Link> : undefined}><LeadTimeline items={activities.slice(0, 8).map(event)} /></Card>,
   };
 
-  return <LeadView id={lead.id} name={lead.fullName} tags={lead.tags} prevId={prevId} nextId={nextId} history={history} stage={stage}
+  return <LeadView id={lead.id} name={lead.fullName} tags={lead.tags} prevId={prevId} nextId={nextId} stage={stage}
     sub={<>{SOURCE_LABEL[lead.source]}, {lead.assignedTo ? `looked after by ${name(lead.assignedTo)}` : 'nobody looks after this lead yet'}, added <LocalTime iso={lead.createdAt} /></>}
     actions={<>
       {phone && <a className="btn" href={`tel:${phone}`}><Icon name="phone" size={17} />Call</a>}
       {phone && <a className="btn" href={`https://wa.me/${phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"><Icon name="message" size={17} />WhatsApp</a>}
-      {!isConverted && <LeadMacrosBar leadId={lead.id} />}
+      {email && <a className="btn" href={`mailto:${email}`}><Icon name="mail" size={17} />Email</a>}
       {conversion.error ? null : conversion.data
         ? <Link className="btn primary" href={`/work/deals/${conversion.data.id}`}>View deal</Link>
         : <ConvertLeadButton leadId={lead.id} leadName={lead.fullName} />}
+      <LeadActions leadId={lead.id} history={history} canEdit={canEdit} canBook={!isConverted} canLog={!isConverted} />
       {!isConverted && !conversion.error && !activeBp && <NextStage leadId={lead.id} stages={[...ctx.stages]} current={lead.stage} />}
-    </>}
-    body={history ? (
-      <Card title="Timeline"><LeadTimeline items={activities.map(event)} /></Card>
-    ) : (
-      <LeadLayoutShell
-        initialLayout={initialLayout}
-        sections={sections}
-        aboutFields={aboutFields}
-        aboutEditor={aboutEditor}
-      />
-    )}
-  />;
+    </>}>
+    {history ? <><LeadTabs id={lead.id} history /><Card title="Timeline"><LeadTimeline items={activities.map(event)} /></Card></>
+      : <LeadLayoutShell tabs={<LeadTabs id={lead.id} history={false} />} initialLayout={initialLayout} sections={sections} besideNext={next && openActivities(open.slice(1), true)} aboutFields={aboutFields} aboutEditor={aboutEditor} />}
+  </LeadView>;
 }
